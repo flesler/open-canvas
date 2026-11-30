@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+## [2.4.0]
+
+#### 2026-11-30
+
+##### Added
+- `verify` accepts `className`, `data-*`, `title`, and `aria-*` on `cursor/canvas` layout and chart wrapper hosts (shim `@flesler/cursor-canvas-web@^1.8.0`).
+
+##### Changed
+- `open-canvas source` prints each declaration body on stdout with `--` between blocks; import lines omitted unless `--imports`.
+
 ## [2.3.0]
 #### 2026-11-30
 
