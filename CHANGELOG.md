@@ -2,16 +2,19 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
-## [2.5.1]
+## [2.5.2]
 #### 2026-11-30
-
-##### Changed
-- Agent skill: lead with a verify loop using `--state` and `--page`.
 
 ##### Fixed
 - `outline` React dev build: canvas vite aliases no longer override dev React entrypoints (fixes `waitForFunction` timeouts on export).
 - `outline` skips CSS purge on the staged HTML (purge corrupted inlined React dev scripts).
 - `outline` escapes `</style>` / `</script>` in single-file bundles after React dev warnings are inlined.
+
+## [2.5.1]
+#### 2026-11-30
+
+##### Changed
+- Agent skill: lead with a verify loop using `--state` and `--page`.
 
 ## [2.5.0]
 #### 2026-11-30
