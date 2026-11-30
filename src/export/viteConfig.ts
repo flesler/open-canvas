@@ -5,7 +5,9 @@ import type { Plugin, UserConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import type { CanvasStateSidecar } from '../canvas/stateSidecar.js'
 import { canvasStateSeedPreamble } from '../canvas/stateSidecar.js'
+import { pkgRoot } from '../pkg.js'
 import { pathInPkg, viteResolveForCanvas } from '../util/paths.js'
+import { escapeInlinedScriptClosers } from './singleFileScriptEscape.js'
 import { viteDataModule } from '../util/index.js'
 
 export type ExportViteBuildInput = {
@@ -26,6 +28,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   const absCanvas = path.resolve(input.canvasPath)
   const viteBuildDir = path.join(input.outDir, '_build')
   const canvasResolve = viteResolveForCanvas(absCanvas)
+  const stagedHtml = path.join(viteBuildDir, 'index.html')
 
   return {
     base: input.basePath ?? './',
@@ -36,6 +39,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       htmlTitlePlugin(input.title),
       exportShellThemePlugin(input.theme),
       viteSingleFile(),
+      ...(input.reactDev ? [reactDevInlinedScriptEscapePlugin(stagedHtml)] : []),
     ],
     define: {
       __THEME__: JSON.stringify(input.theme),
@@ -43,7 +47,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       ...(input.reactDev ? { 'process.env.NODE_ENV': JSON.stringify('development') } : {}),
     },
     resolve: {
-      alias: canvasResolve.alias,
+      alias: viteResolveAliases(canvasResolve.alias as Record<string, string>, input.reactDev),
       modules: canvasResolve.modules,
     } as UserConfig['resolve'],
     server: {
@@ -67,11 +71,52 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   }
 }
 
+/** Canvas vite aliases pin production React; outline strips those keys and substitutes dev builds. */
+const REACT_ALIAS_KEYS = new Set([
+  'react',
+  'react-dom',
+  'react-dom/client',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+])
+
+function viteResolveAliases(
+  canvasAlias: Record<string, string>,
+  reactDev: boolean | undefined,
+): Array<{ find: string | RegExp; replacement: string }> {
+  const base = Object.entries(canvasAlias).filter(([key]) => !reactDev || !REACT_ALIAS_KEYS.has(key))
+  return [
+    ...base.map(([find, replacement]) => ({ find, replacement })),
+    ...(reactDev ? reactDevResolveAliases() : []),
+  ]
+}
+
+/** Production Vite build + dev React entrypoints (single-file inlining stays stable; no `mode: development`). */
+function reactDevResolveAliases(): Array<{ find: string | RegExp; replacement: string }> {
+  const nm = path.join(pkgRoot, 'node_modules')
+  return [
+    { find: /^react$/, replacement: path.join(nm, 'react/cjs/react.development.js') },
+    { find: /^react-dom\/client$/, replacement: path.join(nm, 'react-dom/cjs/react-dom-client.development.js') },
+  ]
+}
+
+function reactDevInlinedScriptEscapePlugin(htmlPath: string): Plugin {
+  return {
+    name: 'react-dev-inlined-script-escape',
+    closeBundle() {
+      if (fs.existsSync(htmlPath)) {
+        escapeInlinedScriptClosers(htmlPath)
+      }
+    },
+  }
+}
+
 export const forTests = {
   escapeHtmlForExportTitle,
   htmlTitlePlugin,
   dataImportsPlugin,
   canvasStateSeedPlugin,
+  viteResolveAliases,
 }
 
 function escapeHtmlForExportTitle(s: string): string {

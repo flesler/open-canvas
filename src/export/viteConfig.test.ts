@@ -207,8 +207,21 @@ describe('buildExportViteConfig', () => {
   it('aliases the user canvas module', () => {
     const canvasPath = path.resolve(SHOWCASE)
     const config = buildExportViteConfig(defaultInput({ canvasPath }))
-    const alias = config.resolve?.alias as Record<string, string>
-    expect(alias['@open-canvas/user-canvas']).toBe(canvasPath)
+    const alias = config.resolve?.alias as Array<{ find: string; replacement: string }>
+    const user = alias.find(a => a.find === '@open-canvas/user-canvas')
+    expect(user?.replacement).toBe(canvasPath)
+  })
+
+  it('outline reactDev swaps React entrypoints without keeping production react alias', () => {
+    const config = buildExportViteConfig(defaultInput({ reactDev: true }))
+    const alias = config.resolve?.alias as Array<{ find: string | RegExp; replacement: string }>
+    expect(alias.some(a => a.find === 'react')).toBe(false)
+    expect(alias.some(a => a.find instanceof RegExp && String(a.find) === '/^react$/')).toBe(true)
+    expect(config.define).toEqual(expect.objectContaining({
+      'process.env.NODE_ENV': '"development"',
+    }))
+    const names = flattenPlugins(config.plugins).map(p => p.name)
+    expect(names).toContain('react-dev-inlined-script-escape')
   })
 
   it('allows reading the canvas directory via server.fs', () => {

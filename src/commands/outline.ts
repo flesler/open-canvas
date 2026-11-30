@@ -3,7 +3,6 @@ import path from 'node:path'
 import { z } from 'zod'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
-import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge.js'
 import { buildExportViteConfig } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ConsoleEntry, Narrowing, OutlineNode } from '../render/index.js'
@@ -65,9 +64,8 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
     }),
     logLevel: debug ? 'info' : 'silent',
   })
-  if (exportCssPurgeEnabled() && fs.existsSync(stagedHtml)) {
-    await purgeExportHtmlStyles(stagedHtml)
-  }
+  // `outline` uses a React dev bundle in a single HTML file; CSS purge rewrites `<style>` and
+  // corrupts inlined scripts when it scans them (generate keeps production React and still purges).
   if (!fs.existsSync(stagedHtml)) {
     throw new Error('vite build did not produce _build/index.html')
   }
