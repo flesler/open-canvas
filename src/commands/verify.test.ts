@@ -12,6 +12,25 @@ describe('verify', () => {
     expect(verifyCommand.run(verifyCommand.input.parse({ canvas: exampleCanvas }))).toMatch(/^canvas-sdk contract:/)
   })
 
+  it('accepts DOM attrs on layout primitives (verify typings)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-dom-'))
+    const canvas = path.join(dir, 'dom.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { Row, Stack } from 'cursor/canvas'
+
+export default function Dom() {
+  return (
+    <Stack className="stack" data-section="main" aria-label="Main">
+      <Row className="hide-for-pdf" title="Metrics row">ok</Row>
+    </Stack>
+  )
+}
+`,
+    )
+    expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
+  })
+
   it('accepts bundled @mantine and recharts imports', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-bundled-'))
     const canvas = path.join(dir, 'bundled.canvas.tsx')

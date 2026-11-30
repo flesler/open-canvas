@@ -46,6 +46,11 @@ export function shimCanvasSdkDir(): string {
   return path.join(shimVendorDir(), 'canvas-sdk')
 }
 
+/** `cursor/canvas` typings for open-canvas verify. */
+export function shimVerifyTypesPath(): string {
+  return path.join(shimRoot(), 'src', 'superset', 'index.d.ts')
+}
+
 function typeRootsUpward(start: string): string[] {
   const roots: string[] = []
   let dir = start
@@ -71,7 +76,7 @@ export function verifyTypeScriptPaths(_canvasPath: string): {
     baseUrl: pkgRoot,
     typeRoots: typeRootsUpward(pkgRoot),
     paths: {
-      'cursor/canvas': [path.join(shimCanvasSdkDir(), 'index.d.ts')],
+      'cursor/canvas': [shimVerifyTypesPath()],
       react: [path.join(reactTypes, 'index.d.ts')],
       'react/jsx-runtime': [path.join(reactTypes, 'jsx-runtime.d.ts')],
       ...bundledImportMaps().verify,
