@@ -42,8 +42,8 @@ export const SMALL_TEXT_PX = 9
  * Runs in the page (Playwright `evaluate`), after print media and pagination are applied.
  * Must stay self-contained: no imports or outer references at runtime.
  */
-export function outlineEval(opts: { bounds: number[]; maxNodes: number; slackPx: number; smallTextPx: number }) {
-  const { bounds, maxNodes, slackPx, smallTextPx } = opts
+export function outlineEval(opts: { bounds: number[]; pageTopPadPx: number; maxNodes: number; slackPx: number; smallTextPx: number }) {
+  const { bounds, pageTopPadPx, maxNodes, slackPx, smallTextPx } = opts
   const LABEL_MAX = 60
   const LIST_MAX = 20
   const host = document.getElementById('root') ?? document.body
@@ -60,8 +60,8 @@ export function outlineEval(opts: { bounds: number[]; maxNodes: number; slackPx:
   }
   const place = (r: DOMRect) => {
     const top = r.top + window.scrollY
-    const i = pageIndex(Math.round(top))
-    return { page: i + 1, y: Math.max(0, Math.round(top - bounds[i])) }
+    const i = pageIndex(top)
+    return { page: i + 1, y: Math.max(0, Math.round(top - bounds[i] + (i > 0 ? pageTopPadPx : 0))) }
   }
   const clean = (s: string | null | undefined, max = LABEL_MAX): string => {
     const t = (s || '').replace(/\s*\n\s*/g, ' · ').replace(/\s+/g, ' ').trim()

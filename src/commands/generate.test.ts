@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ExportTheme } from '../export/enums.js'
 import { pathInPkg } from '../util/paths.js'
 import generateCommand from './generate.js'
@@ -67,4 +67,44 @@ export default function Label() {
     const html = fs.readFileSync(path.join(dir, 'out', 'label.html'), 'utf8')
     expect(html).toContain('from-sidecar')
   }, 30_000)
+
+  it('paginates fractional-height text without a blank page, and --page reproduces each page', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-pages-'))
+    const canvas = path.join(dir, 'pages.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { H1, Stack, Text } from 'cursor/canvas'
+export default function Pages() {
+  return (
+    <Stack gap={12}>
+      <H1>Page one</H1>
+      <Text>a</Text>
+      <Text>b</Text>
+      <div style={{ breakBefore: 'page' }} />
+      <H1>Page two</H1>
+      <Text>second</Text>
+    </Stack>
+  )
+}
+`,
+    )
+    const pdfHeights = (file: string) =>
+      [...fs.readFileSync(file).toString('latin1').matchAll(/\/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s*\]/g)]
+        .map(m => Number(m[1]))
+    const run = (name: string, page?: number) => generateCommand.run(
+      generateCommand.input.parse({ canvas, formats: ['pdf'], name, page, quiet: true }),
+    )
+    try {
+      await run('full')
+      const full = pdfHeights(path.join(dir, 'out', 'full.pdf'))
+      expect(full).toHaveLength(2)
+      for (const page of [1, 2]) {
+        await run(`p${page}`, page)
+        expect(pdfHeights(path.join(dir, 'out', `p${page}.pdf`))).toEqual([full[page - 1]])
+      }
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }, 60_000)
 })
