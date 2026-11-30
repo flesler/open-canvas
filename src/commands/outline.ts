@@ -6,7 +6,7 @@ import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge.js'
 import { buildExportViteConfig } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
-import type { CanvasOutline, OutlineNode } from '../render/index.js'
+import type { CanvasOutline, ConsoleEntry, Narrowing, OutlineNode } from '../render/index.js'
 import { outlineReferenceDocPath } from '../util/paths.js'
 import { measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
 import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
@@ -61,6 +61,7 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       title,
       canvasState: resolveCanvasState(canvasPath, opts.state),
       basePath: process.env.BASE_PATH,
+      reactDev: true,
     }),
     logLevel: debug ? 'info' : 'silent',
   })
@@ -70,11 +71,12 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
   if (!fs.existsSync(stagedHtml)) {
     throw new Error('vite build did not produce _build/index.html')
   }
+  const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
   try {
     const measure = await measureStagedExport({
       htmlPath: stagedHtml,
       options,
-      selectors: parseSelectors(opts.selector),
+      ...narrowing,
       minHeightPx: typeof minHeight === 'number' ? minHeight : undefined,
       uniformPageHeight: minHeight === 'max',
       maxNodes: Math.max(opts.maxLines, 1) * 2,
@@ -84,28 +86,33 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       file: path.basename(canvasPath),
       maxLines: Math.max(opts.maxLines, 1),
       minHeight: minHeight === undefined ? undefined : String(opts.minHeight),
-      selectors: parseSelectors(opts.selector),
+      ...narrowing,
     })
   } finally {
     fs.rmSync(path.join(outDir, '_build'), { recursive: true, force: true })
   }
 }
 
-type FormatOpts = { file: string; maxLines: number; minHeight?: string; selectors?: string[] }
+type FormatOpts = Narrowing & { file: string; maxLines: number; minHeight?: string }
 
-function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
+function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: FormatOpts): string {
   const pages = m.pageHeightsPx.length
+  const pageNum = (p: number) => opts.page ?? p
   const lines = [
-    `${opts.file} · print layout ${m.widthPx}px wide · ${pages} PDF page${pages === 1 ? '' : 's'}`,
+    `${opts.file} · print layout ${m.widthPx}px wide · ${opts.page ? `PDF page ${opts.page} only` : `${pages} PDF page${pages === 1 ? '' : 's'}`}`,
     'Lines: +Y = px from page top · x=X = px right of the parent\'s left edge (omitted when ~0) · W×H px · indent = nesting · a › b = a wraps only b',
   ]
-  if (opts.selectors?.length) {
-    lines.push(`Subset · --selector ${opts.selectors.join(' · ')} (rerun full canvas with no --selector before export)`)
+  const subset = [
+    opts.page ? `--page ${opts.page}` : '',
+    opts.selectors?.length ? `--selector ${opts.selectors.join(' · ')}` : '',
+  ].filter(Boolean)
+  if (subset.length) {
+    lines.push(`Subset · ${subset.join(' · ')} (rerun the full canvas without them before export)`)
   }
   let budget = opts.maxLines
   const runs = compressRuns(withRelativeX(foldNodes(m.nodes)))
   for (let p = 1; p <= pages; p++) {
-    lines.push('', pageHeader(m, p, opts.minHeight))
+    lines.push('', pageHeader(m, p, pageNum(p), opts.minHeight))
     for (const row of runs.filter(n => n.page === p)) {
       if (budget-- <= 0) {
         break
@@ -117,8 +124,11 @@ function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
   if (hiddenLines > 0) {
     lines.push(`… ${hiddenLines} more block line${hiddenLines === 1 ? '' : 's'} not shown (raise --max-lines)`)
   }
-  lines.push('', ...formatText(m))
-  const hint = pageHint(m, opts.minHeight)
+  lines.push('', ...formatText(m, pageNum))
+  if (m.console) {
+    lines.push('', ...formatConsole(m.console))
+  }
+  const hint = opts.page ? undefined : pageHint(m, opts.minHeight)
   if (hint) {
     lines.push('', hint)
   }
@@ -126,13 +136,13 @@ function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
   return lines.join('\n')
 }
 
-function pageHeader(m: CanvasOutline, p: number, minHeight: string | undefined): string {
+function pageHeader(m: CanvasOutline, p: number, label: number, minHeight: string | undefined): string {
   const pageH = m.pageHeightsPx[p - 1]
   const content = m.contentHeightsPx[p - 1] ?? pageH
   const fill = pageH > content
     ? `${content}px content + ${pageH - content}px blank from --min-height ${minHeight ?? ''}`.trim()
     : 'fully used'
-  return `PAGE ${p} · ${pageH}px tall (${fill})`
+  return `PAGE ${label} · ${pageH}px tall (${fill})`
 }
 
 const CONTAINER_KIND = /^(section|article|main|header|footer|aside|nav|form|div|card)/
@@ -204,7 +214,7 @@ function formatNode(n: Run): string {
   return parts.join(' · ')
 }
 
-function formatText(m: CanvasOutline): string[] {
+function formatText(m: CanvasOutline, pageNum: (p: number) => number): string[] {
   const { overlaps, overlapsTotal, clipped, clippedTotal, overflow } = m.text
   const small = m.nodes.filter(n => n.minFont && n.minFont.px < SMALL_TEXT_PX)
   const total = overlapsTotal + clippedTotal + overflow.length + small.length
@@ -212,7 +222,7 @@ function formatText(m: CanvasOutline): string[] {
     return [`TEXT · no overlapping text, cut-off labels, overflowing boxes, or SVG text under ${SMALL_TEXT_PX}px`]
   }
   const lines = [`TEXT · ${total} problem${total === 1 ? '' : 's'} to fix before exporting`]
-  const at = (page: number, y: number) => `page ${page} +${y}`.padEnd(14)
+  const at = (page: number, y: number) => `page ${pageNum(page)} +${y}`.padEnd(14)
   for (const o of overlaps) {
     lines.push(`  ${at(o.page, o.y)} "${o.a}" overlaps "${o.b}" by ${o.w}×${o.h}px`)
   }
@@ -236,6 +246,17 @@ function formatText(m: CanvasOutline): string[] {
     lines.push(`  ${at(s.page, s.y)} ${s.minFont?.px}px text like "${s.minFont?.sample}" in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read (${fix})`)
   }
   return lines
+}
+
+function formatConsole(entries: ConsoleEntry[]): string[] {
+  if (!entries.length) {
+    return ['CONSOLE · no errors or warnings (React development build)']
+  }
+  const total = entries.reduce((sum, e) => sum + e.count, 0)
+  return [
+    `CONSOLE · ${total} error/warning message${total === 1 ? '' : 's'} (React development build; exports use production React)`,
+    ...entries.map(e => `  ${e.type}${e.count > 1 ? ` ×${e.count}` : ''}: ${e.text}`),
+  ]
 }
 
 function pageHint(m: CanvasOutline, minHeight: string | undefined): string | undefined {

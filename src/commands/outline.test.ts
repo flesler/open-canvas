@@ -126,4 +126,36 @@ describe('outline', () => {
     const text = formatOutline(outline({}), { ...opts, selectors: ['#section-charts', 'section:nth-of-type(2)'] })
     expect(text).toContain('Subset · --selector #section-charts · section:nth-of-type(2)')
   })
+
+  it('labels a --page subset with the real page number', () => {
+    const text = formatOutline(outline({
+      pageHeightsPx: [3000],
+      contentHeightsPx: [3000],
+      nodes: [node({ kind: 'h2', label: 'Second' })],
+      text: { overlaps: [{ page: 1, y: 5, a: 'A', b: 'B', w: 1, h: 1 }], overlapsTotal: 1, clipped: [], clippedTotal: 0, overflow: [] },
+    }), { ...opts, page: 2, selectors: ['#x'] })
+    expect(text).toContain('PDF page 2 only')
+    expect(text).toContain('Subset · --page 2 · --selector #x')
+    expect(text).toContain('PAGE 2 · 3000px tall')
+    expect(text).toMatch(/page 2 \+5\s+"A" overlaps "B"/)
+    expect(text).not.toContain('PAGE 1')
+    expect(text).not.toContain('PAGES ·')
+  })
+
+  it('lists deduplicated console errors and warnings', () => {
+    const text = formatOutline({
+      ...outline({}),
+      console: [
+        { type: 'error', text: 'Each child in a list should have a unique "key" prop.', count: 3 },
+        { type: 'warning', text: 'deprecated', count: 1 },
+      ],
+    }, opts)
+    expect(text).toContain('CONSOLE · 4 error/warning messages')
+    expect(text).toContain('  error ×3: Each child in a list should have a unique "key" prop.')
+    expect(text).toContain('  warning: deprecated')
+  })
+
+  it('reports a clean console', () => {
+    expect(formatOutline({ ...outline({}), console: [] }, opts)).toContain('CONSOLE · no errors or warnings')
+  })
 })

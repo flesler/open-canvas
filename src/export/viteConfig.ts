@@ -15,7 +15,9 @@ export type ExportViteBuildInput = {
   brand: 'cursor' | 'grok';
   title: string;
   canvasState: CanvasStateSidecar;
-  basePath?: string
+  basePath?: string;
+  /** React development build so its warnings (NaN attributes, missing keys) reach the console. */
+  reactDev?: boolean
 }
 
 /** Vite config for bundling `src/shell` + the user canvas (html/png/pdf/jpg export). */
@@ -38,6 +40,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
     define: {
       __THEME__: JSON.stringify(input.theme),
       __BRAND__: JSON.stringify(input.brand),
+      ...(input.reactDev ? { 'process.env.NODE_ENV': JSON.stringify('development') } : {}),
     },
     resolve: {
       alias: canvasResolve.alias,
