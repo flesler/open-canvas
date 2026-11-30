@@ -5,7 +5,9 @@ import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { forTests } from './index.js'
 
-const { isolateSelectors, writePdf } = forTests
+const { isolateSelectors, narrow, writePdf } = forTests
+
+const HEADROOM_PX = 1
 
 function pdfPageCount(buf: Buffer): number {
   const match = buf.toString('latin1').match(/\/Count\s+(\d+)/)
@@ -154,7 +156,7 @@ describe('writePdf', () => {
       },
     }, out)
     const heights = pdfPageMediaBoxHeights(fs.readFileSync(out))
-    const sheetPx = block + pad + pad
+    const sheetPx = block + pad + pad + HEADROOM_PX
     const expectedPt = pxToPt(sheetPx)
     const doubleCountPt = pxToPt(block + pad + pad + pad)
     expect(Math.round(heights[0])).toBe(expectedPt)
@@ -186,7 +188,7 @@ describe('writePdf', () => {
     const bytes = fs.readFileSync(out)
     expect(pdfPageCount(bytes)).toBe(2)
     const heights = pdfPageMediaBoxHeights(bytes).map(Math.round)
-    expect(heights).toEqual([pxToPt(220), pxToPt(480)])
+    expect(heights).toEqual([pxToPt(220 + HEADROOM_PX), pxToPt(480 + HEADROOM_PX)])
     await page.close()
   })
 
@@ -214,7 +216,7 @@ describe('writePdf', () => {
     const bytes = fs.readFileSync(out)
     expect(pdfPageCount(bytes)).toBe(2)
     const heights = pdfPageMediaBoxHeights(bytes).map(Math.round)
-    expect(heights).toEqual([pxToPt(480), pxToPt(480)])
+    expect(heights).toEqual([pxToPt(480 + HEADROOM_PX), pxToPt(480 + HEADROOM_PX)])
     await page.close()
   })
 
@@ -246,7 +248,7 @@ describe('writePdf', () => {
     const bytes = fs.readFileSync(out)
     expect(pdfPageCount(bytes)).toBe(2)
     const heights = pdfPageMediaBoxHeights(bytes).map(Math.round)
-    expect(heights).toEqual([pxToPt(320), pxToPt(400)])
+    expect(heights).toEqual([pxToPt(320 + HEADROOM_PX), pxToPt(400 + HEADROOM_PX)])
     await page.close()
   })
 
@@ -351,6 +353,67 @@ describe('isolateSelectors', () => {
     await expect(isolateSelectors(page, ['#missing'])).rejects.toThrow(
       /selector not matched/,
     )
+    await page.close()
+  })
+})
+
+describe('narrow', () => {
+  let browser: Awaited<ReturnType<typeof chromium.launch>>
+
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
+  const threePages = `
+    <body>
+      <div id="root">
+        <section id="p1"><p class="x">one</p></section>
+        <div style="break-before: page"></div>
+        <section id="p2"><p class="x">two</p><p id="only2">deep</p></section>
+        <div style="break-before: page"></div>
+        <section id="p3"><p class="x">three</p></section>
+      </div>
+    </body>
+  `
+
+  const visibleText = (page: Awaited<ReturnType<typeof browser.newPage>>) =>
+    page.evaluate(() => document.body.innerText.trim().split(/\s+/))
+
+  it('keeps only the requested PDF page and removes its breaks', async () => {
+    const page = await browser.newPage()
+    await page.setContent(threePages)
+    await narrow(page, { page: 2 })
+    expect(await visibleText(page)).toEqual(['two', 'deep'])
+    const breaks = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('div')).filter(el => getComputedStyle(el).breakBefore === 'page').length,
+    )
+    expect(breaks).toBe(0)
+    await page.close()
+  })
+
+  it('applies selectors within the page only', async () => {
+    const page = await browser.newPage()
+    await page.setContent(threePages)
+    await narrow(page, { page: 3, selectors: ['.x'] })
+    expect(await visibleText(page)).toEqual(['three'])
+    await page.close()
+  })
+
+  it('throws when the selector only matches other pages', async () => {
+    const page = await browser.newPage()
+    await page.setContent(threePages)
+    await expect(narrow(page, { page: 1, selectors: ['#only2'] })).rejects.toThrow(/selector not matched/)
+    await page.close()
+  })
+
+  it('throws when the page is out of range', async () => {
+    const page = await browser.newPage()
+    await page.setContent(threePages)
+    await expect(narrow(page, { page: 4 })).rejects.toThrow(/--page 4 out of range: canvas has 3 pages/)
     await page.close()
   })
 })

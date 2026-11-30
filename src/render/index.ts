@@ -1,17 +1,30 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Page } from 'playwright'
+import type { ConsoleMessage, Page } from 'playwright'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
 import { outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
 
-export type RenderContext = {
+/** Narrows what gets measured or exported: PDF page first, then selectors within it. */
+export type Narrowing = {
+  selectors?: string[];
+  page?: number
+}
+
+export type RenderContext = Narrowing & {
   outDir: string;
   stem: string;
-  options: RenderOptions;
-  selectors?: string[]
+  options: RenderOptions
 }
+
+export type ConsoleEntry = {
+  type: 'error' | 'warning';
+  text: string;
+  count: number
+}
+
+export type StagedOutline = CanvasOutline & { console: ConsoleEntry[] }
 
 export type RenderFormats = {
   png?: boolean;
@@ -23,38 +36,27 @@ export type RenderFormats = {
 export type { CanvasOutline, OutlineNode, TextChecks } from './outlineEval.js'
 export { SMALL_TEXT_PX } from './outlineEval.js'
 
-export type StagedMeasureInput = {
+export type StagedMeasureInput = Narrowing & {
   htmlPath: string;
   options: RenderOptions;
-  selectors?: string[];
   minHeightPx?: number;
   uniformPageHeight?: boolean;
   maxNodes?: number;
   slackPx?: number
 }
 
-export async function measureStagedExport(input: StagedMeasureInput): Promise<CanvasOutline> {
+export async function measureStagedExport(input: StagedMeasureInput): Promise<StagedOutline> {
   if (!fs.existsSync(input.htmlPath)) {
     throw new Error(`HTML artifact missing: ${input.htmlPath}`)
   }
   ensureChromium()
   const { chromium } = await import('playwright')
-  const errors: string[] = []
   const browser = await chromium.launch(input.options.launch ?? {})
   try {
     const page = await browser.newPage(input.options.page)
-    page.on('pageerror', e => errors.push(e.message))
-    await page.goto(`file://${input.htmlPath}`, { waitUntil: 'networkidle' })
-    await page.waitForFunction(
-      () => (document.getElementById('root')?.childElementCount ?? 0) > 0,
-      { timeout: 15_000 },
-    )
-    if (errors.length) {
-      throw new Error(errors.join('\n'))
-    }
-    if (input.selectors?.length) {
-      await isolateSelectors(page, input.selectors)
-    }
+    const watch = watchPage(page)
+    await loadCanvas(page, input.htmlPath, watch)
+    await narrow(page, input)
     await page.emulateMedia({ media: 'print' })
     const widthPx = input.options.page.viewport.width
     const layout = await page.evaluate(canvasPrintEval, {
@@ -66,6 +68,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<Ca
     }) as PrintLayout
     const measured = await page.evaluate(outlineEval, {
       bounds: layout.bounds,
+      pageTopPadPx: layout.pageTopPadPx,
       maxNodes: input.maxNodes ?? 400,
       slackPx: input.slackPx ?? 80,
       smallTextPx: SMALL_TEXT_PX,
@@ -77,6 +80,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<Ca
       pageHeightsPx: layout.pageHeightsPx,
       contentHeightsPx: layout.segmentHeightsPx,
       ...measured,
+      console: await watch.console(),
     }
   } finally {
     await browser.close()
@@ -89,7 +93,9 @@ type PrintLayout = {
   sheetHeightPx: number;
   pageHeightsPx: number[];
   segmentHeightsPx: number[];
-  bounds: number[]
+  bounds: number[];
+  /** Chrome starts every page after a forced break below the body's top padding. */
+  pageTopPadPx: number
 }
 
 export async function render(
@@ -107,22 +113,11 @@ export async function render(
   }
   ensureChromium()
   const { chromium } = await import('playwright')
-  const errors: string[] = []
   const browser = await chromium.launch(ctx.options.launch ?? {})
   try {
     const page = await browser.newPage(ctx.options.page)
-    page.on('pageerror', e => errors.push(e.message))
-    await page.goto(`file://${html}`, { waitUntil: 'networkidle' })
-    await page.waitForFunction(
-      () => (document.getElementById('root')?.childElementCount ?? 0) > 0,
-      { timeout: 15_000 },
-    )
-    if (errors.length) {
-      throw new Error(errors.join('\n'))
-    }
-    if (ctx.selectors?.length) {
-      await isolateSelectors(page, ctx.selectors)
-    }
+    await loadCanvas(page, html, watchPage(page))
+    await narrow(page, ctx)
     if (formats.png || formats.jpg) {
       await fitViewportToContent(
         page,
@@ -132,7 +127,7 @@ export async function render(
     }
     const shot = {
       ...ctx.options.screenshot,
-      fullPage: Boolean(ctx.selectors?.length),
+      fullPage: isNarrowed(ctx),
     }
     if (formats.html) {
       const out = path.join(ctx.outDir, `${ctx.stem}.html`)
@@ -253,6 +248,8 @@ function canvasPrintEval(opts: {
       el.style.minHeight = '0'
     }
   }
+  // Chrome quantizes page sizes and can lose ~0.5px, enough to push the last line onto a blank page.
+  const fitPx = (px: number) => Math.ceil(px) + 1
   const scrollHeight = Math.ceil(document.documentElement.getBoundingClientRect().height)
   const breakTops: number[] = []
   for (const el of document.querySelectorAll('*')) {
@@ -266,7 +263,7 @@ function canvasPrintEval(opts: {
       || s.pageBreakBefore === 'always'
       || s.pageBreakAfter === 'always'
     ) {
-      breakTops.push(Math.round(el.getBoundingClientRect().top + window.scrollY))
+      breakTops.push(el.getBoundingClientRect().top + window.scrollY)
     }
   }
   const paginate = breakTops.length > 0
@@ -275,14 +272,14 @@ function canvasPrintEval(opts: {
   let bounds: number[]
   let pageHeightsPx: number[] = []
   if (!paginate) {
-    segmentHeightsPx.push(scrollHeight)
-    pageHeightsPx.push(Math.max(floor, scrollHeight))
+    segmentHeightsPx.push(fitPx(scrollHeight))
+    pageHeightsPx.push(Math.max(floor, fitPx(scrollHeight)))
     bounds = [0, scrollHeight]
   } else {
     breakTops.sort((a, b) => a - b)
     const endMarker = document.createElement('div')
     document.body.appendChild(endMarker)
-    const contentBottom = Math.ceil(endMarker.getBoundingClientRect().top + window.scrollY + padBottom)
+    const contentBottom = endMarker.getBoundingClientRect().top + window.scrollY + padBottom
     endMarker.remove()
     bounds = [0, ...breakTops, Math.min(scrollHeight, contentBottom)]
     const pageCount = bounds.length - 1
@@ -296,8 +293,8 @@ function canvasPrintEval(opts: {
       } else if (isLast) {
         extraPad = padTop
       }
-      segmentHeightsPx.push(Math.ceil(seg + extraPad))
-      pageHeightsPx.push(Math.max(floor, Math.ceil(seg + extraPad)))
+      segmentHeightsPx.push(fitPx(seg + extraPad))
+      pageHeightsPx.push(Math.max(floor, fitPx(seg + extraPad)))
     }
   }
   if (opts.uniformPageHeight && pageHeightsPx.length) {
@@ -305,10 +302,16 @@ function canvasPrintEval(opts: {
     pageHeightsPx = pageHeightsPx.map(() => uniform)
   }
   const sheetHeightPx = Math.max(...pageHeightsPx)
-  if (opts.mode === 'pdf' && opts.namePages && paginate) {
-    namePdfPages(pageHeightsPx)
+  if (opts.mode === 'pdf' && opts.namePages) {
+    if (paginate) {
+      namePdfPages(pageHeightsPx)
+    } else {
+      const style = document.createElement('style')
+      style.textContent = `@page { size: ${opts.widthPx}px ${sheetHeightPx}px; margin: 0 }`
+      document.head.appendChild(style)
+    }
   }
-  return { paginate, scrollHeight, sheetHeightPx, pageHeightsPx, segmentHeightsPx, bounds }
+  return { paginate, scrollHeight, sheetHeightPx, pageHeightsPx, segmentHeightsPx, bounds, pageTopPadPx: padTop }
 }
 
 async function writePdf(
@@ -328,7 +331,7 @@ async function writePdf(
     minHeightPx: minHeightPx(ctx),
     namePages,
   }) as PrintLayout
-  if (namePages && layout.paginate) {
+  if (namePages) {
     pdf.preferCSSPageSize = true
   } else {
     if (!pdf.width) {
@@ -345,16 +348,151 @@ function htmlPath(ctx: RenderContext): string {
   return path.join(ctx.outDir, '_build', 'index.html')
 }
 
+type PageWatch = {
+  errors: string[];
+  console: () => Promise<ConsoleEntry[]>
+}
+
+function watchPage(page: Page): PageWatch {
+  const errors: string[] = []
+  const pending: Promise<{ type: ConsoleEntry['type']; text: string }>[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', (msg) => {
+    const type = msg.type()
+    if (type === 'error' || type === 'warning') {
+      pending.push(consoleText(msg).then(text => ({ type, text })))
+    }
+  })
+  return {
+    errors,
+    console: async () => {
+      const counts = new Map<string, ConsoleEntry>()
+      for (const { type, text } of await Promise.all(pending)) {
+        const key = `${type}\n${text}`
+        const entry = counts.get(key)
+        if (entry) {
+          entry.count++
+        } else {
+          counts.set(key, { type, text, count: 1 })
+        }
+      }
+      return [...counts.values()]
+    },
+  }
+}
+
+const CONSOLE_TEXT_MAX = 240
+
+/** Applies `%s`-style substitutions (React dev warnings) and keeps the first line. */
+async function consoleText(msg: ConsoleMessage): Promise<string> {
+  const args = await Promise.all(
+    msg.args().map(arg => arg.jsonValue().catch(() => undefined) as Promise<unknown>),
+  )
+  let text = msg.text()
+  if (typeof args[0] === 'string') {
+    const rest = args.slice(1)
+    text = args[0].replace(/%[sdifoOc]/g, () => (rest.length ? String(rest.shift()) : ''))
+  }
+  const line = text.trim().split('\n')[0]
+  return line.length > CONSOLE_TEXT_MAX ? `${line.slice(0, CONSOLE_TEXT_MAX - 1)}…` : line
+}
+
+async function loadCanvas(page: Page, htmlFile: string, watch: PageWatch): Promise<void> {
+  await page.goto(`file://${htmlFile}`, { waitUntil: 'networkidle' })
+  await page.waitForFunction(
+    () => (document.getElementById('root')?.childElementCount ?? 0) > 0,
+    { timeout: 15_000 },
+  )
+  if (watch.errors.length) {
+    throw new Error(watch.errors.join('\n'))
+  }
+}
+
+export function isNarrowed(n: Narrowing): boolean {
+  return Boolean(n.selectors?.length || n.page)
+}
+
+/** Single entry point for `--page` and `--selector`, shared by outline and every export format. */
+async function narrow(page: Page, n: Narrowing): Promise<void> {
+  if (n.page) {
+    await isolatePage(page, n.page)
+  }
+  if (n.selectors?.length) {
+    await isolateSelectors(page, n.selectors)
+  }
+}
+
+const OFF_PAGE_ATTR = 'data-oc-off-page'
+
+/** Hides everything outside PDF page `n` (1-based, same breaks as the PDF) and drops the breaks. */
+async function isolatePage(page: Page, n: number): Promise<void> {
+  await page.emulateMedia({ media: 'print' })
+  const pageCount = await page.evaluate(({ n, attr }) => {
+    const isBreak = (el: HTMLElement) => {
+      const s = getComputedStyle(el)
+      return s.breakBefore === 'page'
+        || s.breakAfter === 'page'
+        || s.pageBreakBefore === 'always'
+        || s.pageBreakAfter === 'always'
+    }
+    const topOf = (el: Element) => Math.round(el.getBoundingClientRect().top + window.scrollY)
+    const breakEls = Array.from(document.querySelectorAll('*'))
+      .filter((el): el is HTMLElement => el instanceof HTMLElement && isBreak(el))
+    const breakTops = breakEls.map(topOf)
+    const total = breakEls.length + 1
+    if (n > total) {
+      return total
+    }
+    const segmentOf = (el: Element) => breakTops.filter(top => top <= topOf(el)).length
+    const off: (HTMLElement | SVGElement)[] = []
+    const assign = (parent: Element) => {
+      for (const child of Array.from(parent.children)) {
+        if (!(child instanceof HTMLElement || child instanceof SVGElement)) {
+          continue
+        }
+        if (breakEls.some(mark => mark !== child && child.contains(mark))) {
+          assign(child)
+        } else if (segmentOf(child) !== n - 1) {
+          off.push(child)
+        }
+      }
+    }
+    assign(document.body)
+    // The next page's break stays as an empty spacer so the gap before it still ends this page.
+    const endTop = [...breakTops].sort((a, b) => a - b)[n - 1]
+    const nextBreaks = breakEls.filter(el => topOf(el) === endTop)
+    for (const el of nextBreaks.filter(el => !nextBreaks.some(outer => outer !== el && outer.contains(el)))) {
+      const spacer = document.createElement('div')
+      spacer.style.cssText = 'height:0;margin:0;padding:0;border:0'
+      el.before(spacer)
+    }
+    for (const el of off) {
+      el.setAttribute(attr, '')
+      el.style.setProperty('display', 'none', 'important')
+    }
+    for (const el of breakEls) {
+      for (const prop of ['break-before', 'break-after', 'page-break-before', 'page-break-after']) {
+        el.style.setProperty(prop, 'auto', 'important')
+      }
+    }
+    return total
+  }, { n, attr: OFF_PAGE_ATTR })
+  await page.emulateMedia({ media: null })
+  if (n > pageCount) {
+    throw new Error(`--page ${n} out of range: canvas has ${pageCount} page${pageCount === 1 ? '' : 's'}`)
+  }
+}
+
 async function isolateSelectors(
   page: Page,
   selectors: string[],
 ): Promise<void> {
-  const found = await page.evaluate((sels) => {
+  const found = await page.evaluate(({ sels, offAttr }) => {
     const seen = new Set<Element>()
     const nodes: HTMLElement[] = []
     for (const sel of sels) {
       for (const el of document.querySelectorAll(sel)) {
-        if (el instanceof HTMLElement && !seen.has(el)) {
+        if (el instanceof HTMLElement && !seen.has(el) && !el.closest(`[${offAttr}]`)) {
           seen.add(el)
           nodes.push(el)
         }
@@ -389,7 +527,7 @@ async function isolateSelectors(
     document.body.style.boxSizing = 'border-box'
     document.documentElement.style.height = 'auto'
     return true
-  }, selectors)
+  }, { sels: selectors, offAttr: OFF_PAGE_ATTR })
   if (!found) {
     throw new Error(`selector not matched: ${selectors.join(', ')}`)
   }
@@ -398,5 +536,6 @@ async function isolateSelectors(
 export const forTests = {
   ensureChromium,
   isolateSelectors,
+  narrow,
   writePdf,
 }
