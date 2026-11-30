@@ -26,7 +26,7 @@ open-canvas source @mantine/hooks useDisclosure
 open-canvas source @mantine/charts LineChart BarChart
 ```
 
-Paths are absolute. The shim file is the wrapper that imports that symbol. The JSX in that file is the library component. The other path is that package's `.d.ts`.
+`source` prints each file as path, newline, then text (import lines omitted; pass `--imports` to keep them). `--` separates path+source blocks. Paths are absolute.
 
 ## recharts
 

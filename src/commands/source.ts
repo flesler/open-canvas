@@ -4,9 +4,13 @@ import { z } from 'zod'
 import { defineCommand } from '../util/defineCommand.js'
 import { resolvePackageRoot, shimVendorDir } from '../util/paths.js'
 
+/** Between path+source blocks (not between path and source within a block). */
+const SOURCE_PAIR_SEP = '--'
+
 const sourceInput = z.object({
   pkg: z.string().describe('package name, or a cursor/canvas component name').meta({ positional: true }),
   name: z.array(z.string()).default([]).describe('more component or hook names').meta({ positional: true }),
+  imports: z.boolean().default(false).describe('pass --imports to include import and re-export lines in printed source'),
 })
 
 export default defineCommand({
@@ -20,7 +24,7 @@ export default defineCommand({
 function executeSource(input: z.infer<typeof sourceInput>): string {
   const root = packageRoot(input.pkg)
   if (!root) {
-    return wrapperSource([input.pkg, ...input.name])
+    return wrapperSource([input.pkg, ...input.name], input.imports)
   }
   const byName = declarationsByName(root)
   const lines: string[] = []
@@ -29,14 +33,18 @@ function executeSource(input: z.infer<typeof sourceInput>): string {
     return lines.join('\n')
   }
   const shims = shimByImportedName(input.pkg)
+  const blocks: string[] = []
   for (const name of input.name) {
     const files = byName.get(name)
     if (!files?.length) {
       throw new Error(`no declaration for ${name} in ${input.pkg}`)
     }
-    lines.push(`${name}:`, ...(shims.get(name) ?? []), ...files)
+    const pairs = [...(shims.get(name) ?? []), ...files].map(file =>
+      formatPair(file, input.imports),
+    )
+    blocks.push(`${name}:\n${joinPairs(pairs)}`)
   }
-  return lines.join('\n')
+  return blocks.join(`\n${SOURCE_PAIR_SEP}\n`)
 }
 
 function packageRoot(spec: string): string | undefined {
@@ -47,24 +55,75 @@ function packageRoot(spec: string): string | undefined {
   }
 }
 
-function wrapperSource(names: string[]): string {
+function wrapperSource(names: string[], imports: boolean): string {
   const files = wrapperFiles()
-  const lines: string[] = []
+  const blocks: string[] = []
   for (const name of names) {
     const file = files.get(name)
     if (!file) {
       throw new Error(`no wrapper for ${name}`)
     }
-    lines.push(`${name}:`, file)
+    let block = `${name}:\n${formatPair(file, imports)}`
     const lib = sameNameLibraryImport(fs.readFileSync(file, 'utf8'), name)
-    if (!lib) {
+    if (lib) {
+      const decls = declarationsByName(resolvePackageRoot(lib.spec)).get(name) ?? []
+      const libPairs = joinPairs(decls.map(decl => formatPair(decl, imports)))
+      block += `\n${SOURCE_PAIR_SEP}\n${lib.spec} ${name}:\n${libPairs}`
+    }
+    blocks.push(block)
+  }
+  return blocks.join(`\n${SOURCE_PAIR_SEP}\n`)
+}
+
+function formatPair(file: string, imports: boolean): string {
+  const body = fileBody(file, imports)
+  return body ? `${file}\n${body}` : file
+}
+
+function joinPairs(pairs: string[]): string {
+  return pairs.join(`\n${SOURCE_PAIR_SEP}\n`)
+}
+
+function fileBody(file: string, imports: boolean): string {
+  const text = fs.readFileSync(file, 'utf8')
+  if (imports) {
+    return text.trimEnd()
+  }
+  return stripModuleSpecifiers(text)
+}
+
+function stripModuleSpecifiers(text: string): string {
+  let out = text
+  const blocks = [
+    /import\s+(?:type\s+)?\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?/g,
+    /import\s+(?:type\s+)?(?:\*\s+as\s+\w+|\w+)\s+from\s+['"][^'"]+['"]\s*;?/g,
+    /import\s+['"][^'"]+['"]\s*;?/g,
+    /export\s+(?:type\s+)?\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?/g,
+    /export\s+\*\s+from\s+['"][^'"]+['"]\s*;?/g,
+    /export\s+(?:type\s+)?\w+\s+from\s+['"][^'"]+['"]\s*;?/g,
+  ]
+  for (const re of blocks) {
+    out = out.replace(re, '')
+  }
+  const outLines: string[] = []
+  for (const line of out.split('\n')) {
+    const t = line.trim()
+    if (!t) {
+      outLines.push(line)
       continue
     }
-    lines.push(`${lib.spec} ${name}:`)
-    const decl = declarationsByName(resolvePackageRoot(lib.spec)).get(name) ?? []
-    lines.push(...decl)
+    if (t.startsWith('import ') || t.startsWith('import{')) {
+      continue
+    }
+    if (/^export\s+(?:type\s+)?(?:\*|\{[\s\S]*\}|\w+)\s+from\s+['"]/.test(t)) {
+      continue
+    }
+    outLines.push(line)
   }
-  return lines.join('\n')
+  while (outLines.length && !outLines[0].trim()) {
+    outLines.shift()
+  }
+  return outLines.join('\n').trimEnd()
 }
 
 function shimByImportedName(spec: string): Map<string, string[]> {
@@ -203,4 +262,8 @@ function walk(dir: string): string[] {
     }
   }
   return out
+}
+
+export const forTests = {
+  stripModuleSpecifiers,
 }
