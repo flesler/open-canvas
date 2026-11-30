@@ -29,8 +29,9 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |Content wider than its box|`scrollWidth` exceeds `clientWidth` by more than 3px on an element that clips horizontally. Only the outermost such box is listed.|
 |Small text|Smallest SVG `<text>` after viewBox scaling, under 9px.|
 |`x=`|Px from the parent block's left edge; under 24px (8px at the top level) counts as padding and is omitted.|
+|`CONSOLE`|`console.error`/`console.warn` and React warnings (NaN attributes, missing `key`), deduplicated with counts. Outline builds React in development mode to surface them; exports use production React.|
 
-## Scope with `--selector`
+## Scope with `--page` and `--selector`
 
 On large canvases, pass the same `--selector` you will use in `generate` so stdout stays short (fewer block lines and pages). Example:
 
@@ -38,7 +39,7 @@ On large canvases, pass the same `--selector` you will use in `generate` so stdo
 open-canvas outline report.canvas.tsx --selector '#section-charts' --state tab=overview
 ```
 
-Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). The first line after the legend names the subset; drop `--selector` for a full pass before the final export.
+Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--page n` keeps only PDF page `n`, measured as a standalone page and labeled with its real number; selectors then match within it. The first line after the legend names the subset; drop both for a full pass before the final export.
 
 ## CLI
 
@@ -46,6 +47,6 @@ Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). The 
 |---|---|
 |`--slack <px>`|80|
 |`--max-lines <n>`|200 block lines across all pages; text problems and page hints are always printed|
-|`--width`, `--min-height`, `--state`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
+|`--width`, `--min-height`, `--state`, `--page`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
 
 `open-canvas skill <dir>` installs this file at `<dir>/references/outline.md`; the path on the last line of the stdout points at the npm bundle.

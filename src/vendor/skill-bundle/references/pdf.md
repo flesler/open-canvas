@@ -14,7 +14,7 @@ Between sections:
 <div aria-hidden style={{ breakBefore: "page" }} />
 ```
 
-Use `open-canvas outline` to see what lands on each PDF page, and its height, before generating.
+Use `open-canvas outline` to see what lands on each PDF page, and its height, before generating. `--page n` on `outline` or `generate` keeps only page `n`, in any format.
 
 ## Minimum page height
 
