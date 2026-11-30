@@ -67,7 +67,7 @@
     "d3-dsv": "^3.0.1",
     "playwright": "^1.64.0",
     "postcss": "^8.5.32",
-    "purgecss": "^7.0.2",
+    "purgecss": "^9.1.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "recharts": "^3.10.1",
