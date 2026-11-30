@@ -36,12 +36,19 @@ open-canvas outline path/to/x.canvas.tsx
 |`--brand`|`cursor`|
 |`-w`, `--width`|Viewport width (`1280`)|
 |`-q`, `--quiet`|No stdout on success|
-|`--state key=value`|Override `useCanvasState` (repeatable; also on `outline`)|
+|`--state key=value`|Render a non-default `useCanvasState` (repeatable; also on `outline`)|
+|`--page n`|Only PDF page `n` (also on `outline`); the way to view one page legibly|
+|`--selector css`|Only matched nodes (repeatable, stacked; within `--page` if both)|
 
 PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md).
 
-`--selector` isolates matched nodes (repeatable; matches stack into one image). `--page n` keeps only PDF page `n` (same breaks as the PDF); `--selector` then matches within it, and `--out`/`--name` route the file. Both work on every format. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. Use on **`outline`** while tuning a section to keep stdout small; use the same selectors on **`generate`** for export. Chat partial PNG: `generate x.canvas.tsx -f png -o /tmp/oc -n part --selector "section:nth-of-type(6)"`. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
+`--page` and `--selector` work on every format; `--out`/`--name` route the file. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
 
-## Check the layout before exporting
+## Verify loop (before calling it done)
 
-`outline` prints the same print layout as `generate`, as text. Run it with your export flags (`--width`, `--min-height`, `--state`, optional `--page`/`--selector` per [outline](references/outline.md)), rerun with `--state key=value` for each tab or toggle the controls expose, fix every `TEXT` line, `CONSOLE` message and `⚠`, move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` is one story of similar height, pick `--min-height` from the `PAGES` hint, then `generate` with the same flags. Targets and limits: [outline](references/outline.md).
+1. `open-canvas verify x.canvas.tsx`
+2. `open-canvas outline x.canvas.tsx` with your export flags, then once per tab/select value with `--state key=value`. Exports render only the default state, so other states are otherwise never seen. Fix every `TEXT`, `CONSOLE` and `⚠`.
+3. Look at each page: `open-canvas generate x.canvas.tsx -f png --page N -o /tmp/oc -n pN` (add `--state` for other states). A full-height PNG gets downscaled when read; one page stays legible.
+4. Move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` is one story of similar height, pick `--min-height` from the `PAGES` hint, then `generate` with the same flags.
+
+Data-driven canvases (`./data/*` built by a script): rerun steps 2–3 after every data rebuild. Targets and limits: [outline](references/outline.md).
