@@ -46,6 +46,11 @@ declare module '*.md' {
   export default text
 }
 
+declare module '*.css' {
+  const href: string
+  export default href
+}
+
 /** Vite alias at build time → path from OPEN_CANVAS_CANVAS_PATH */
 declare module '@open-canvas/user-canvas' {
   import type { ComponentType } from 'react'

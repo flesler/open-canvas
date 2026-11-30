@@ -79,6 +79,7 @@ export function verifyTypeScriptPaths(_canvasPath: string): {
       'cursor/canvas': [canvasTypesPath()],
       react: [path.join(reactTypes, 'index.d.ts')],
       'react/jsx-runtime': [path.join(reactTypes, 'jsx-runtime.d.ts')],
+      ...bundledImportMaps().verify,
     },
   }
 }
@@ -115,10 +116,6 @@ export function viteResolveForCanvas(canvasPath: string) {
   const shim = shimModulePaths()
   const reactPkg = path.dirname(require.resolve('react/package.json'))
   const reactDomPkg = path.dirname(require.resolve('react-dom/package.json'))
-  const mantineCoreStyles = require.resolve('@mantine/core/styles.css')
-  const mantineChartsStyles = require.resolve('@mantine/charts/styles.css')
-  const mantineRoot = (pkg: string) =>
-    path.dirname(path.dirname(require.resolve(pkg)))
   return {
     modules: [path.join(pkgRoot, 'node_modules'), 'node_modules'],
     alias: {
@@ -127,11 +124,7 @@ export function viteResolveForCanvas(canvasPath: string) {
       'react/jsx-runtime': path.join(reactPkg, 'jsx-runtime.js'),
       'react-dom/client': path.join(reactDomPkg, 'client.js'),
       'react/jsx-dev-runtime': path.join(reactPkg, 'jsx-dev-runtime.js'),
-      '@mantine/core': mantineRoot('@mantine/core'),
-      '@mantine/core/styles.css': mantineCoreStyles,
-      '@mantine/hooks': mantineRoot('@mantine/hooks'),
-      '@mantine/charts': mantineRoot('@mantine/charts'),
-      '@mantine/charts/styles.css': mantineChartsStyles,
+      ...bundledImportMaps().vite,
       'cursor/canvas': shim.canvas,
       '@flesler/cursor-canvas-web/runtime': shim.runtime,
       '@open-canvas/user-canvas': abs,
@@ -143,4 +136,46 @@ export function viteResolveForCanvas(canvasPath: string) {
       shim.root,
     ],
   }
+}
+
+/** Package root for a dependency of the open-canvas install. */
+export function resolvePackageRoot(spec: string): string {
+  let dir = path.dirname(require.resolve(spec))
+  for (;;) {
+    const metaPath = path.join(dir, 'package.json')
+    if (fs.existsSync(metaPath)) {
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as { name?: string }
+      if (meta.name === spec) {
+        return dir
+      }
+    }
+    const parent = path.dirname(dir)
+    if (parent === dir) {
+      throw new Error(`package root not found: ${spec}`)
+    }
+    dir = parent
+  }
+}
+
+const bundledPackages = ['@mantine/core', '@mantine/hooks', '@mantine/charts', 'recharts']
+const bundledStyles = ['@mantine/core/styles.css', '@mantine/charts/styles.css']
+
+function bundledImportMaps(): { verify: Record<string, string[]>; vite: Record<string, string> } {
+  const verify: Record<string, string[]> = {}
+  const vite: Record<string, string> = {}
+  for (const spec of bundledPackages) {
+    const root = resolvePackageRoot(spec)
+    const meta = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { types?: string }
+    if (!meta.types) {
+      throw new Error(`bundled package has no types: ${spec}`)
+    }
+    verify[spec] = [path.join(root, meta.types)]
+    vite[spec] = root
+  }
+  for (const spec of bundledStyles) {
+    const file = require.resolve(spec)
+    verify[spec] = [file]
+    vite[spec] = file
+  }
+  return { verify, vite }
 }

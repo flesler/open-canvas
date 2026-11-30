@@ -44,7 +44,7 @@ Installs agent guidance for authoring and exporting `.canvas.tsx` files with ope
 
 ## Author a `.canvas.tsx`
 
-One React file: charts, tables, callouts, forms — import only from `cursor/canvas`. Static data can live in sibling `./data/*` files. Saved toggles and form state can live in `<stem>.canvas.data.json` beside the canvas (same keys as `useCanvasState`).
+One React file: charts, tables, callouts, forms — start from `cursor/canvas`. When the SDK is not enough, `verify` and `generate` also resolve bundled `@mantine/core`, `@mantine/hooks`, `@mantine/charts`, and `recharts` from the installed package (no extra install beside the canvas). Static data can live in sibling `./data/*` files. Saved toggles and form state can live in `<stem>.canvas.data.json` beside the canvas (same keys as `useCanvasState`).
 
 ```tsx
 import { Stack, H1, BarChart } from "cursor/canvas";
@@ -64,7 +64,7 @@ open-canvas verify path/to/report.canvas.tsx
 |---|---|
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`|
 |`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--selector` scopes output like `generate`|
-|`verify <canvas>`|Typecheck `cursor/canvas` and data imports|
+|`verify <canvas>`|Typecheck `cursor/canvas`, data imports, and bundled third-party libs|
 |`skill [dir]`|Print or install agent `SKILL.md`|
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
 

@@ -12,6 +12,32 @@ describe('verify', () => {
     expect(verifyCommand.run(verifyCommand.input.parse({ canvas: exampleCanvas }))).toMatch(/^canvas-sdk contract:/)
   })
 
+  it('accepts bundled @mantine and recharts imports', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-bundled-'))
+    const canvas = path.join(dir, 'bundled.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { Paper, Text } from '@mantine/core'
+import { LineChart, Line } from 'recharts'
+import { Stack } from 'cursor/canvas'
+
+export default function Bundled() {
+  return (
+    <Stack>
+      <Paper p="md">
+        <Text>ok</Text>
+      </Paper>
+      <LineChart width={400} height={200} data={[{ x: 1, y: 2 }]}>
+        <Line type="monotone" dataKey="y" />
+      </LineChart>
+    </Stack>
+  )
+}
+`,
+    )
+    expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
+  })
+
   it('rejects a syntax error', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-'))
     const bad = path.join(dir, 'broken.canvas.tsx')
