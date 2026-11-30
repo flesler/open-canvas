@@ -63,7 +63,7 @@ open-canvas verify path/to/report.canvas.tsx
 |Command|Purpose|
 |---|---|
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`|
-|`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts)|
+|`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--selector` scopes output like `generate`|
 |`verify <canvas>`|Typecheck `cursor/canvas` and data imports|
 |`skill [dir]`|Print or install agent `SKILL.md`|
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
@@ -76,7 +76,7 @@ open-canvas verify path/to/report.canvas.tsx
 |`-n`, `--name`|Output basename (default: canvas stem)|
 |`-w`, `--width`|Playwright viewport width (default `1280`)|
 |`--min-height`|Optional minimum page height: px, width ratio up to 10 (`1.5`), `a4`, or `max` (every PDF page matches the tallest). Without it, each PDF page fits its content|
-|`--selector`|Export only matched sections|
+|`--selector`|Isolate matched nodes (`outline` or `generate`; repeatable)|
 |`--inline-state`|With `cursor`: embed `.canvas.data.json` in the emitted file|
 |`-q`, `--quiet`|No stdout on success (outputs at `{--out}/{--name or stem}.{ext}`)|
 |`--verify`|Typecheck before export (stderr: `canvas-sdk contract:` on success)|

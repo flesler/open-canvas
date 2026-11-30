@@ -121,4 +121,9 @@ describe('outline', () => {
     expect(text).toContain('1 PDF page')
     expect(text).toContain('breakBefore: "page"')
   })
+
+  it('names scoped selectors', () => {
+    const text = formatOutline(outline({}), { ...opts, selectors: ['#section-charts', 'section:nth-of-type(2)'] })
+    expect(text).toContain('Subset · --selector #section-charts · section:nth-of-type(2)')
+  })
 })

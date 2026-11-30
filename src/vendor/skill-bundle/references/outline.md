@@ -30,6 +30,16 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |Small text|Smallest SVG `<text>` after viewBox scaling, under 9px.|
 |`x=`|Px from the parent block's left edge; under 24px (8px at the top level) counts as padding and is omitted.|
 
+## Scope with `--selector`
+
+On large canvases, pass the same `--selector` you will use in `generate` so stdout stays short (fewer block lines and pages). Example:
+
+```bash
+open-canvas outline report.canvas.tsx --selector '#section-charts' --state tab=overview
+```
+
+Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). The first line after the legend names the subset; drop `--selector` for a full pass before the final export.
+
 ## CLI
 
 |Flag|Default|

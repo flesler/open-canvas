@@ -20,7 +20,7 @@ export const sharedCliExportOptionsSchema = z.object({
   brand: exportBrandSchema.describe('cursor or grok (host theme brand)'),
   width: z.coerce.number().default(1280).describe('Playwright viewport width (default 1280)').meta({ alias: 'w' }),
   renderOptions: z.string().optional().describe('Playwright options JSON (launch / page / screenshot / pdf)'),
-  selector: z.array(z.string()).default([]).describe('export matched nodes only (repeatable; comma-separated ok)'),
+  selector: z.array(z.string()).default([]).describe('isolate matched nodes only (repeatable; comma-separated ok); same on outline and generate'),
   state: z.array(z.string()).default([]).describe('useCanvasState override key=value over .canvas.data.json (repeatable; JSON values ok)'),
 })
 

@@ -41,8 +41,8 @@ open-canvas outline path/to/x.canvas.tsx
 
 PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md).
 
-`--selector` export subset (repeatable; matches stack into one image). To show part of a canvas in chat, export those sections instead of cropping the full PNG: `generate x.canvas.tsx -f png -o /tmp/oc -n part --selector "section:nth-of-type(6)" --selector "section:nth-of-type(7)"`. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
+`--selector` isolates matched nodes (repeatable; matches stack into one image). Use on **`outline`** while tuning a section to keep stdout small; use the same selectors on **`generate`** for export. Chat partial PNG: `generate x.canvas.tsx -f png -o /tmp/oc -n part --selector "section:nth-of-type(6)"`. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
 
 ## Check the layout before exporting
 
-`outline` prints the same print layout as `generate`, as text. Run it with your export flags (`--width`, `--min-height`, `--state`), fix every `TEXT` line and `⚠`, move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` is one story of similar height, pick `--min-height` from the `PAGES` hint, then `generate` with the same flags. Targets and limits: [outline](references/outline.md).
+`outline` prints the same print layout as `generate`, as text. Run it with your export flags (`--width`, `--min-height`, `--state`, optional `--selector` per [outline](references/outline.md)), fix every `TEXT` line and `⚠`, move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` is one story of similar height, pick `--min-height` from the `PAGES` hint, then `generate` with the same flags. Targets and limits: [outline](references/outline.md).

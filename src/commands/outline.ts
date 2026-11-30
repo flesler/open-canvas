@@ -84,13 +84,14 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       file: path.basename(canvasPath),
       maxLines: Math.max(opts.maxLines, 1),
       minHeight: minHeight === undefined ? undefined : String(opts.minHeight),
+      selectors: parseSelectors(opts.selector),
     })
   } finally {
     fs.rmSync(path.join(outDir, '_build'), { recursive: true, force: true })
   }
 }
 
-type FormatOpts = { file: string; maxLines: number; minHeight?: string }
+type FormatOpts = { file: string; maxLines: number; minHeight?: string; selectors?: string[] }
 
 function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
   const pages = m.pageHeightsPx.length
@@ -98,6 +99,9 @@ function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
     `${opts.file} · print layout ${m.widthPx}px wide · ${pages} PDF page${pages === 1 ? '' : 's'}`,
     'Lines: +Y = px from page top · x=X = px right of the parent\'s left edge (omitted when ~0) · W×H px · indent = nesting · a › b = a wraps only b',
   ]
+  if (opts.selectors?.length) {
+    lines.push(`Subset · --selector ${opts.selectors.join(' · ')} (rerun full canvas with no --selector before export)`)
+  }
   let budget = opts.maxLines
   const runs = compressRuns(withRelativeX(foldNodes(m.nodes)))
   for (let p = 1; p <= pages; p++) {
