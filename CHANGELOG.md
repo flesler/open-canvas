@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+## [2.3.0]
+#### 2026-11-30
+
+##### Added
+- Bundled `@mantine/core`, `@mantine/hooks`, `@mantine/charts`, and `recharts` resolve in `verify` and `generate` without a local install beside the canvas.
+- `open-canvas source`: library declaration paths; `cursor/canvas` names map to shim wrappers and same-named library symbols when present.
+- Agent skill reference `libraries.md` (Mantine / Recharts; no official library skills).
+
+##### Changed
+- `verify` types `cursor/canvas` against the vendored SDK, not the shim superset.
+- Showcase example imports Mantine / Recharts for export smoke coverage; README screenshots refreshed.
+- `outline --selector` documented for scoped stdout and stacked partial PNG exports in the skill.
+- `purgecss` 9.x (drops deprecated `glob` transitive).
+
+##### Fixed
+- Smoke uses a minimal canvas for `--formats cursor` while the showcase exercises bundled library imports (cursor emit inlines relative data only).
+
 ## [2.2.0]
 #### 2026-11-25
 
