@@ -7,10 +7,9 @@ description: Read when generating canvas visuals from .canvas.tsx files.
 
 ```bash
 VENDOR=$(open-canvas vendor-path)
-SUPERSET="$(cd "$(dirname "$VENDOR")/superset" && pwd)"
 ```
 
-Types and `extra`: [typing](references/typing.md) when authoring props or charts. Bundled `@mantine/*` / `recharts`: [third-party](references/third-party.md).
+Types: [typing](references/typing.md) when authoring props. Beyond the SDK, import the library directly: [libraries](references/libraries.md).
 
 ## Where open-canvas differs from the vendor reference
 
@@ -18,7 +17,7 @@ Types and `extra`: [typing](references/typing.md) when authoring props or charts
 |---|---|
 |Canvas file path|Any `*.canvas.tsx` — not only IDE `…/canvases/`|
 |Data|Sibling `./data/*` (json, yaml, tsv, csv, txt, md); optional `<stem>.canvas.data.json`|
-|Typecheck|`open-canvas verify <file>` (`cursor/canvas` + bundled third-party — [third-party](references/third-party.md))|
+|Typecheck|`open-canvas verify <file>` (`cursor/canvas` + bundled libraries — [libraries](references/libraries.md))|
 |See the page as text|`open-canvas outline <file>` — what each PDF page holds, sizes, text problems|
 |Export|`open-canvas generate <file>` → `./out`|
 

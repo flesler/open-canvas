@@ -51,8 +51,6 @@ import { Stack, H1, BarChart } from "cursor/canvas";
 import report from "./data/report.json";
 ```
 
-Some components accept an `extra` prop with features beyond the Cursor SDK, such as `<BarChart extra={{ valueAxis: { scale: "log" } }} />`. Cursor ignores `extra`, so the canvas still renders there. See the shim's [superset docs](https://github.com/flesler/cursor-canvas-web/blob/main/COMPAT.md#superset).
-
 ## Generate
 
 ```bash
@@ -64,8 +62,8 @@ open-canvas verify path/to/report.canvas.tsx
 |---|---|
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`|
 |`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--selector` scopes output like `generate`|
-|`verify <canvas>`|Typecheck `cursor/canvas`, data imports, and bundled third-party libs|
-|`source <pkg> [name...]`|Shim files that import `<pkg>`. With no name, list component and hook names; with names, the `.d.ts` for each|
+|`verify <canvas>`|Typecheck `cursor/canvas`, data imports, and bundled libraries|
+|`source <name...>`|A `cursor/canvas` wrapper, plus the library component imported under the same name. A package lists its names or `.d.ts`|
 |`skill [dir]`|Print or install agent `SKILL.md`|
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
 

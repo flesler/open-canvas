@@ -31,7 +31,7 @@
     "prepublishOnly": "npm run build:cli",
     "prepare": "[ \"$CI\" != \"true\" ] && [ -d node_modules/husky ] && husky || true",
     "eslint": "eslint --cache --cache-strategy content",
-    "lint": "npm run eslint -- 'src/**/*.ts' 'src/**/*.tsx' 'example/**/*.canvas.tsx'",
+    "lint": "npm run eslint -- 'src/**/*.ts' 'src/**/*.tsx' 'example/*.canvas.tsx'",
     "lint:fix": "npm run lint -- --fix",
     "tsup": "tsup",
     "vitest": "VITE_CJS_IGNORE_WARNING=true vitest",

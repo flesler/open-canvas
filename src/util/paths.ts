@@ -60,11 +60,6 @@ function typeRootsUpward(start: string): string[] {
   return roots
 }
 
-/** `cursor/canvas` typings: the shim's superset (SDK + `extra` props). */
-export function canvasTypesPath(): string {
-  return path.join(shimRoot(), 'src', 'superset', 'index.d.ts')
-}
-
 /** TypeScript `paths` / `typeRoots` for verify (canvas file may be anywhere). */
 export function verifyTypeScriptPaths(_canvasPath: string): {
   baseUrl: string;
@@ -76,7 +71,7 @@ export function verifyTypeScriptPaths(_canvasPath: string): {
     baseUrl: pkgRoot,
     typeRoots: typeRootsUpward(pkgRoot),
     paths: {
-      'cursor/canvas': [canvasTypesPath()],
+      'cursor/canvas': [path.join(shimCanvasSdkDir(), 'index.d.ts')],
       react: [path.join(reactTypes, 'index.d.ts')],
       'react/jsx-runtime': [path.join(reactTypes, 'jsx-runtime.d.ts')],
       ...bundledImportMaps().verify,

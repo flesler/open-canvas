@@ -1,8 +1,11 @@
 /**
- * SDK showcase — `cursor/canvas` plus relative data files under ./data/.
+ * SDK showcase — `cursor/canvas`, one raw Mantine/recharts line chart, and ./data/.
  *
  * Single example for verify, smoke, contract, and the README screenshot.
  */
+import { LineChart as MantineLineChart } from '@mantine/charts'
+import '@mantine/charts/styles.css'
+import { ReferenceLine } from 'recharts'
 import { BarChart, Button, Callout, Card, CardBody, CardHeader, Checkbox, Code, CollapsibleSection, DiffStats, DiffView, Divider, Grid, H1, H2, H3, LineChart, Link, PieChart, Pill, Row, Select, Spacer, Stack, Stat, Swatch, Table, Text, TextArea, TextInput, TodoList, TodoListCard, Toggle, UsageBar, canvasPaletteGrokDark, canvasPaletteGrokLight, computeDAGLayout, mergeStyle, usageColorSequence, useCanvasAction, useCanvasState, useEffect, useHostTheme, useMemo, useRef, useState, type ChartSeries, type Color, type DiffLineData, type StackProps, type TableRowTone, type TodoItem } from 'cursor/canvas'
 import pkg from '../package.json'
 import daily from './data/daily.tsv'
@@ -64,6 +67,11 @@ const REQUESTS: ChartSeries[] = [
   { name: 'Cloud', data: [8, 9, 14, 11, 16, 21], tone: 'neutral' },
 ]
 const CATEGORIES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const LATENCY_POINTS = CATEGORIES.map((category, i) => ({
+  category,
+  p50: LATENCY[0].data[i],
+  p95: LATENCY[1].data[i],
+}))
 
 const UPTIME: ChartSeries[] = [
   {
@@ -620,12 +628,10 @@ export default function ShowcaseCanvas() {
       </Section>
       <Section id="section-charts" title="Charts, tables & context">
         <Stack gap={12}>
-          <Row gap={8} wrap className="section-charts-tabs">
+          <Row gap={8} wrap>
             {(['charts', 'table', 'context'] as const).map(key => (
               <Pill
                 key={key}
-                id={`section-charts-tab-${key}`}
-                className="section-charts-tab"
                 active={tab === key}
                 onClick={() => setTab(key)}
               >
@@ -640,12 +646,20 @@ export default function ShowcaseCanvas() {
                 <Card>
                   <CardHeader>Latency (ms)</CardHeader>
                   <CardBody>
-                    <LineChart
-                      categories={CATEGORIES}
-                      series={LATENCY}
-                      height={SHOWCASE_CHART_HEIGHT}
-                      valueSuffix="ms"
-                    />
+                    <MantineLineChart
+                      h={SHOWCASE_CHART_HEIGHT}
+                      data={LATENCY_POINTS}
+                      dataKey="category"
+                      series={[
+                        { name: 'p50', color: 'blue.6' },
+                        { name: 'p95', color: 'yellow.6' },
+                      ]}
+                      curveType="linear"
+                      withDots={false}
+                      valueFormatter={value => `${value} ms`}
+                    >
+                      <ReferenceLine y={200} label="200ms" />
+                    </MantineLineChart>
                   </CardBody>
                 </Card>
                 <Card>
