@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+## [2.5.0]
+#### 2026-11-30
+
+##### Added
+- `--page <n>` on `generate` and `outline` to narrow output to one PDF page (same idea as `--selector`).
+- `outline` **CONSOLE** section: browser `console.error` / `console.warn` and React render warnings per page.
+- `generate` prints browser console errors and warnings to stderr after render.
+
+##### Changed
+- `--formats` replaces the default format list instead of appending to it.
+- Skill / outline docs: `--page`, CONSOLE, and outlining each `--state` value.
+
+##### Fixed
+- Blank PDF pages from fractional layout heights; outline Y offsets after page 1.
+
 ## [2.4.0]
 
 #### 2026-11-30
