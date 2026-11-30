@@ -7,7 +7,7 @@ import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge
 import { buildExportViteConfig } from '../export/viteConfig.js'
 import { DEFAULT_FORMATS, DEFAULT_OUTPUT_FORMATS, exportBrandSchema, exportThemeSchema, normalizeFormatInput, OutputFormat, outputFormatListSchema } from '../export/enums.js'
 import { resolveRenderOptions } from '../render/options.js'
-import { render } from '../render/index.js'
+import { isNarrowed, render } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { canvasStem, emitCursorCanvas, outputSlug, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import verifyCommand from './verify.js'
@@ -21,6 +21,7 @@ export const sharedCliExportOptionsSchema = z.object({
   width: z.coerce.number().default(1280).describe('Playwright viewport width (default 1280)').meta({ alias: 'w' }),
   renderOptions: z.string().optional().describe('Playwright options JSON (launch / page / screenshot / pdf)'),
   selector: z.array(z.string()).default([]).describe('isolate matched nodes only (repeatable; comma-separated ok); same on outline and generate'),
+  page: z.coerce.number().int().positive().optional().describe('only PDF page n (1-based, same breaks as the PDF); --selector then applies within it; same on outline and generate'),
   state: z.array(z.string()).default([]).describe('useCanvasState override key=value over .canvas.data.json (repeatable; JSON values ok)'),
 })
 
@@ -39,7 +40,7 @@ export const sharedRuntimeExportFields = {
 const generateInput = sharedCliExportOptionsSchema.extend({
   canvas: z.string().describe('path to *.canvas.tsx').meta({ positional: true }),
   name: z.string().optional().describe('output basename without extension').meta({ alias: 'n' }),
-  formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.default([...DEFAULT_OUTPUT_FORMATS])).describe(`comma-separated: html,png,pdf,jpg,cursor (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
+  formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
   inlineState: z.boolean().default(false).describe('with --formats cursor: inline .canvas.data.json and seed localStorage'),
   quiet: z.boolean().default(false).describe('no stdout on success').meta({ alias: 'q' }),
   verify: z.boolean().default(false).describe('typecheck before export (same as open-canvas verify)'),
@@ -84,9 +85,10 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   const needsRender = formats.some(
     f => f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg,
   )
-  const selectors = parseSelectors(opts.selector)
+  const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
+  const narrowed = isNarrowed(narrowing)
   const needsBrowser =
-    needsRender || (Boolean(selectors) && formats.includes(OutputFormat.Html))
+    needsRender || (narrowed && formats.includes(OutputFormat.Html))
 
   fs.mkdirSync(outDir, { recursive: true })
 
@@ -98,7 +100,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
     minHeight: opts.minHeight,
     renderOptions: opts.renderOptions,
   })
-  const renderCtx = { outDir, stem, options, selectors }
+  const renderCtx = { outDir, stem, options, ...narrowing }
   const artifacts: string[] = []
   const noteArtifact = (p: string) => {
     artifacts.push(p)
@@ -150,10 +152,10 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
           png: formats.includes(OutputFormat.Png),
           pdf: formats.includes(OutputFormat.Pdf),
           jpg: formats.includes(OutputFormat.Jpg),
-          html: Boolean(selectors) && formats.includes(OutputFormat.Html),
+          html: narrowed && formats.includes(OutputFormat.Html),
         })
       }
-      if (formats.includes(OutputFormat.Html) && !selectors && fs.existsSync(stagedHtml)) {
+      if (formats.includes(OutputFormat.Html) && !narrowed && fs.existsSync(stagedHtml)) {
         fs.renameSync(stagedHtml, deliveredHtml)
       }
     }
