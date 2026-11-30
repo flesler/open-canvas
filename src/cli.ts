@@ -3,6 +3,7 @@ import { formatCanvasSdkContractLine } from './canvas/sdkContract.js'
 import generateCommand from './commands/generate.js'
 import outlineCommand from './commands/outline.js'
 import skillCommand from './commands/skill.js'
+import sourceCommand from './commands/source.js'
 import vendorPathCommand from './commands/vendor-path.js'
 import verifyCommand from './commands/verify.js'
 import pkg from './pkg.js'
@@ -29,6 +30,12 @@ const cliRouter = t.router({
       }
       console.error(result.status)
       console.error(formatCanvasSdkContractLine())
+    }),
+  source: t.procedure
+    .meta(sourceCommand.meta)
+    .input(sourceCommand.input)
+    .handler(({ input }) => {
+      console.log(sourceCommand.run(input))
     }),
   verify: t.procedure
     .meta(verifyCommand.meta)

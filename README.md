@@ -65,6 +65,7 @@ open-canvas verify path/to/report.canvas.tsx
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`|
 |`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--selector` scopes output like `generate`|
 |`verify <canvas>`|Typecheck `cursor/canvas`, data imports, and bundled third-party libs|
+|`source <pkg> [name...]`|Shim files that import `<pkg>`. With no name, list component and hook names; with names, the `.d.ts` for each|
 |`skill [dir]`|Print or install agent `SKILL.md`|
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
 

@@ -10,7 +10,7 @@ VENDOR=$(open-canvas vendor-path)
 SUPERSET="$(cd "$(dirname "$VENDOR")/superset" && pwd)"
 ```
 
-Types and `extra`: [typing](references/typing.md) when authoring props or charts.
+Types and `extra`: [typing](references/typing.md) when authoring props or charts. Bundled `@mantine/*` / `recharts`: [third-party](references/third-party.md).
 
 ## Where open-canvas differs from the vendor reference
 
@@ -18,7 +18,7 @@ Types and `extra`: [typing](references/typing.md) when authoring props or charts
 |---|---|
 |Canvas file path|Any `*.canvas.tsx` — not only IDE `…/canvases/`|
 |Data|Sibling `./data/*` (json, yaml, tsv, csv, txt, md); optional `<stem>.canvas.data.json`|
-|Typecheck|`open-canvas verify <file>`|
+|Typecheck|`open-canvas verify <file>` (`cursor/canvas` + bundled third-party — [third-party](references/third-party.md))|
 |See the page as text|`open-canvas outline <file>` — what each PDF page holds, sizes, text problems|
 |Export|`open-canvas generate <file>` → `./out`|
 
