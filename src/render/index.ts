@@ -101,9 +101,9 @@ type PrintLayout = {
 export async function render(
   ctx: RenderContext,
   formats: RenderFormats,
-): Promise<void> {
+): Promise<ConsoleEntry[]> {
   if (!formats.png && !formats.pdf && !formats.jpg && !formats.html) {
-    return
+    return []
   }
   const html = htmlPath(ctx)
   if (!fs.existsSync(html)) {
@@ -116,7 +116,8 @@ export async function render(
   const browser = await chromium.launch(ctx.options.launch ?? {})
   try {
     const page = await browser.newPage(ctx.options.page)
-    await loadCanvas(page, html, watchPage(page))
+    const watch = watchPage(page)
+    await loadCanvas(page, html, watch)
     await narrow(page, ctx)
     if (formats.png || formats.jpg) {
       await fitViewportToContent(
@@ -150,6 +151,7 @@ export async function render(
     if (formats.pdf) {
       await writePdf(page, ctx, path.join(ctx.outDir, `${ctx.stem}.pdf`))
     }
+    return await watch.console()
   } finally {
     await browser.close()
   }

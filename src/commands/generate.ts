@@ -8,6 +8,7 @@ import { buildExportViteConfig } from '../export/viteConfig.js'
 import { DEFAULT_FORMATS, DEFAULT_OUTPUT_FORMATS, exportBrandSchema, exportThemeSchema, normalizeFormatInput, OutputFormat, outputFormatListSchema } from '../export/enums.js'
 import { resolveRenderOptions } from '../render/options.js'
 import { isNarrowed, render } from '../render/index.js'
+import type { ConsoleEntry } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { canvasStem, emitCursorCanvas, outputSlug, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import verifyCommand from './verify.js'
@@ -148,12 +149,12 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
 
     if (!viteFailed) {
       if (needsBrowser) {
-        await render(renderCtx, {
+        reportConsole(await render(renderCtx, {
           png: formats.includes(OutputFormat.Png),
           pdf: formats.includes(OutputFormat.Pdf),
           jpg: formats.includes(OutputFormat.Jpg),
           html: narrowed && formats.includes(OutputFormat.Html),
-        })
+        }))
       }
       if (formats.includes(OutputFormat.Html) && !narrowed && fs.existsSync(stagedHtml)) {
         fs.renameSync(stagedHtml, deliveredHtml)
@@ -183,6 +184,19 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   }
 
   return artifacts
+}
+
+/** Production React hides its own warnings; `outline` builds React in development mode to show them. */
+function reportConsole(entries: ConsoleEntry[]): void {
+  if (!entries.length) {
+    return
+  }
+  const total = entries.reduce((sum, e) => sum + e.count, 0)
+  const lines = [
+    `console: ${total} error/warning message${total === 1 ? '' : 's'} while rendering (outline also lists React warnings)`,
+    ...entries.map(e => `  ${e.type}${e.count > 1 ? ` ×${e.count}` : ''}: ${e.text}`),
+  ]
+  process.stderr.write(`${lines.join('\n')}\n`)
 }
 
 function generateDebug(): boolean {

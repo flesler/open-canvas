@@ -40,7 +40,7 @@ open-canvas outline path/to/x.canvas.tsx
 
 PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md).
 
-`--selector` isolates matched nodes (repeatable; matches stack into one image). `--page n` keeps only PDF page `n` (same breaks as the PDF); `--selector` then matches within it, and `--out`/`--name` route the file. Both work on every format. Use on **`outline`** while tuning a section to keep stdout small; use the same selectors on **`generate`** for export. Chat partial PNG: `generate x.canvas.tsx -f png -o /tmp/oc -n part --selector "section:nth-of-type(6)"`. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
+`--selector` isolates matched nodes (repeatable; matches stack into one image). `--page n` keeps only PDF page `n` (same breaks as the PDF); `--selector` then matches within it, and `--out`/`--name` route the file. Both work on every format. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. Use on **`outline`** while tuning a section to keep stdout small; use the same selectors on **`generate`** for export. Chat partial PNG: `generate x.canvas.tsx -f png -o /tmp/oc -n part --selector "section:nth-of-type(6)"`. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
 
 ## Check the layout before exporting
 

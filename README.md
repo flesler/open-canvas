@@ -60,7 +60,7 @@ open-canvas verify path/to/report.canvas.tsx
 
 |Command|Purpose|
 |---|---|
-|`generate <canvas>`|HTML, PNG, PDF (default) into `./out`|
+|`generate <canvas>`|HTML, PNG, PDF (default) into `./out`; browser console errors/warnings go to stderr|
 |`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--page`/`--selector` scope output like `generate`; `CONSOLE` lists React and browser errors/warnings|
 |`verify <canvas>`|Typecheck `cursor/canvas`, data imports, and bundled libraries|
 |`source <name...>`|A `cursor/canvas` wrapper, plus the library component imported under the same name. A package lists its names or `.d.ts`|
