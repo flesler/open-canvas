@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+## [2.5.1]
+#### 2026-11-30
+
+##### Changed
+- Agent skill: lead with a verify loop using `--state` and `--page`.
+
 ## [2.5.0]
 #### 2026-11-30
 
