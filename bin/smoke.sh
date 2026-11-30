@@ -118,9 +118,13 @@ if (mismatch) {
 }
 console.error('smoke: showcase.pdf', n, 'pages; page heights (pt):', rounded.join(', '));
 "
-  "${OC[@]}" generate "$external/run/$SHOWCASE" --formats cursor -o "$external/cursor-dest"
-  test -f "$external/cursor-dest/showcase.canvas.tsx"
-  test ! -f "$external/run/out/showcase.canvas.tsx"
+  printf '%s\n' \
+    'import { Stack } from "cursor/canvas"' \
+    'export default function T() { return <Stack>cursor emit</Stack> }' \
+    > "$external/run/cursor-smoke.canvas.tsx"
+  "${OC[@]}" generate "$external/run/cursor-smoke.canvas.tsx" --formats cursor -o "$external/cursor-dest"
+  test -f "$external/cursor-dest/cursor-smoke.canvas.tsx"
+  test ! -f "$external/run/out/cursor-smoke.canvas.tsx"
   rm -rf "$external"
 }
 
