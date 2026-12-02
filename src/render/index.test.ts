@@ -4,6 +4,7 @@ import path from 'node:path'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { forTests } from './index.js'
+import { CHART_PROBE, outlineEval } from './outlineEval.js'
 
 const { isolatePageEval, isolateSelectors, narrow, watchPage, writePdf } = forTests
 
@@ -438,6 +439,82 @@ describe('narrow', () => {
     const page = await browser.newPage()
     await page.setContent(threePages)
     await expect(narrow(page, { page: 4 })).rejects.toThrow(/--page 4 out of range: canvas has 3 pages/)
+    await page.close()
+  })
+})
+
+describe('outlineEval charts', () => {
+  let browser: Awaited<ReturnType<typeof chromium.launch>>
+
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
+  it('maps probed chart props to their node, page, and nearest heading', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body style="margin:0">
+        <div id="root">
+          <h2>Deploys per week</h2>
+          <div data-oc-chart="a" style="height:100px"></div>
+          <div class="mantine-Card-root"><div>Mix</div><div data-oc-chart="b" style="height:50px"></div></div>
+          <div data-oc-chart="hidden" style="display:none"></div>
+        </div>
+      </body>
+    `)
+    await page.evaluate(() => {
+      const sparse: unknown[] = [1]
+      sparse[2] = 3
+      Object.assign(window, {
+        __ocCharts: {
+          a: { type: 'bar', categories: ['x', 'y', 'z'], series: [{ name: 'A', data: [1, Number.NaN, null] }, { name: 'B', data: sparse }], flags: { fill: false, donut: false, horizontal: false } },
+          b: { type: 'pie', data: [{ label: 'p', value: 4 }, { label: 'q', value: '6' }], flags: { fill: false, donut: true, horizontal: false } },
+          hidden: { type: 'line', categories: [], series: [], flags: { fill: false, donut: false, horizontal: false } },
+        },
+      })
+    })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const { charts } = await page.evaluate(outlineEval, {
+      bounds: [0, height],
+      pageTopPadPx: 0,
+      maxNodes: 100,
+      slackPx: 80,
+      smallTextPx: 9,
+      chartProbe: CHART_PROBE,
+    })
+    expect(charts).toEqual([
+      {
+        page: 1,
+        y: expect.any(Number),
+        kind: 'bar chart',
+        label: 'Deploys per week',
+        categories: 3,
+        series: [
+          { name: 'A', count: 3, min: 1, max: 1, nulls: 1, nans: 1, undefs: 0, others: 0 },
+          { name: 'B', count: 3, min: 1, max: 3, nulls: 0, nans: 0, undefs: 1, others: 0 },
+        ],
+      },
+      {
+        page: 1,
+        y: expect.any(Number),
+        kind: 'donut chart',
+        label: 'Mix',
+        categories: 2,
+        series: [{ name: '', count: 2, min: 4, max: 4, nulls: 0, nans: 0, undefs: 0, others: 1, otherSample: '"6"' }],
+      },
+    ])
+    await page.close()
+  })
+
+  it('returns no chart data without the probe', async () => {
+    const page = await browser.newPage()
+    await page.setContent('<body><div id="root"><p>x</p></div></body>')
+    const { charts } = await page.evaluate(outlineEval, { bounds: [0, 100], pageTopPadPx: 0, maxNodes: 10, slackPx: 80, smallTextPx: 9, chartProbe: CHART_PROBE })
+    expect(charts).toBeUndefined()
     await page.close()
   })
 })

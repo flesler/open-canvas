@@ -224,6 +224,24 @@ describe('buildExportViteConfig', () => {
     expect(names).toContain('react-dev-inlined-script-escape')
   })
 
+  it('chartProbe routes cursor/canvas through a module that wraps the real shim charts', () => {
+    const plain = buildExportViteConfig(defaultInput())
+    const plainAlias = plain.resolve?.alias as Array<{ find: string | RegExp; replacement: string }>
+    const shim = plainAlias.find(a => a.find === 'cursor/canvas')?.replacement ?? ''
+    expect(flattenPlugins(plain.plugins).map(p => p.name)).not.toContain('canvas-chart-probe')
+
+    const config = buildExportViteConfig(defaultInput({ chartProbe: true }))
+    const alias = config.resolve?.alias as Array<{ find: string | RegExp; replacement: string }>
+    const probeId = alias.find(a => a.find === 'cursor/canvas')?.replacement ?? ''
+    expect(probeId).not.toBe(shim)
+    const plugin = pluginNamed(config, 'canvas-chart-probe')
+    const resolved = (plugin.resolveId as (id: string) => string | undefined)(probeId)
+    const code = (plugin.load as (id: string) => string | undefined)(resolved ?? '')
+    expect(code).toContain(`export * from ${JSON.stringify(shim)}`)
+    expect(code).toContain('export const BarChart = probe(\'bar\', shim.BarChart)')
+    expect(code).toContain('"data-oc-chart": id')
+  })
+
   it('allows reading the canvas directory via server.fs', () => {
     const canvasPath = path.resolve(SHOWCASE)
     const config = buildExportViteConfig(defaultInput({ canvasPath }))

@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { ConsoleMessage, Page } from 'playwright'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
-import { outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
+import { CHART_PROBE, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
 
 /** Narrows what gets measured or exported: PDF page first, then selectors within it. */
@@ -33,7 +33,7 @@ export type RenderFormats = {
   html?: boolean
 }
 
-export type { CanvasOutline, OutlineNode, TextChecks } from './outlineEval.js'
+export type { CanvasOutline, ChartData, OutlineNode, SeriesStats, TextChecks } from './outlineEval.js'
 export { SMALL_TEXT_PX } from './outlineEval.js'
 
 export type StagedMeasureInput = Narrowing & {
@@ -72,6 +72,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
       maxNodes: input.maxNodes ?? 400,
       slackPx: input.slackPx ?? 80,
       smallTextPx: SMALL_TEXT_PX,
+      chartProbe: CHART_PROBE,
     })
     return {
       widthPx,

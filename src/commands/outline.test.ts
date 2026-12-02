@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { outlineReferenceDocPath } from '../util/paths.js'
 import { forTests } from './outline.js'
-import type { CanvasOutline, OutlineNode } from '../render/index.js'
+import type { CanvasOutline, ChartData, OutlineNode, SeriesStats } from '../render/index.js'
 
 const { formatOutline } = forTests
 
@@ -153,6 +153,43 @@ describe('outline', () => {
     expect(text).toContain('CONSOLE · 4 error/warning messages')
     expect(text).toContain('  error ×3: Each child in a list should have a unique "key" prop.')
     expect(text).toContain('  warning: deprecated')
+  })
+
+  const series = (partial: Partial<SeriesStats>): SeriesStats => ({ name: 'A', count: 3, min: 1, max: 9, nulls: 0, nans: 0, undefs: 0, others: 0, ...partial })
+  const chart = (partial: Partial<ChartData>): ChartData => ({ page: 1, y: 40, kind: 'bar chart', label: 'Deploys', categories: 3, series: [series({})], ...partial })
+
+  it('summarizes chart data with ranges and no warnings when sane', () => {
+    const text = formatOutline(outline({ charts: [chart({ series: [series({}), series({ name: 'B', min: 2, max: 2 })] })] }), opts)
+    expect(text).toContain('DATA · 1 chart (values from props: min–max per series)')
+    expect(text).toMatch(/page 1 \+40\s+bar chart "Deploys" · 3 categories · A 1–9 · B flat 2/)
+    expect(text).not.toMatch(/DATA[^\n]*warning/)
+  })
+
+  it('warns about bad values, zeros, one category, and mixed scales', () => {
+    const text = formatOutline(outline({
+      charts: [
+        chart({ series: [series({ nans: 1, nulls: 2 }), series({ name: 'Z', min: 0, max: 0 })] }),
+        chart({ kind: 'line chart', label: '', categories: 1, series: [series({ count: 1, min: 5, max: 5 })] }),
+        chart({ series: [series({ name: 'Minutes', max: 1200 }), series({ name: 'Orders', max: 30 })] }),
+        chart({ series: [series({ count: 2, others: 2, otherSample: '"12"', min: undefined, max: undefined })] }),
+      ],
+    }), opts)
+    expect(text).toContain('DATA · 4 charts (values from props: min–max per series) · 6 warnings')
+    expect(text).toContain('⚠ "A" has 1 NaN, 2 null of 3 values')
+    expect(text).toContain('⚠ "Z" is all zeros')
+    expect(text).toContain('⚠ one category only')
+    expect(text).toContain('⚠ series differ 40× in scale ("Minutes" up to 1200, "Orders" up to 30)')
+    expect(text).toContain('⚠ "A" has 2 non-number values like "12"')
+    expect(text).toContain('⚠ "A" has 2 values for 3 categories')
+    expect(text).toContain('A no numbers')
+  })
+
+  it('does not compare scales or category counts for pie slices', () => {
+    const text = formatOutline(outline({
+      charts: [chart({ kind: 'donut chart', categories: 2, series: [series({ name: '', count: 2, min: 1, max: 500 })] })],
+    }), opts)
+    expect(text).toContain('donut chart "Deploys" · 2 slices · 1–500')
+    expect(text).not.toContain('⚠')
   })
 
   it('reports a clean console', () => {

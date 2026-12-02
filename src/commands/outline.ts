@@ -5,7 +5,7 @@ import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { buildExportViteConfig } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
-import type { CanvasOutline, ConsoleEntry, Narrowing, OutlineNode } from '../render/index.js'
+import type { CanvasOutline, ChartData, ConsoleEntry, Narrowing, OutlineNode, SeriesStats } from '../render/index.js'
 import { outlineReferenceDocPath } from '../util/paths.js'
 import { measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
 import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
@@ -61,6 +61,7 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       canvasState: resolveCanvasState(canvasPath, opts.state),
       basePath: process.env.BASE_PATH,
       reactDev: true,
+      chartProbe: true,
     }),
     logLevel: debug ? 'info' : 'silent',
   })
@@ -123,6 +124,9 @@ function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: Fo
     lines.push(`… ${hiddenLines} more block line${hiddenLines === 1 ? '' : 's'} not shown (raise --max-lines)`)
   }
   lines.push('', ...formatText(m, pageNum))
+  if (m.charts) {
+    lines.push('', ...formatData(m.charts, pageNum))
+  }
   if (m.console) {
     lines.push('', ...formatConsole(m.console))
   }
@@ -244,6 +248,91 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): string[] 
     lines.push(`  ${at(s.page, s.y)} ${s.minFont?.px}px text like "${s.minFont?.sample}" in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read (${fix})`)
   }
   return lines
+}
+
+/** Series whose largest magnitudes differ by more than this share one axis badly. */
+const MIXED_SCALE_RATIO = 20
+const DATA_SERIES_SHOWN = 6
+
+function formatData(charts: ChartData[], pageNum: (p: number) => number): string[] {
+  if (!charts.length) {
+    return ['DATA · no BarChart, LineChart, or PieChart on these pages']
+  }
+  const body: string[] = []
+  let warnings = 0
+  for (const c of charts) {
+    const count = isPie(c)
+      ? `${c.categories} slice${c.categories === 1 ? '' : 's'}`
+      : `${c.categories} categor${c.categories === 1 ? 'y' : 'ies'}`
+    const shown = c.series.slice(0, DATA_SERIES_SHOWN).map(s => [s.name, range(s)].filter(Boolean).join(' '))
+    if (c.series.length > DATA_SERIES_SHOWN) {
+      shown.push(`+${c.series.length - DATA_SERIES_SHOWN} more series`)
+    }
+    body.push([`  ${`page ${pageNum(c.page)} +${c.y}`.padEnd(14)} ${c.kind}${c.label ? ` "${c.label}"` : ''}`, count, ...shown].join(' · '))
+    const warn = chartWarnings(c)
+    warnings += warn.length
+    body.push(...warn.map(w => `    ⚠ ${w}`))
+  }
+  const head = `DATA · ${charts.length} chart${charts.length === 1 ? '' : 's'} (values from props: min–max per series)`
+  return [warnings ? `${head} · ${warnings} warning${warnings === 1 ? '' : 's'}` : head, ...body]
+}
+
+function range(s: SeriesStats): string {
+  if (s.min === undefined || s.max === undefined) {
+    return 'no numbers'
+  }
+  return s.min === s.max ? `flat ${num(s.min)}` : `${num(s.min)}–${num(s.max)}`
+}
+
+function num(v: number): string {
+  return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Number(v.toPrecision(3)))
+}
+
+function isPie(c: ChartData): boolean {
+  return c.kind === 'pie chart' || c.kind === 'donut chart'
+}
+
+function chartWarnings(c: ChartData): string[] {
+  const out: string[] = []
+  const pie = isPie(c)
+  const named = (s: SeriesStats) => (s.name ? `"${s.name}"` : 'data')
+  if (!c.categories) {
+    out.push(`no ${pie ? 'slices' : 'categories'}: the chart draws empty (check the data import or filter)`)
+  } else if (c.categories === 1) {
+    out.push(`one ${pie ? 'slice' : 'category'} only: a single value reads better as a Stat, or the data is filtered too hard`)
+  }
+  for (const s of c.series) {
+    const bad = [
+      s.nans && `${s.nans} NaN`,
+      s.nulls && `${s.nulls} null`,
+      s.undefs && `${s.undefs} undefined`,
+    ].filter(Boolean)
+    if (bad.length) {
+      out.push(`${named(s)} has ${bad.join(', ')} of ${s.count} values: those points drop or draw as 0 (fix the data or the field name)`)
+    }
+    if (s.others) {
+      out.push(`${named(s)} has ${s.others} non-number value${s.others === 1 ? '' : 's'} like ${s.otherSample}: chart data must be numbers`)
+    }
+    if (!pie && c.categories && s.count !== c.categories) {
+      out.push(`${named(s)} has ${s.count} values for ${c.categories} categories: data aligns by index with categories`)
+    }
+    if (s.min === 0 && s.max === 0) {
+      out.push(`${named(s)} is all zeros: empty filter, wrong field, or wrong unit?`)
+    }
+  }
+  const scaled = c.series
+    .map(s => ({ s, mag: Math.max(Math.abs(s.min ?? 0), Math.abs(s.max ?? 0)) }))
+    .filter(x => x.mag > 0)
+    .sort((a, b) => b.mag - a.mag)
+  if (!pie && scaled.length > 1) {
+    const big = scaled[0]
+    const small = scaled[scaled.length - 1]
+    const ratio = big.mag / small.mag
+    if (ratio > MIXED_SCALE_RATIO) {
+      out.push(`series differ ${Math.round(ratio)}× in scale (${named(big.s)} up to ${num(big.mag)}, ${named(small.s)} up to ${num(small.mag)}): two units on one axis? split the chart or normalize`)
+    }
+  }
+  return out
 }
 
 function formatConsole(entries: ConsoleEntry[]): string[] {

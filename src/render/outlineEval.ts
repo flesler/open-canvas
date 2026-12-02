@@ -24,6 +24,31 @@ export type TextChecks = {
   overflow: Array<{ page: number; y: number; label: string; px: number; scrolls: boolean }>
 }
 
+/** Value counts of one chart series, from the props the canvas passed (not the drawn SVG). */
+export type SeriesStats = {
+  name: string;
+  count: number;
+  /** Finite numbers only; undefined when there are none. */
+  min?: number;
+  max?: number;
+  nulls: number;
+  nans: number;
+  undefs: number;
+  /** Values that are not numbers at all, e.g. numeric strings. */
+  others: number;
+  otherSample?: string
+}
+
+export type ChartData = {
+  page: number;
+  y: number;
+  kind: string;
+  /** Nearest preceding heading or card header. */
+  label: string;
+  categories: number;
+  series: SeriesStats[]
+}
+
 export type CanvasOutline = {
   widthPx: number;
   scrollHeight: number;
@@ -32,17 +57,30 @@ export type CanvasOutline = {
   contentHeightsPx: number[];
   nodes: OutlineNode[];
   nodesOmitted: number;
-  text: TextChecks
+  text: TextChecks;
+  /** Charts on the measured pages; present when the build used the chart probe. */
+  charts?: ChartData[]
 }
 
 /** SVG text painted smaller than this is reported as hard to read. */
 export const SMALL_TEXT_PX = 9
 
+/** Window global and host attribute the outline build's chart probe writes (see `chartProbePlugin`). */
+export const CHART_PROBE = { global: '__ocCharts', attr: 'data-oc-chart' }
+
 /**
  * Runs in the page (Playwright `evaluate`), after print media and pagination are applied.
  * Must stay self-contained: no imports or outer references at runtime.
  */
-export function outlineEval(opts: { bounds: number[]; pageTopPadPx: number; maxNodes: number; slackPx: number; smallTextPx: number }) {
+export function outlineEval(opts: {
+  bounds: number[];
+  pageTopPadPx: number;
+  maxNodes: number;
+  slackPx: number;
+  smallTextPx: number;
+  /** Window global and host attribute written by the chart probe build. */
+  chartProbe?: { global: string; attr: string }
+}) {
   const { bounds, pageTopPadPx, maxNodes, slackPx, smallTextPx } = opts
   const LABEL_MAX = 60
   const LIST_MAX = 20
@@ -251,7 +289,73 @@ export function outlineEval(opts: { bounds: number[]; pageTopPadPx: number; maxN
     walk(child, 0)
   }
 
-  return { nodes, nodesOmitted, text: textChecks() }
+  return { nodes, nodesOmitted, text: textChecks(), charts: chartData() }
+
+  function chartData(): ChartData[] | undefined {
+    type Rec = {
+      type: string;
+      categories?: unknown[];
+      series?: Array<{ name?: unknown; data?: unknown[] }>;
+      data?: Array<{ label?: unknown; value?: unknown }>;
+      flags: { fill: boolean; donut: boolean; horizontal: boolean }
+    }
+    const probe = opts.chartProbe
+    const store = probe ? (window as unknown as Record<string, Record<string, Rec> | undefined>)[probe.global] : undefined
+    if (!probe || !store) {
+      return undefined
+    }
+    const stats = (name: string, values: unknown[]): SeriesStats => {
+      const s: SeriesStats = { name, count: values.length, nulls: 0, nans: 0, undefs: 0, others: 0 }
+      // Index loop so sparse holes count as undefined.
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i]
+        if (v === null) {
+          s.nulls += 1
+        } else if (v === undefined) {
+          s.undefs += 1
+        } else if (typeof v !== 'number') {
+          s.others += 1
+          s.otherSample ??= clean(JSON.stringify(v), 16)
+        } else if (!Number.isFinite(v)) {
+          s.nans += 1
+        } else {
+          s.min = s.min === undefined ? v : Math.min(s.min, v)
+          s.max = s.max === undefined ? v : Math.max(s.max, v)
+        }
+      }
+      return s
+    }
+    const visible = (el: Element) => el.getClientRects().length > 0
+    const labels = Array.from(host.querySelectorAll('h1, h2, h3, h4, h5, h6, .mantine-Card-root'))
+      .map(el => (el.classList.contains('mantine-Card-root') ? (el.children.length > 1 ? el.firstElementChild : null) : el))
+      .filter((el): el is Element => el !== null && visible(el))
+    const out: ChartData[] = []
+    for (const el of host.querySelectorAll(`[${probe.attr}]`)) {
+      const rec = store[el.getAttribute(probe.attr) ?? '']
+      if (!rec || !visible(el)) {
+        continue
+      }
+      const before = labels.filter(l => !l.contains(el) && l.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+      const head = before[before.length - 1]
+      const { type, flags } = rec
+      const kind = type === 'pie'
+        ? (flags.donut ? 'donut chart' : 'pie chart')
+        : type === 'line'
+          ? (flags.fill ? 'area chart' : 'line chart')
+          : (flags.horizontal ? 'horizontal bar chart' : 'bar chart')
+      const series = type === 'pie'
+        ? [stats('', Array.isArray(rec.data) ? rec.data.map(d => d?.value) : [])]
+        : (Array.isArray(rec.series) ? rec.series : []).map((s, i) => stats(clean(String(s?.name ?? `series ${i + 1}`), 32), Array.isArray(s?.data) ? s.data : []))
+      out.push({
+        ...place(el.getBoundingClientRect()),
+        kind,
+        label: head ? clean(textOf(head)) : '',
+        categories: type === 'pie' ? series[0].count : Array.isArray(rec.categories) ? rec.categories.length : 0,
+        series,
+      })
+    }
+    return out
+  }
 
   function textChecks(): TextChecks {
     type Box = { l: number; t: number; r: number; b: number; text: string; owner: Element }

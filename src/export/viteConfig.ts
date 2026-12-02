@@ -6,6 +6,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import type { CanvasStateSidecar } from '../canvas/stateSidecar.js'
 import { canvasStateSeedPreamble } from '../canvas/stateSidecar.js'
 import { pkgRoot } from '../pkg.js'
+import { CHART_PROBE } from '../render/outlineEval.js'
 import { pathInPkg, viteResolveForCanvas } from '../util/paths.js'
 import { escapeInlinedScriptClosers } from './singleFileScriptEscape.js'
 import { viteDataModule } from '../util/index.js'
@@ -19,7 +20,9 @@ export type ExportViteBuildInput = {
   canvasState: CanvasStateSidecar;
   basePath?: string;
   /** React development build so its warnings (NaN attributes, missing keys) reach the console. */
-  reactDev?: boolean
+  reactDev?: boolean;
+  /** Wraps `cursor/canvas` charts so they record their data props (outline only). */
+  chartProbe?: boolean
 }
 
 /** Vite config for bundling `src/shell` + the user canvas (html/png/pdf/jpg export). */
@@ -29,6 +32,8 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   const viteBuildDir = path.join(input.outDir, '_build')
   const canvasResolve = viteResolveForCanvas(absCanvas)
   const stagedHtml = path.join(viteBuildDir, 'index.html')
+  const canvasAlias = canvasResolve.alias as Record<string, string>
+  const shimEntry = canvasAlias['cursor/canvas']
 
   return {
     base: input.basePath ?? './',
@@ -36,6 +41,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       canvasStateSeedPlugin(absCanvas, input.canvasState),
       react(),
       dataImportsPlugin(),
+      ...(input.chartProbe ? [chartProbePlugin(shimEntry)] : []),
       htmlTitlePlugin(input.title),
       exportShellThemePlugin(input.theme),
       viteSingleFile(),
@@ -47,7 +53,10 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       ...(input.reactDev ? { 'process.env.NODE_ENV': JSON.stringify('development') } : {}),
     },
     resolve: {
-      alias: viteResolveAliases(canvasResolve.alias as Record<string, string>, input.reactDev),
+      alias: viteResolveAliases(
+        input.chartProbe ? { ...canvasAlias, 'cursor/canvas': CHART_PROBE_ID } : canvasAlias,
+        input.reactDev,
+      ),
       modules: canvasResolve.modules,
     } as UserConfig['resolve'],
     server: {
@@ -116,6 +125,7 @@ export const forTests = {
   htmlTitlePlugin,
   dataImportsPlugin,
   canvasStateSeedPlugin,
+  chartProbePlugin,
   viteResolveAliases,
 }
 
@@ -156,6 +166,45 @@ function dataImportsPlugin(): Plugin {
         return
       }
       return { ...mod, map: null }
+    },
+  }
+}
+
+const CHART_PROBE_ID = 'virtual:open-canvas/chart-probe'
+const CHART_PROBE_RESOLVED = `\0${CHART_PROBE_ID}`
+
+/**
+ * `cursor/canvas` with BarChart/LineChart/PieChart wrapped to record their data props under a
+ * `useId` key and tag their host div with it (the shim forwards `data-*` props to that div).
+ */
+function chartProbePlugin(shimEntry: string): Plugin {
+  const shim = JSON.stringify(shimEntry)
+  const { global, attr } = CHART_PROBE
+  const code = [
+    'import { createElement, useId } from \'react\'',
+    `import * as shim from ${shim}`,
+    `export * from ${shim}`,
+    `const store = (globalThis.${global} ??= {})`,
+    'function probe(type, Chart) {',
+    '  function Probed(props) {',
+    '    const id = useId()',
+    '    store[id] = { type, categories: props.categories, series: props.series, data: props.data, flags: { fill: !!props.fill, donut: !!props.donut, horizontal: !!props.horizontal } }',
+    `    return createElement(Chart, { ...props, ${JSON.stringify(attr)}: id })`,
+    '  }',
+    '  Probed.displayName = Chart.displayName || Chart.name',
+    '  return Probed',
+    '}',
+    'export const BarChart = probe(\'bar\', shim.BarChart)',
+    'export const LineChart = probe(\'line\', shim.LineChart)',
+    'export const PieChart = probe(\'pie\', shim.PieChart)',
+  ].join('\n')
+  return {
+    name: 'canvas-chart-probe',
+    resolveId(id) {
+      return id === CHART_PROBE_ID ? CHART_PROBE_RESOLVED : undefined
+    },
+    load(id) {
+      return id === CHART_PROBE_RESOLVED ? code : undefined
     },
   }
 }
