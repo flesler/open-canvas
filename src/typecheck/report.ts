@@ -49,7 +49,7 @@ export function formatCheck(report: CheckReport, { warns = true }: { warns?: boo
       blocks.push(data.lines)
     }
     if (logs.errors || (warns && logs.warnings)) {
-      blocks.push(warns ? logs.lines : logs.lines.filter(l => !l.startsWith('  warning')))
+      blocks.push(warns ? logs.lines : logs.lines.filter(l => !l.startsWith('\twarning')))
     }
     if (warns && size.warnings) {
       blocks.push(size.lines)

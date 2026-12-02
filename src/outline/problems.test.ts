@@ -63,8 +63,8 @@ describe('renderProblems', () => {
     expect(small).toEqual({
       lines: [
         'SMALL TEXT · 2 warnings (under 8px)',
-        '  page 1 +80     line chart 570×200: 7px ("120ms") → fontSize ≥ 8',
-        '  page 1 +300    svg 376×200 ×2: 4 labels down to 7.2px ("0%"), viewBox drawn ×0.72 → fontSize ≥ 11.5',
+        '\tpage 1 +80\tline chart 570×200: 7px ("120ms") → fontSize ≥ 8',
+        '\tpage 1 +300\tsvg 376×200 ×2: 4 labels down to 7.2px ("0%"), viewBox drawn ×0.72 → fontSize ≥ 11.5',
       ],
       warnings: 2,
     })
@@ -87,8 +87,8 @@ describe('renderProblems', () => {
     expect(logs).toMatchObject({ errors: 3, warnings: 1 })
     expect(logs.lines).toEqual([
       'CONSOLE · 4 messages (dev React; exports use production)',
-      '  error ×3: Each child in a list should have a unique "key" prop.',
-      '  warning: deprecated',
+      '\terror ×3: Each child in a list should have a unique "key" prop.',
+      '\twarning: deprecated',
     ])
   })
 
@@ -106,7 +106,7 @@ describe('renderProblems', () => {
     expect(data.warnings).toBe(6)
     expect(data.lines[0]).toBe('DATA · 6 warnings (ranges from props)')
     expect(out).not.toContain('Fine')
-    expect(out).toMatch(/page 1 \+40\s+bar chart "Deploys" · 3 categories · A 1–9 · Z flat 0\n {4}⚠ "A" has 1 NaN, 2 null of 3 values: they drop/)
+    expect(out).toMatch(/page 1 \+40\s+bar chart "Deploys" · 3 categories · A 1–9 · Z flat 0\n\t\t⚠ "A" has 1 NaN, 2 null of 3 values: they drop/)
     expect(out).toContain('⚠ "Z" is all zeros')
     expect(out).toContain('⚠ one category only')
     expect(out).toContain('⚠ series differ 40× in scale ("Minutes" ≤1200, "Orders" ≤30): split or normalize')
@@ -166,7 +166,7 @@ describe('renderProblems', () => {
     const heavy = renderProblems(measured({}), { size: { htmlBytes: 2_800_000, data } }).size
     expect(heavy.warnings).toBe(2)
     expect(heavy.lines[0]).toContain('data 1.5 MB (54%): data/a.jsonl 1.5 MB, data/b.csv 10 B, data/c.csv 10 B, data/d.csv 10 B, +1 more')
-    expect(heavy.lines).toContain('  ⚠ data is over half the HTML: aggregate in the data script')
-    expect(heavy.lines[2]).toContain('  ⚠ data over 1.0 MB: slow to open')
+    expect(heavy.lines).toContain('\t⚠ data is over half the HTML: aggregate in the data script')
+    expect(heavy.lines[2]).toContain('\t⚠ data over 1.0 MB: slow to open')
   })
 })

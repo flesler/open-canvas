@@ -42,8 +42,8 @@ describe('check', () => {
       render: {
         problems: {
           ...clean,
-          text: { lines: ['TEXT · 2 errors', '  a', '  b'], errors: 2 },
-          console: { lines: ['CONSOLE · 3 error/warning messages', '  error ×2: boom', '  warning: meh'], errors: 2, warnings: 1 },
+          text: { lines: ['TEXT · 2 errors', '\ta', '\tb'], errors: 2 },
+          console: { lines: ['CONSOLE · 3 messages', '\terror ×2: boom', '\twarning: meh'], errors: 2, warnings: 1 },
         },
       },
     })
@@ -51,7 +51,7 @@ describe('check', () => {
     expect(result.warnings).toBe(1)
     expect(result.text).toContain('TYPES · 1 error\nx.canvas.tsx:1:1 - nope')
     expect(result.text).toContain('TEXT · 2 errors')
-    expect(result.text).toContain('  error ×2: boom')
+    expect(result.text).toContain('\terror ×2: boom')
     expect(result.text.endsWith('\n\n5 errors, 1 warning')).toBe(true)
   })
 
@@ -62,14 +62,14 @@ describe('check', () => {
       render: {
         problems: {
           ...clean,
-          data: { lines: ['DATA · 1 warning', '  bad chart', '    ⚠ all zeros'], warnings: 1 },
-          size: { lines: ['SIZE · 3 MB', '  ⚠ data is over half the HTML'], warnings: 1 },
+          data: { lines: ['DATA · 1 warning', '\tbad chart', '\t\t⚠ all zeros'], warnings: 1 },
+          size: { lines: ['SIZE · 3 MB', '\t⚠ data is over half the HTML'], warnings: 1 },
         },
       },
     })
     expect(result).toMatchObject({ errors: 0, warnings: 3 })
     expect(result.text).toContain('LINT · 1 warning')
-    expect(result.text).toContain('  bad chart\n    ⚠ all zeros')
+    expect(result.text).toContain('\tbad chart\n\t\t⚠ all zeros')
     expect(result.text).toContain('⚠ data is over half the HTML')
     expect(result.text).not.toContain('TEXT · none')
   })
@@ -81,13 +81,13 @@ describe('check', () => {
       render: {
         problems: {
           ...clean,
-          small: { lines: ['SMALL TEXT · 1 warning (under 8px)', '  page 1 +0     svg 10×10: 6px ("a") → fontSize ≥ 8'], warnings: 1 },
-          console: { lines: ['CONSOLE · 2 messages', '  error: boom', '  warning: meh'], errors: 1, warnings: 1 },
+          small: { lines: ['SMALL TEXT · 1 warning (under 8px)', '\tpage 1 +0\tsvg 10×10: 6px ("a") → fontSize ≥ 8'], warnings: 1 },
+          console: { lines: ['CONSOLE · 2 messages', '\terror: boom', '\twarning: meh'], errors: 1, warnings: 1 },
         },
       },
     }, { warns: false })
     expect(result).toMatchObject({ errors: 1, warnings: 3 })
-    expect(result.text).toBe('CONSOLE · 2 messages\n  error: boom\n\n1 error, 3 warnings hidden')
+    expect(result.text).toBe('CONSOLE · 2 messages\n\terror: boom\n\n1 error, 3 warnings hidden')
   })
 
   it('shows TEXT CHANGES as information only, and nothing when the text is unchanged', () => {
@@ -102,7 +102,7 @@ describe('check', () => {
     const changes = textChangeLines({ lines: [{ page: 1, text: 'b' }] }, 'out/x.text.txt', lines) ?? []
     expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean, textChanges: changes } }).text)
       
-      .toBe('TEXT CHANGES · -1 +1 lines vs out/x.text.txt: recheck prose that quotes them\n  page 1   - a\n  page 1   + b\n\nOK')
+      .toBe('TEXT CHANGES · -1 +1 lines vs out/x.text.txt: recheck prose that quotes them\n\tpage 1\t- a\n\tpage 1\t+ b\n\nOK')
   })
 
   it('reports a render failure as an error', () => {
@@ -131,7 +131,7 @@ export default function Report() {
     expect(fs.readFileSync(snapshot, 'utf8')).toContain('Signups: 4')
     fs.writeFileSync(canvas, source(5))
     const second = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(second.text).toMatch(/TEXT CHANGES · -0 \+0 ~1 lines[^\n]*\n {2}page 1 {3}~ Signups: \[4 → 5\]\n/)
+    expect(second.text).toMatch(/TEXT CHANGES · -0 \+0 ~1 lines[^\n]*\n\tpage 1\t~ Signups: \[4 → 5\]\n/)
     expect(second.text.endsWith('OK · 1 warning')).toBe(true)
     fs.writeFileSync(canvas, source(5, 1))
     const third = await checkCommand.run(checkCommand.input.parse({ canvas }))

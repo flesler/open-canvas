@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file. Dates are d
   - `TEXT CHANGES` prints an edited line once as `~` with changed words as `[old → new]`, folds lines that changed only in spacing or separators, and notes when chart data changed but no visible text did (prose describing the data may be stale). Snapshots now start with a `DATA` fingerprint line; older ones still load.
   - A run with warnings but no errors ends with `OK · N warnings` instead of `N problems`, so agents looping until `OK` stop chasing warnings; with errors it ends `E errors, W warnings`.
   - `check --no-warns` prints only errors and counts the hidden warnings in the verdict (`OK · N warnings hidden`). Any boolean flag now accepts `--no-<flag>`.
-  - Section headers and messages are shorter (`TEXT · N errors`, `LINT · N warnings`, `DATA · N warnings`), since agents read them on every run.
+  - Section headers and messages are shorter (`TEXT · N errors`, `LINT · N warnings`, `DATA · N warnings`), since agents read them on every run; rows are tab-separated instead of space-aligned.
   - Small SVG text names the exact fix: the `fontSize` to use, scaled for a viewBox drawn narrower than it is wide. The old chart hint (`showValues={false}` or more room) is gone.
   - Tick labels of two different axes meeting at a chart's corner no longer count as overlapping text, and neither do text boxes overlapping by under 4px (glyph side bearings).
   - Small SVG text is a `SMALL TEXT` warning instead of a `TEXT` error, with an 8px floor (was 9px). The message counts every small label in the SVG and names the `fontSize` they all need, so one edit clears it; identical side-by-side SVGs print once with `(×N)`.

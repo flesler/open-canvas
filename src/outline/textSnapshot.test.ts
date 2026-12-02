@@ -30,8 +30,8 @@ describe('textSnapshot', () => {
     ]
     expect(formatTextChanges(diffTextLines(previous, textLines), 'out/demo.text.txt')).toEqual([
       'TEXT CHANGES · -1 +0 ~1 lines vs out/demo.text.txt: recheck prose that quotes them',
-      '  page 1   ~ Signups rose to [6.4 → 4.6] per 1,000 visits.',
-      '  page 2   - Removed line',
+      '\tpage 1\t~ Signups rose to [6.4 → 4.6] per 1,000 visits.',
+      '\tpage 2\t- Removed line',
     ])
   })
 
@@ -40,8 +40,8 @@ describe('textSnapshot', () => {
     const after = [{ page: 1, text: 'Pro · 40 min · 12' }, { page: 1, text: 'Team | 6 seats added' }]
     expect(formatTextChanges(diffTextLines(before, after), 'out/demo.text.txt')).toEqual([
       'TEXT CHANGES · -0 +0 ~1 lines vs out/demo.text.txt: recheck prose that quotes them',
-      '  page 1   ~ Team | [5 → 6] seats [+added]',
-      '  … 1 more with only spacing or separator changes',
+      '\tpage 1\t~ Team | [5 → 6] seats [+added]',
+      '\t… 1 more with only spacing or separator changes',
     ])
   })
 

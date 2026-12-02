@@ -41,19 +41,19 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
   const total = overlapsTotal + clippedTotal + overflow.length
   const lines = [`TEXT · ${plural(total, 'error')}`]
   for (const o of overlaps) {
-    lines.push(`  ${at(o.page, o.y)} "${o.a}" overlaps "${o.b}" (${o.w}×${o.h}px)`)
+    lines.push(`\t${at(o.page, o.y)}\t"${o.a}" overlaps "${o.b}" (${o.w}×${o.h}px)`)
   }
   if (overlapsTotal > overlaps.length) {
-    lines.push(`  … ${overlapsTotal - overlaps.length} more overlaps`)
+    lines.push(`\t… ${overlapsTotal - overlaps.length} more overlaps`)
   }
   for (const c of clipped) {
-    lines.push(`  ${at(c.page, c.y)} "${c.text}" cut off by ${c.px}px`)
+    lines.push(`\t${at(c.page, c.y)}\t"${c.text}" cut off by ${c.px}px`)
   }
   if (clippedTotal > clipped.length) {
-    lines.push(`  … ${clippedTotal - clipped.length} more cut off`)
+    lines.push(`\t… ${clippedTotal - clipped.length} more cut off`)
   }
   for (const o of overflow) {
-    lines.push(`  ${at(o.page, o.y)} ${o.label} ${o.px}px wider than its box (${o.scrolls ? 'scrolls; print cuts it' : 'clipped'})`)
+    lines.push(`\t${at(o.page, o.y)}\t${o.label} ${o.px}px wider than its box (${o.scrolls ? 'scrolls; print cuts it' : 'clipped'})`)
   }
   return { lines, errors: total }
 }
@@ -65,7 +65,7 @@ function formatSmall(m: CanvasOutline, pageNum: (p: number) => number): RenderPr
   for (const n of m.nodes) {
     const f = n.minFont
     if (f && f.px < SMALL_TEXT_PX) {
-      const where = `  ${at(n.page, n.y)} ${n.kind} ${n.w}×${n.h}`
+      const where = `\t${at(n.page, n.y)}\t${n.kind} ${n.w}×${n.h}`
       const what = smallText(f)
       const row = rows.get(where + what) ?? { where, what, n: 0 }
       row.n += 1
@@ -85,7 +85,7 @@ function smallText(f: MinFont): string {
 }
 
 function atPage(pageNum: (p: number) => number) {
-  return (page: number, y: number) => `page ${pageNum(page)} +${y}`.padEnd(14)
+  return (page: number, y: number) => `page ${pageNum(page)} +${y}`
 }
 
 function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number): RenderProblems['data'] {
@@ -94,12 +94,12 @@ function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number):
     const warnings = chartWarnings(c)
     if (warnings.length) {
       body.push(
-        `  ${`page ${pageNum(c.page)} +${c.y}`.padEnd(14)} ${c.kind}${c.label ? ` "${c.label}"` : ''} · ${chartSummary(c)}`,
-        ...warnings.map(w => `    ⚠ ${w}`),
+        `\tpage ${pageNum(c.page)} +${c.y}\t${c.kind}${c.label ? ` "${c.label}"` : ''} · ${chartSummary(c)}`,
+        ...warnings.map(w => `\t\t⚠ ${w}`),
       )
     }
   }
-  const warnings = body.filter(l => l.startsWith('    ⚠')).length
+  const warnings = body.filter(l => l.startsWith('\t\t⚠')).length
   return { lines: [`DATA · ${plural(warnings, 'warning')} (ranges from props)`, ...body], warnings }
 }
 
@@ -116,10 +116,10 @@ function formatSize(size: SizeReport): string[] {
     data.length ? `data ${bytes(dataBytes)} (${Math.round(share * 100)}%): ${files.join(', ')}` : 'no data imports',
   ].join(' · ')]
   if (share > 0.5) {
-    lines.push('  ⚠ data is over half the HTML: aggregate in the data script')
+    lines.push('\t⚠ data is over half the HTML: aggregate in the data script')
   }
   if (dataBytes > DATA_BYTES_MAX) {
-    lines.push(`  ⚠ data over ${bytes(DATA_BYTES_MAX)}: slow to open; drop unused fields or rows`)
+    lines.push(`\t⚠ data over ${bytes(DATA_BYTES_MAX)}: slow to open; drop unused fields or rows`)
   }
   return lines
 }
@@ -135,6 +135,6 @@ function formatConsole(entries: ConsoleEntry[]): string[] {
   const total = entries.reduce((sum, e) => sum + e.count, 0)
   return [
     `CONSOLE · ${plural(total, 'message')} (dev React; exports use production)`,
-    ...entries.map(e => `  ${e.type}${e.count > 1 ? ` ×${e.count}` : ''}: ${e.text}`),
+    ...entries.map(e => `\t${e.type}${e.count > 1 ? ` ×${e.count}` : ''}: ${e.text}`),
   ]
 }

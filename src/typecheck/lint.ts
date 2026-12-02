@@ -260,7 +260,7 @@ export function formatLint(warnings: LintWarning[], cwd = process.cwd()): string
     if (group.length > MAX_PER_RULE) {
       out.push(`… +${group.length - MAX_PER_RULE} more ${rule}`)
     }
-    out.push(`  fix: ${FIXES[rule]}`)
+    out.push(`\tfix: ${FIXES[rule]}`)
   }
   out.push('ignore: // open-canvas-ignore on the line above ({/* */} in JSX)')
   return out.join('\n')
