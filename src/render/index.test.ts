@@ -518,3 +518,68 @@ describe('outlineEval charts', () => {
     await page.close()
   })
 })
+
+describe('outlineEval text', () => {
+  let browser: Awaited<ReturnType<typeof chromium.launch>>
+
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
+  it('lists visible text per page in reading order with rows, stats, and legends on one line', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body style="margin:0;font:16px sans-serif">
+        <div id="root">
+          <h1>Report</h1>
+          <p>Signups rose to <b>4.6</b> per 1,000 visits.</p>
+          <div><div data-canvas-stat-value>6.8%</div><div>Conversion rate</div></div>
+          <div style="display:flex;gap:12px"><span style="display:flex;gap:4px"><i style="display:block;width:8px;height:8px"></i><p style="margin:0">Low 56%</p></span><span style="display:flex;gap:4px"><i style="display:block;width:8px;height:8px"></i><p style="margin:0">High 1%</p></span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr"><h3>Left</h3><h3>Right</h3></div>
+          <p style="display:none">hidden</p>
+          <div style="break-before:page"></div>
+          <table><thead><tr><th>Plan</th><th>Time</th></tr></thead><tbody><tr><td>Pro</td><td>40 min</td></tr></tbody></table>
+          <svg width="200" height="60"><text x="0" y="20">Launch day</text></svg>
+          <div class="recharts-wrapper"><svg width="200" height="60"><text x="0" y="20">axis tick</text></svg></div>
+        </div>
+      </body>
+    `)
+    const breakTop = await page.evaluate(() => {
+      const el = Array.from(document.querySelectorAll('div')).find(d => d.style.breakBefore === 'page')
+      return el ? el.getBoundingClientRect().top + window.scrollY : 0
+    })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const { textLines } = await page.evaluate(outlineEval, {
+      bounds: [0, breakTop, height],
+      pageTopPadPx: 0,
+      maxNodes: 100,
+      slackPx: 80,
+      smallTextPx: 9,
+      withText: true,
+    })
+    expect(textLines).toEqual([
+      { page: 1, text: 'Report' },
+      { page: 1, text: 'Signups rose to 4.6 per 1,000 visits.' },
+      { page: 1, text: '6.8% — Conversion rate' },
+      { page: 1, text: 'Low 56% · High 1%' },
+      { page: 1, text: 'Left' },
+      { page: 1, text: 'Right' },
+      { page: 2, text: 'Plan | Time' },
+      { page: 2, text: 'Pro | 40 min' },
+      { page: 2, text: '[svg] Launch day' },
+    ])
+    await page.close()
+  })
+
+  it('collects no text unless asked', async () => {
+    const page = await browser.newPage()
+    await page.setContent('<body><div id="root"><p>x</p></div></body>')
+    const { textLines } = await page.evaluate(outlineEval, { bounds: [0, 100], pageTopPadPx: 0, maxNodes: 10, slackPx: 80, smallTextPx: 9 })
+    expect(textLines).toBeUndefined()
+    await page.close()
+  })
+})

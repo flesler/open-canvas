@@ -192,6 +192,54 @@ describe('outline', () => {
     expect(text).not.toContain('⚠')
   })
 
+  const textLines = [
+    { page: 1, text: 'Report' },
+    { page: 1, text: 'Signups rose to 4.6 per 1,000 visits.' },
+    { page: 2, text: 'Pro | 40 min' },
+  ]
+
+  it('prints text per page instead of blocks with --text, and where the snapshot went', () => {
+    const text = formatOutline(outline({ textLines, nodes: [node({ kind: 'h1', label: 'Report' })] }), { ...opts, snapshot: 'out/demo.outline.txt' })
+    expect(text).toContain('Text: visible text per page in reading order')
+    expect(text).toContain('PAGE 1 · 900px tall (fully used)\n  Report\n  Signups rose to 4.6 per 1,000 visits.\n')
+    expect(text).toContain('PAGE 2 · 700px tall (fully used)\n  Pro | 40 min')
+    expect(text).not.toContain('h1 "Report"')
+    expect(text).not.toContain('TEXT CHANGES')
+    expect(text).toContain('SNAPSHOT · text saved to out/demo.outline.txt')
+  })
+
+  it('lists changed text lines since the last snapshot first', () => {
+    const previous = [
+      { page: 1, text: 'Report' },
+      { page: 1, text: 'Signups rose to 6.4 per 1,000 visits.' },
+      { page: 2, text: 'Removed line' },
+      { page: 2, text: 'Pro | 40 min' },
+    ]
+    const text = formatOutline(outline({ textLines }), { ...opts, snapshot: 'out/demo.outline.txt', previous })
+    expect(text).toContain([
+      'TEXT CHANGES since last run · -2 +1 lines (vs out/demo.outline.txt); check numbers the prose quotes',
+      '  page 1   - Signups rose to 6.4 per 1,000 visits.',
+      '  page 2   - Removed line',
+      '  page 1   + Signups rose to 4.6 per 1,000 visits.',
+    ].join('\n'))
+    expect(text.indexOf('TEXT CHANGES')).toBeLessThan(text.indexOf('PAGE 1'))
+    expect(formatOutline(outline({ textLines }), { ...opts, snapshot: 's.txt', previous: textLines })).toContain('TEXT CHANGES since last run · none')
+  })
+
+  it('does not save a snapshot for a subset', () => {
+    const text = formatOutline(outline({ textLines }), { ...opts, page: 2 })
+    expect(text).toContain('SNAPSHOT · not saved under --page/--selector')
+  })
+
+  it('diffs text lines ignoring page moves and round-trips snapshots', () => {
+    const { diffTextLines, parseTextSnapshot, serializeTextSnapshot } = forTests
+    const moved = textLines.map(l => ({ ...l, page: l.page + 1 }))
+    expect(diffTextLines(textLines, moved)).toEqual([])
+    expect(diffTextLines([], textLines).map(c => c.sign)).toEqual(['+', '+', '+'])
+    expect(parseTextSnapshot(serializeTextSnapshot(textLines))).toEqual(textLines)
+    expect(serializeTextSnapshot(textLines)).toBe('PAGE 1\nReport\nSignups rose to 4.6 per 1,000 visits.\nPAGE 2\nPro | 40 min\n')
+  })
+
   it('reports a clean console', () => {
     expect(formatOutline({ ...outline({}), console: [] }, opts)).toContain('CONSOLE · no errors or warnings')
   })

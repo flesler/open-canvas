@@ -49,6 +49,9 @@ export type ChartData = {
   series: SeriesStats[]
 }
 
+/** One line of visible text in reading order (`outline --text`). */
+export type TextLine = { page: number; text: string }
+
 export type CanvasOutline = {
   widthPx: number;
   scrollHeight: number;
@@ -59,7 +62,9 @@ export type CanvasOutline = {
   nodesOmitted: number;
   text: TextChecks;
   /** Charts on the measured pages; present when the build used the chart probe. */
-  charts?: ChartData[]
+  charts?: ChartData[];
+  /** Visible text per page; present when requested. */
+  textLines?: TextLine[]
 }
 
 /** SVG text painted smaller than this is reported as hard to read. */
@@ -79,7 +84,8 @@ export function outlineEval(opts: {
   slackPx: number;
   smallTextPx: number;
   /** Window global and host attribute written by the chart probe build. */
-  chartProbe?: { global: string; attr: string }
+  chartProbe?: { global: string; attr: string };
+  withText?: boolean
 }) {
   const { bounds, pageTopPadPx, maxNodes, slackPx, smallTextPx } = opts
   const LABEL_MAX = 60
@@ -289,7 +295,134 @@ export function outlineEval(opts: {
     walk(child, 0)
   }
 
-  return { nodes, nodesOmitted, text: textChecks(), charts: chartData() }
+  return { nodes, nodesOmitted, text: textChecks(), charts: chartData(), textLines: opts.withText ? readingText() : undefined }
+
+  /**
+   * Text in document order, one line per block. Table rows, stats and callouts are one line each;
+   * blocks side by side on one visual line (flex rows) join with ` · `. Chart SVG text is skipped.
+   */
+  function readingText(): TextLine[] {
+    const SVG_TEXTS_MAX = 12
+    /** Blocks on one visual line join only inside a short container (a wrapped legend, not columns). */
+    const ROW_LINES_MAX = 4
+    const ROW_PX_MAX = 100
+    const out: TextLine[] = []
+    type Cur = { page: number; text: string; block: Element; top: number; bottom: number; right: number }
+    let cur: Cur | undefined
+    const flush = () => {
+      const text = cur?.text.replace(/\s+/g, ' ').trim()
+      if (cur && text) {
+        out.push({ page: cur.page, text })
+      }
+      cur = undefined
+    }
+    const line = (el: Element, text: string) => {
+      flush()
+      const t = text.replace(/\s+/g, ' ').trim()
+      const r = el.getBoundingClientRect()
+      if (t) {
+        out.push({ page: place(r).page, text: t })
+      }
+    }
+    const flat = (el: Element) => textOf(el).split('\n').map(s => s.trim()).filter(Boolean).join(' · ')
+    const blockOf = (el: Element): Element => {
+      for (let e: Element | null = el; e && e !== host; e = e.parentElement) {
+        const d = getComputedStyle(e).display
+        if (!d.startsWith('inline') && d !== 'contents') {
+          return e
+        }
+      }
+      return host
+    }
+    const range = document.createRange()
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (!(n instanceof Element)) {
+          return NodeFilter.FILTER_ACCEPT
+        }
+        const boxless = !n.getClientRects().length && getComputedStyle(n).display !== 'contents'
+        if (['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'].includes(n.tagName) || boxless) {
+          return NodeFilter.FILTER_REJECT
+        }
+        return NodeFilter.FILTER_ACCEPT
+      },
+    })
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n instanceof SVGSVGElement) {
+        if (!n.closest('.recharts-wrapper')) {
+          const texts = Array.from(n.querySelectorAll('text'), svgTextOf).map(t => t.trim()).filter(Boolean)
+          const more = texts.length > SVG_TEXTS_MAX ? ` +${texts.length - SVG_TEXTS_MAX} more` : ''
+          if (texts.length) {
+            line(n, `[svg] ${texts.slice(0, SVG_TEXTS_MAX).join(' · ')}${more}`)
+          }
+        }
+        walker.currentNode = lastDescendant(n)
+        continue
+      }
+      if (n instanceof HTMLElement) {
+        const first = n.firstElementChild
+        let whole: string | undefined
+        if (n.tagName === 'TR') {
+          whole = Array.from(n.children, c => flat(c)).join(' | ')
+        } else if (first?.hasAttribute('data-canvas-stat-value') && n.children.length === 2) {
+          whole = `${flat(first)} — ${flat(n.children[1])}`
+        } else if (n.classList.contains('mantine-Alert-root')) {
+          whole = flat(n)
+        }
+        if (whole !== undefined) {
+          line(n, whole)
+          walker.currentNode = lastDescendant(n)
+        }
+        continue
+      }
+      const owner = n.parentElement
+      const raw = n.textContent || ''
+      if (!owner || !raw.trim() || getComputedStyle(owner).visibility === 'hidden') {
+        continue
+      }
+      range.selectNodeContents(n)
+      const rects = Array.from(range.getClientRects()).filter(r => r.width >= 1 && r.height >= 1)
+      if (!rects.length) {
+        continue
+      }
+      const first = rects[0]
+      const last = rects[rects.length - 1]
+      const block = blockOf(owner)
+      if (cur && cur.block !== block) {
+        const overlap = Math.min(cur.bottom, first.bottom) - Math.max(cur.top, first.top)
+        const heading = [cur.block, block].some(b => /^H[1-6]$/.test(b.tagName))
+        let common: Element | null = block.parentElement
+        while (common && !common.contains(cur.block)) {
+          common = common.parentElement
+        }
+        const oneRow = !!common && common.getBoundingClientRect().height < Math.max(ROW_LINES_MAX * first.height, ROW_PX_MAX)
+        const sameLine = !heading && oneRow && first.left >= cur.right - 1 && overlap >= 0.5 * Math.min(cur.bottom - cur.top, first.height)
+        if (sameLine) {
+          cur.text += ' · '
+          cur.block = block
+        } else {
+          flush()
+        }
+      }
+      if (!cur) {
+        cur = { page: place(first).page, text: '', block, top: first.top, bottom: first.bottom, right: first.right }
+      }
+      cur.text += raw
+      cur.top = last.top
+      cur.bottom = last.bottom
+      cur.right = last.right
+    }
+    flush()
+    return out
+
+    function lastDescendant(el: Node): Node {
+      let n = el
+      while (n.lastChild) {
+        n = n.lastChild
+      }
+      return n
+    }
+  }
 
   function chartData(): ChartData[] | undefined {
     type Rec = {

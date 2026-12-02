@@ -5,9 +5,9 @@ import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { buildExportViteConfig } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
-import type { CanvasOutline, ChartData, ConsoleEntry, Narrowing, OutlineNode, SeriesStats } from '../render/index.js'
+import type { CanvasOutline, ChartData, ConsoleEntry, Narrowing, OutlineNode, SeriesStats, TextLine } from '../render/index.js'
 import { outlineReferenceDocPath } from '../util/paths.js'
-import { measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
+import { isNarrowed, measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
 import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { sharedCliExportOptionsSchema, sharedRuntimeExportFields } from './generate.js'
@@ -19,10 +19,11 @@ const outlineInput = sharedCliExportOptionsSchema.extend({
   canvas: z.string().describe('path to *.canvas.tsx').meta({ positional: true }),
   slack: z.coerce.number().default(DEFAULT_SLACK_PX).describe(`flag containers with at least this many empty px at the bottom (default ${DEFAULT_SLACK_PX})`),
   maxLines: z.coerce.number().default(DEFAULT_MAX_LINES).describe(`max block lines across all pages (default ${DEFAULT_MAX_LINES})`),
+  text: z.boolean().default(false).describe('print all visible text per page instead of blocks; saves <out>/<stem>.outline.txt and prints what changed since the last --text run'),
   ...sharedRuntimeExportFields,
 })
 
-export const forTests = { formatOutline }
+export const forTests = { formatOutline, diffTextLines, parseTextSnapshot, serializeTextSnapshot }
 
 export default defineCommand({
   meta: {
@@ -80,26 +81,52 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       uniformPageHeight: minHeight === 'max',
       maxNodes: Math.max(opts.maxLines, 1) * 2,
       slackPx: opts.slack,
+      withText: opts.text,
     })
+    const snapshot = opts.text && !isNarrowed(narrowing)
+      ? path.join(outDir, `${canvasStem(canvasPath)}.outline.txt`)
+      : undefined
+    const previous = snapshot && fs.existsSync(snapshot) ? parseTextSnapshot(fs.readFileSync(snapshot, 'utf8')) : undefined
+    if (snapshot && measure.textLines) {
+      fs.writeFileSync(snapshot, serializeTextSnapshot(measure.textLines))
+    }
     return formatOutline(measure, {
       file: path.basename(canvasPath),
       maxLines: Math.max(opts.maxLines, 1),
       minHeight: minHeight === undefined ? undefined : String(opts.minHeight),
       ...narrowing,
+      snapshot: snapshot && shortestPath(snapshot),
+      previous,
     })
   } finally {
     fs.rmSync(path.join(outDir, '_build'), { recursive: true, force: true })
   }
 }
 
-type FormatOpts = Narrowing & { file: string; maxLines: number; minHeight?: string }
+function shortestPath(file: string): string {
+  const rel = path.relative(process.cwd(), file)
+  return rel.length < file.length ? rel : file
+}
+
+type FormatOpts = Narrowing & {
+  file: string;
+  maxLines: number;
+  minHeight?: string;
+  /** `--text` snapshot path as shown; undefined when narrowed (the snapshot holds the full canvas). */
+  snapshot?: string;
+  /** Previous `--text` snapshot, when one existed. */
+  previous?: TextLine[]
+}
 
 function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: FormatOpts): string {
   const pages = m.pageHeightsPx.length
   const pageNum = (p: number) => opts.page ?? p
+  const textView = m.textLines
   const lines = [
     `${opts.file} · print layout ${m.widthPx}px wide · ${opts.page ? `PDF page ${opts.page} only` : `${pages} PDF page${pages === 1 ? '' : 's'}`}`,
-    'Lines: +Y = px from page top · x=X = px right of the parent\'s left edge (omitted when ~0) · W×H px · indent = nesting · a › b = a wraps only b',
+    textView
+      ? 'Text: visible text per page in reading order · table row = cells joined by | · stat = value — label · a · b = blocks side by side · [svg] = labels of hand-drawn SVG (chart axes skipped; see DATA)'
+      : 'Lines: +Y = px from page top · x=X = px right of the parent\'s left edge (omitted when ~0) · W×H px · indent = nesting · a › b = a wraps only b',
   ]
   const subset = [
     opts.page ? `--page ${opts.page}` : '',
@@ -108,10 +135,14 @@ function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: Fo
   if (subset.length) {
     lines.push(`Subset · ${subset.join(' · ')} (rerun the full canvas without them before export)`)
   }
+  if (textView && opts.previous && opts.snapshot) {
+    lines.push('', ...formatTextChanges(opts.previous, textView, opts.snapshot))
+  }
   let budget = opts.maxLines
-  const runs = compressRuns(withRelativeX(foldNodes(m.nodes)))
+  const runs = textView ? [] : compressRuns(withRelativeX(foldNodes(m.nodes)))
   for (let p = 1; p <= pages; p++) {
     lines.push('', pageHeader(m, p, pageNum(p), opts.minHeight))
+    lines.push(...(textView ?? []).filter(l => l.page === p).map(l => `  ${l.text}`))
     for (const row of runs.filter(n => n.page === p)) {
       if (budget-- <= 0) {
         break
@@ -119,7 +150,7 @@ function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: Fo
       lines.push(formatNode(row))
     }
   }
-  const hiddenLines = runs.length - opts.maxLines + m.nodesOmitted
+  const hiddenLines = textView ? 0 : runs.length - opts.maxLines + m.nodesOmitted
   if (hiddenLines > 0) {
     lines.push(`… ${hiddenLines} more block line${hiddenLines === 1 ? '' : 's'} not shown (raise --max-lines)`)
   }
@@ -133,6 +164,11 @@ function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: Fo
   const hint = opts.page ? undefined : pageHint(m, opts.minHeight)
   if (hint) {
     lines.push('', hint)
+  }
+  if (textView) {
+    lines.push('', opts.snapshot
+      ? `SNAPSHOT · text saved to ${opts.snapshot}; the next --text run lists lines that changed`
+      : 'SNAPSHOT · not saved under --page/--selector (it holds the full canvas)')
   }
   lines.push('', `Edge cases and heuristics: ${outlineReferenceDocPath()}`)
   return lines.join('\n')
@@ -248,6 +284,102 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): string[] 
     lines.push(`  ${at(s.page, s.y)} ${s.minFont?.px}px text like "${s.minFont?.sample}" in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read (${fix})`)
   }
   return lines
+}
+
+const TEXT_CHANGES_MAX = 60
+/** Above this many cells the diff falls back to "whole middle changed". */
+const DIFF_CELLS_MAX = 4_000_000
+
+type TextChange = { sign: '-' | '+'; line: TextLine }
+
+/** Line diff on text only (page moves alone are not changes); `-` lines carry the old page. */
+function diffTextLines(before: TextLine[], after: TextLine[]): TextChange[] {
+  let start = 0
+  while (start < before.length && start < after.length && before[start].text === after[start].text) {
+    start++
+  }
+  let endA = before.length
+  let endB = after.length
+  while (endA > start && endB > start && before[endA - 1].text === after[endB - 1].text) {
+    endA--
+    endB--
+  }
+  const a = before.slice(start, endA)
+  const b = after.slice(start, endB)
+  const removed = (l: TextLine): TextChange => ({ sign: '-', line: l })
+  const added = (l: TextLine): TextChange => ({ sign: '+', line: l })
+  if (!a.length || !b.length || a.length * b.length > DIFF_CELLS_MAX) {
+    return [...a.map(removed), ...b.map(added)]
+  }
+  const w = b.length + 1
+  const lcs = new Uint32Array((a.length + 1) * w)
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      lcs[i * w + j] = a[i].text === b[j].text ? lcs[(i + 1) * w + j + 1] + 1 : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1])
+    }
+  }
+  const out: TextChange[] = []
+  const pendingAdds: TextChange[] = []
+  let i = 0
+  let j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i].text === b[j].text) {
+      out.push(...pendingAdds.splice(0))
+      i++
+      j++
+    } else if (j >= b.length || (i < a.length && lcs[(i + 1) * w + j] >= lcs[i * w + j + 1])) {
+      out.push(removed(a[i++]))
+    } else {
+      pendingAdds.push(added(b[j++]))
+    }
+  }
+  out.push(...pendingAdds)
+  return out
+}
+
+function formatTextChanges(before: TextLine[], after: TextLine[], snapshot: string): string[] {
+  const changes = diffTextLines(before, after)
+  if (!changes.length) {
+    return [`TEXT CHANGES since last run · none (${snapshot})`]
+  }
+  const minus = changes.filter(c => c.sign === '-').length
+  const lines = [`TEXT CHANGES since last run · -${minus} +${changes.length - minus} lines (vs ${snapshot}); check numbers the prose quotes`]
+  for (const c of changes.slice(0, TEXT_CHANGES_MAX)) {
+    lines.push(`  ${`page ${c.line.page}`.padEnd(8)} ${c.sign} ${c.line.text}`)
+  }
+  if (changes.length > TEXT_CHANGES_MAX) {
+    lines.push(`  … ${changes.length - TEXT_CHANGES_MAX} more changed lines`)
+  }
+  return lines
+}
+
+const SNAPSHOT_PAGE = /^PAGE (\d+)$/
+
+function serializeTextSnapshot(lines: TextLine[]): string {
+  const out: string[] = []
+  let page = 0
+  for (const l of lines) {
+    if (l.page !== page) {
+      page = l.page
+      out.push(`PAGE ${page}`)
+    }
+    out.push(l.text)
+  }
+  return `${out.join('\n')}\n`
+}
+
+function parseTextSnapshot(raw: string): TextLine[] {
+  const out: TextLine[] = []
+  let page = 1
+  for (const text of raw.split('\n')) {
+    const header = SNAPSHOT_PAGE.exec(text)
+    if (header) {
+      page = Number(header[1])
+    } else if (text) {
+      out.push({ page, text })
+    }
+  }
+  return out
 }
 
 /** Series whose largest magnitudes differ by more than this share one axis badly. */

@@ -33,7 +33,7 @@ export type RenderFormats = {
   html?: boolean
 }
 
-export type { CanvasOutline, ChartData, OutlineNode, SeriesStats, TextChecks } from './outlineEval.js'
+export type { CanvasOutline, ChartData, OutlineNode, SeriesStats, TextChecks, TextLine } from './outlineEval.js'
 export { SMALL_TEXT_PX } from './outlineEval.js'
 
 export type StagedMeasureInput = Narrowing & {
@@ -42,7 +42,9 @@ export type StagedMeasureInput = Narrowing & {
   minHeightPx?: number;
   uniformPageHeight?: boolean;
   maxNodes?: number;
-  slackPx?: number
+  slackPx?: number;
+  /** Also collect visible text per page (`outline --text`). */
+  withText?: boolean
 }
 
 export async function measureStagedExport(input: StagedMeasureInput): Promise<StagedOutline> {
@@ -73,6 +75,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
       slackPx: input.slackPx ?? 80,
       smallTextPx: SMALL_TEXT_PX,
       chartProbe: CHART_PROBE,
+      withText: input.withText,
     })
     return {
       widthPx,
