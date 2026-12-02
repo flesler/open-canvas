@@ -3,6 +3,10 @@ import type { ChartData, SeriesStats } from '../render/index.js'
 /** Series whose largest magnitudes differ by more than this share one axis badly. */
 const MIXED_SCALE_RATIO = 20
 const DATA_SERIES_SHOWN = 6
+/** Thinner bars read as hairlines: their heights can no longer be compared. */
+const MIN_BAR_PX = 3
+/** Mantine's dots are 8px across, so closer ones overlap. */
+const MIN_DOT_GAP_PX = 6
 
 /** `3 categories · A 1–9 · B flat 2`: item count and per-series range from the chart's props. */
 export function chartSummary(c: ChartData): string {
@@ -47,6 +51,15 @@ export function chartWarnings(c: ChartData): string[] {
     if (s.min === 0 && s.max === 0) {
       out.push(`${named(s)} is all zeros: empty filter, wrong field, or wrong unit?`)
     }
+  }
+  if (c.barPx !== undefined && c.barPx < MIN_BAR_PX) {
+    out.push(`bars are ${c.barPx}px thick (${c.categories} categories × ${c.series.length} series): too thin to read or compare; aggregate (by week, top N), split the chart, or use a LineChart`)
+  }
+  if (c.dotGapPx !== undefined && c.dotGapPx < MIN_DOT_GAP_PX) {
+    out.push(`dots sit ${c.dotGapPx}px apart and merge into a smear: hide them (withDots={false}; Cursor draws none past 20 categories) or aggregate`)
+  }
+  for (const k of c.covered ?? []) {
+    out.push(`reference label "${k.label}" has ${k.on} running through it: set labelPosition to a clear corner, or draw it on a background like the SDK charts do`)
   }
   for (const axis of new Set(c.series.map(s => s.axis))) {
     const scaled = c.series

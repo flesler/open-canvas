@@ -492,6 +492,7 @@ describe('outlineEval charts', () => {
         y: expect.any(Number),
         x: 0,
         w: expect.any(Number),
+        digest: expect.any(String),
         kind: 'bar chart',
         label: 'Deploys per week',
         categories: 3,
@@ -505,11 +506,51 @@ describe('outlineEval charts', () => {
         y: expect.any(Number),
         x: 0,
         w: expect.any(Number),
+        digest: expect.any(String),
         kind: 'donut chart',
         label: 'Mix',
         categories: 2,
         series: [{ name: '', count: 2, min: 4, max: 4, nulls: 0, nans: 0, undefs: 0, others: 1, otherSample: '"6"' }],
       },
+    ])
+    await page.close()
+  })
+
+  it('measures bar thickness, dot gaps, and reference labels drawn over a line', async () => {
+    const page = await browser.newPage()
+    const bars = Array.from({ length: 5 }, (_, i) => `<g class="recharts-bar-rectangle"><rect x="${10 + i * 4}" y="20" width="1.5" height="60" /></g>`).join('')
+    const dots = Array.from({ length: 5 }, (_, i) => `<circle cx="${10 + i * 3}" cy="50" r="2" />`).join('')
+    await page.setContent(`
+      <body style="margin:0">
+        <div id="root">
+          <h2>Dense</h2>
+          <div data-oc-chart="bars"><svg class="recharts-surface" width="300" height="100">${bars}</svg></div>
+          <h2>Ref</h2>
+          <div data-oc-chart="line"><svg class="recharts-surface" width="300" height="100">
+            <path class="recharts-curve recharts-line-curve" name="Rate" d="M0,50 L300,50" stroke="#000" stroke-width="2" fill="none" />
+            <g class="recharts-line-dots">${dots}</g>
+            <g class="recharts-reference-line"><text x="250" y="55" font-size="12" text-anchor="end">old rule</text><text x="250" y="20" font-size="12">clear</text></g>
+            <g class="recharts-reference-line"><g><rect x="90" y="42" width="60" height="16" fill="#fff" /><text x="100" y="55" font-size="12">on chip</text></g></g>
+            <g class="recharts-zIndex-layer_2000"><text class="recharts-text recharts-label" x="20" y="55" font-size="12">portaled</text></g>
+            <g class="recharts-label-list"><text class="recharts-text recharts-label" x="60" y="55" font-size="12">5</text></g>
+          </svg></div>
+        </div>
+      </body>
+    `)
+    await page.evaluate(() => {
+      const flags = { fill: false, donut: false, horizontal: false }
+      Object.assign(window, {
+        __ocCharts: {
+          bars: { type: 'bar', categories: ['a', 'b', 'c', 'd', 'e'], series: [{ name: 'A', data: [1, 2, 3, 4, 5] }], flags },
+          line: { type: 'line', categories: ['a', 'b', 'c', 'd', 'e'], series: [{ name: 'Rate', data: [1, 1, 1, 1, 1] }], flags },
+        },
+      })
+    })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const { charts } = await page.evaluate(outlineEval, { bounds: [0, height], pageTopPadPx: 0, maxNodes: 100, slackPx: 80, smallTextPx: 9, chartProbe: CHART_PROBE })
+    expect(charts?.map(c => ({ barPx: c.barPx, dotGapPx: c.dotGapPx, covered: c.covered }))).toEqual([
+      { barPx: 1.5, dotGapPx: undefined, covered: undefined },
+      { barPx: undefined, dotGapPx: 3, covered: [{ label: 'old rule', on: 'the "Rate" line' }, { label: 'portaled', on: 'the "Rate" line' }] },
     ])
     await page.close()
   })
@@ -545,6 +586,7 @@ describe('outlineEval charts', () => {
         y: expect.any(Number),
         x: 0,
         w: expect.any(Number),
+        digest: expect.any(String),
         kind: 'composed chart',
         label: 'Band',
         categories: 2,
@@ -558,6 +600,7 @@ describe('outlineEval charts', () => {
         y: expect.any(Number),
         x: 0,
         w: expect.any(Number),
+        digest: expect.any(String),
         kind: 'scatter chart',
         label: 'Band',
         categories: 4,

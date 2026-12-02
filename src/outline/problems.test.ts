@@ -112,6 +112,23 @@ describe('renderProblems', () => {
     expect(out).toMatch(/⚠ "A" has 1 null of 3 values/)
   })
 
+  it('warns on hairline bars, merged dots, and reference labels drawn over the data', () => {
+    const { data } = renderProblems(measured({
+      charts: [
+        chart({ label: 'Roomy', barPx: 12, dotGapPx: 14 }),
+        chart({ label: 'Dense', barPx: 0.9 }),
+        chart({ kind: 'line chart', label: 'Dots', dotGapPx: 2.8 }),
+        chart({ kind: 'line chart', label: 'Ref', covered: [{ label: 'old rule, 184', on: 'the "Rate" line' }] }),
+      ],
+    }), { size })
+    const out = data.lines.join('\n')
+    expect(data.warnings).toBe(3)
+    expect(out).not.toContain('Roomy')
+    expect(out).toContain('⚠ bars are 0.9px thick (3 categories × 1 series)')
+    expect(out).toContain('⚠ dots sit 2.8px apart')
+    expect(out).toContain('⚠ reference label "old rule, 184" has the "Rate" line running through it')
+  })
+
   it('does not compare scales or category counts for pie slices, per-axis scales, or scatter points', () => {
     const { data } = renderProblems(measured({
       charts: [

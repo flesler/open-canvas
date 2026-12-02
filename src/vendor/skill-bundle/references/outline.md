@@ -28,6 +28,10 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |SVG label cut off|SVG `<text>` extends past the nearest ancestor that clips (`overflow` not `visible`), starting at its `<svg>`, by more than 3px or a quarter of its width (at least 1.5px), so a short label like `8` counts.|
 |Content wider than its box|`scrollWidth` exceeds `clientWidth` by more than 3px on an element that clips horizontally. Only the outermost such box is listed. `text-overflow: ellipsis` on inline content is skipped (the `…` shows the cut); a block child under it is still listed, since browsers draw no `…` there.|
 |Small text|Smallest SVG `<text>` after viewBox scaling, under 9px.|
+|`⚠ bars are Npx thick`|Median painted bar width (height on horizontal bars) under 3px: too many categories × series for the chart's width.|
+|`⚠ dots sit Npx apart`|Median gap between neighboring dots of one series under 6px. The SDK `LineChart` hides dots past 20 categories, as Cursor does; library charts need `withDots={false}`.|
+|`⚠ reference label … running through it`|A bare reference-line label's glyphs (minus ascent and descent padding) cross a series line or cover half their height of a bar. Labels on a filled chip (SDK charts draw them, like Cursor) stay readable and are skipped; so are bar value and point labels, which sit on their data by design.|
+|Chart data changed, no text did|`check` stores a fingerprint of every chart's probed data in the text snapshot; when it changes but no visible line does, prose that quotes the data may be stale.|
 |`x=`|Px from the parent block's left edge; under 24px (8px at the top level) counts as padding and is omitted.|
 |`CONSOLE`|`console.error`/`console.warn` and React warnings (NaN attributes, missing `key`), deduplicated with counts. Outline builds React in development mode to surface them; exports use production React.|
 

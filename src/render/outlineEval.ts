@@ -51,7 +51,15 @@ export type ChartData = {
   /** Nearest preceding heading or card header. */
   label: string;
   categories: number;
-  series: SeriesStats[]
+  series: SeriesStats[];
+  /** Median painted bar thickness (width, or height when horizontal), when the chart draws bars. */
+  barPx?: number;
+  /** Smallest median gap between neighboring dots of one series, when the chart draws dots. */
+  dotGapPx?: number;
+  /** Bare reference-line labels (no chip behind them) that a series line or a bar runs through. */
+  covered?: Array<{ label: string; on: string }>;
+  /** Hash of the probed categories and series values, so `check` can tell the data changed. */
+  digest?: string
 }
 
 /** One line of visible text in reading order (`outline --text`). */
@@ -126,6 +134,21 @@ export function outlineEval(opts: {
   const hidden = (el: Element) => {
     const s = getComputedStyle(el)
     return s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0'
+  }
+  const median = (xs: number[]): number | undefined => (xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1] : undefined)
+  /** FNV-1a of the JSON, with NaN and Infinity kept as strings so they still count. */
+  const digest = (value: unknown): string => {
+    let json: string
+    try {
+      json = JSON.stringify(value, (_, v: unknown) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)) ?? ''
+    } catch {
+      return ''
+    }
+    let h = 0x811c9dc5
+    for (let i = 0; i < json.length; i++) {
+      h = Math.imul(h ^ json.charCodeAt(i), 0x01000193)
+    }
+    return (h >>> 0).toString(16)
   }
 
   function minFont(svg: SVGSVGElement): { px: number; sample: string } | undefined {
@@ -496,6 +519,19 @@ export function outlineEval(opts: {
           ...(typeof s?.axis === 'string' ? { axis: s.axis } : {}),
         }))
       const rect = el.getBoundingClientRect()
+      const barPx = median([...el.querySelectorAll('.recharts-bar-rectangle')]
+        .map(b => b.getBoundingClientRect())
+        .map(r => (flags.horizontal ? r.height : r.width))
+        .filter(v => v > 0))
+      const gaps = [...el.querySelectorAll('.recharts-line-dots, .recharts-area-dots')]
+        .map(g => [...g.querySelectorAll('circle')]
+          .filter(c => !hidden(c))
+          .map(c => c.getBoundingClientRect())
+          .map(r => r.left + r.width / 2)
+          .sort((a, b) => a - b))
+        .map(xs => median(xs.slice(1).map((x, i) => x - xs[i])))
+        .filter((g): g is number => g !== undefined)
+      const covers = coveredData(el)
       out.push({
         ...place(rect),
         x: Math.max(0, Math.round(rect.left - contentLeft)),
@@ -506,7 +542,72 @@ export function outlineEval(opts: {
           ? series.reduce((sum, s) => sum + s.count, 0)
           : Array.isArray(rec.categories) ? rec.categories.length : 0,
         series,
+        ...(barPx !== undefined && { barPx: Math.round(barPx * 10) / 10 }),
+        ...(gaps.length && { dotGapPx: Math.round(Math.min(...gaps) * 10) / 10 }),
+        ...(covers.length && { covered: covers }),
+        digest: digest([rec.categories, rec.series, rec.data]),
       })
+    }
+    return out
+  }
+
+  /**
+   * Bare reference-line labels that a series line or a bar runs through. A label on a filled chip (the IDE's look)
+   * stays readable, and value labels sit on their bar or by their point by design.
+   */
+  function coveredData(chartEl: Element): NonNullable<ChartData['covered']> {
+    const onChip = (t: Element) => {
+      const r = t.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      return [...(t.parentElement?.querySelectorAll('rect') ?? [])].some((rect) => {
+        const s = getComputedStyle(rect)
+        const b = rect.getBoundingClientRect()
+        return s.fill !== 'none' && Number(s.fillOpacity) > 0 && !hidden(rect) && cx > b.left && cx < b.right && cy > b.top && cy < b.bottom
+      })
+    }
+    // Recharts 3 portals `label` props into a z-index layer; bar value labels stay in `.recharts-label-list`.
+    const labels = [...chartEl.querySelectorAll('.recharts-reference-line text, text.recharts-label')]
+      .filter(t => !t.closest('.recharts-label-list') && !hidden(t) && clean(svgTextOf(t)) && !onChip(t))
+    if (!labels.length) {
+      return []
+    }
+    const marks: Array<{ on: string; hit: (r: DOMRect) => boolean }> = []
+    for (const p of chartEl.querySelectorAll<SVGPathElement>('path.recharts-line-curve, path.recharts-area-curve')) {
+      const s = getComputedStyle(p)
+      const m = p.getScreenCTM()
+      const len = p.getTotalLength()
+      if (!m || !len || hidden(p) || s.stroke === 'none' || Number(s.strokeOpacity) === 0 || parseFloat(s.strokeWidth) === 0) {
+        continue
+      }
+      const points: DOMPoint[] = []
+      for (let d = 0; d <= len; d += 2) {
+        points.push(p.getPointAtLength(d).matrixTransform(m))
+      }
+      const name = p.getAttribute('name')?.replaceAll('\u2024', '.')
+      marks.push({
+        on: name ? `the "${clean(name, 32)}" line` : 'a series line',
+        hit: r => points.some(q => q.x > r.left && q.x < r.right && q.y > r.top && q.y < r.bottom),
+      })
+    }
+    for (const b of chartEl.querySelectorAll('.recharts-bar-rectangle')) {
+      const br = b.getBoundingClientRect()
+      if (br.width >= 1 && br.height >= 1) {
+        marks.push({
+          on: 'a bar',
+          hit: r => Math.min(r.right, br.right) - Math.max(r.left, br.left) >= 2 && Math.min(r.bottom, br.bottom) - Math.max(r.top, br.top) >= r.height / 2,
+        })
+      }
+    }
+    const out: NonNullable<ChartData['covered']> = []
+    for (const t of labels) {
+      const full = t.getBoundingClientRect()
+      // Glyph boxes carry ascent and descent padding; a line grazing that padding still reads fine.
+      const r = new DOMRect(full.left + 1, full.top + full.height * 0.2, full.width - 2, full.height * 0.6)
+      const mark = marks.find(k => k.hit(r))
+      if (mark && out.length < LIST_MAX) {
+        out.push({ label: clean(svgTextOf(t), 40), on: mark.on })
+      }
     }
     return out
   }
