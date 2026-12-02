@@ -57,6 +57,39 @@ export default function Bundled() {
     expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
   })
 
+  it('types tuple-shaped JSON data as tuples without touching the data dir', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-json-'))
+    fs.mkdirSync(path.join(dir, 'data'))
+    fs.writeFileSync(
+      path.join(dir, 'data', 'viz.json'),
+      JSON.stringify({ daily: [['2026-11-01', 3, 5], ['2026-11-02', 4, 6]], mixed: [['a', 1], ['b', null]], range: ['a', 'b', 1] }),
+    )
+    const canvas = path.join(dir, 'tuples.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import viz from './data/viz.json'
+import { Text } from 'cursor/canvas'
+
+const daily: [string, number, number][] = viz.daily
+const label: string = viz.daily[0][0]
+const total: number = viz.daily[0][1] + viz.daily[0][2]
+const legacy = viz.daily as unknown as [string, number, number][]
+const range = viz.range as unknown as [string, string, number]
+const mixed: (string | number | null)[][] = viz.mixed
+
+export default function Tuples() {
+  return <Text>{label}{total}{daily.length}{legacy.length}{range[2]}{mixed.length}</Text>
+}
+`,
+    )
+    expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
+    expect(fs.readdirSync(path.join(dir, 'data'))).toEqual(['viz.json'])
+    expect(fs.readdirSync(dir).sort()).toEqual(['data', 'tuples.canvas.tsx'])
+
+    fs.writeFileSync(canvas, 'import viz from \'./data/viz.json\'\nexport const bad: number = viz.daily[0][0]\nexport default function T() { return null }\n')
+    expect(() => verifyCommand.run(verifyCommand.input.parse({ canvas }))).toThrow(/'string' is not assignable to type 'number'/)
+  })
+
   it('rejects a syntax error', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-'))
     const bad = path.join(dir, 'broken.canvas.tsx')

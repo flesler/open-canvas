@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { formatCanvasSdkContractLine } from '../canvas/sdkContract.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { pathInPkg, verifyTypeScriptPaths } from '../util/paths.js'
+import { createTupleJsonHost } from '../verify/jsonTypes.js'
 
 const ambientTypes = pathInPkg('src', 'types', 'ambient.d.ts')
 
@@ -45,7 +46,7 @@ function executeVerify(input: z.infer<typeof verifyInput>): string {
     ...verifyTypeScriptPaths(abs),
   }
 
-  const program = ts.createProgram([ambientTypes, abs], options)
+  const program = ts.createProgram([ambientTypes, abs], options, createTupleJsonHost(options))
   const diagnostics = ts.getPreEmitDiagnostics(program).filter(d => d.category === ts.DiagnosticCategory.Error)
 
   if (diagnostics.length === 0) {
