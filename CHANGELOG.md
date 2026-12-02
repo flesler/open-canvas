@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.1.0]
+#### 2026-12-03
+
+##### Added
 - New `fix` command: runs `check`, applies the edits it can determine on its own (value-label chart height, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels), then prints each edit and a fresh check. `--dry-run` lists the edits without writing; `--stage` runs `git add` on the files first, so `git diff` shows only the fixes. It skips canvases with type errors, reverts if its edits break types, and leaves everything else (computed props, spreads, templates) to you.
 - Canvases sharing an `out/` folder can be checked or generated at the same time: each builds in `out/_build/<name>/`. They used to overwrite each other's build, failing or measuring the wrong canvas.
 - `check` and `outline`:
@@ -25,6 +29,9 @@ All notable changes to this project will be documented in this file. Dates are d
   - The color lint lets white (any alpha) and translucent black through; opaque black, which vanishes on dark themes, and palette colors are still flagged.
 - `LineChart` recipe: point labels follow the shim (off by default, 12px, once per point on filled charts), dots hide past 20 categories, and `rightSeries` matches the series label.
 - Recipes: computed tuple indexes like `r[k + 1]` type as the union of every column; destructure or index with literals.
+
+##### Changed
+- `@flesler/cursor-canvas-web@^2.1.0` (chart IDE parity: point labels, legends, value axis, `formatValue`, fixed 48px y-axis gutter).
 
 ## [3.0.0]
 #### 2026-12-02
