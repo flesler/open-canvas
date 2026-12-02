@@ -29,9 +29,9 @@ export function chartWarnings(c: ChartData): string[] {
   const [one, many] = itemNames(c)
   const named = (s: SeriesStats) => (s.name ? `"${s.name}"` : 'data')
   if (!c.categories) {
-    out.push(`no ${many}: the chart draws empty (check the data import or filter)`)
+    out.push(`no ${many}: chart is empty (check the import or filter)`)
   } else if (c.categories === 1) {
-    out.push(`one ${one} only: a single value reads better as a Stat, or the data is filtered too hard`)
+    out.push(`one ${one} only: use a Stat, or the filter is too tight`)
   }
   for (const s of c.series) {
     const bad = [
@@ -40,26 +40,26 @@ export function chartWarnings(c: ChartData): string[] {
       s.undefs && `${s.undefs} undefined`,
     ].filter(Boolean)
     if (bad.length) {
-      out.push(`${named(s)} has ${bad.join(', ')} of ${s.count} values: those points drop or draw as 0 (fix the data or the field name)`)
+      out.push(`${named(s)} has ${bad.join(', ')} of ${s.count} values: they drop or draw as 0 (data or field name?)`)
     }
     if (s.others) {
-      out.push(`${named(s)} has ${s.others} non-number value${s.others === 1 ? '' : 's'} like ${s.otherSample}: chart data must be numbers`)
+      out.push(`${named(s)} has ${s.others} non-number${s.others === 1 ? '' : 's'} like ${s.otherSample}: values must be numbers`)
     }
     if (many === 'categories' && c.categories && s.count !== c.categories) {
-      out.push(`${named(s)} has ${s.count} values for ${c.categories} categories: data aligns by index with categories`)
+      out.push(`${named(s)} has ${s.count} values for ${c.categories} categories (aligned by index)`)
     }
     if (s.min === 0 && s.max === 0) {
-      out.push(`${named(s)} is all zeros: empty filter, wrong field, or wrong unit?`)
+      out.push(`${named(s)} is all zeros: empty filter, wrong field or unit?`)
     }
   }
   if (c.barPx !== undefined && c.barPx < MIN_BAR_PX) {
-    out.push(`bars are ${c.barPx}px thick (${c.categories} categories × ${c.series.length} series): too thin to read or compare; aggregate (by week, top N), split the chart, or use a LineChart`)
+    out.push(`bars are ${c.barPx}px thick: aggregate, split, or use a LineChart`)
   }
   if (c.dotGapPx !== undefined && c.dotGapPx < MIN_DOT_GAP_PX) {
-    out.push(`dots sit ${c.dotGapPx}px apart and merge into a smear: hide them (withDots={false}; Cursor draws none past 20 categories) or aggregate`)
+    out.push(`dots ${c.dotGapPx}px apart smear together: withDots={false} or aggregate`)
   }
   for (const k of c.covered ?? []) {
-    out.push(`reference label "${k.label}" has ${k.on} running through it: set labelPosition to a clear corner, or draw it on a background like the SDK charts do`)
+    out.push(`reference label "${k.label}" is crossed by ${k.on}: move it (labelPosition) or give it a background`)
   }
   for (const axis of new Set(c.series.map(s => s.axis))) {
     const scaled = c.series
@@ -72,7 +72,7 @@ export function chartWarnings(c: ChartData): string[] {
       const small = scaled[scaled.length - 1]
       const ratio = big.mag / small.mag
       if (ratio > MIXED_SCALE_RATIO) {
-        out.push(`series differ ${Math.round(ratio)}× in scale (${named(big.s)} up to ${num(big.mag)}, ${named(small.s)} up to ${num(small.mag)}): two units on one axis? split the chart or normalize`)
+        out.push(`series differ ${Math.round(ratio)}× in scale (${named(big.s)} ≤${num(big.mag)}, ${named(small.s)} ≤${num(small.mag)}): split or normalize`)
       }
     }
   }

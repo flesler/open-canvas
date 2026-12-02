@@ -83,15 +83,15 @@ export function formatTextChanges(changes: TextChange[], snapshot: string): stri
   const { rows, layoutOnly } = pairChanges(changes)
   const count = (sign: Row['sign']) => rows.filter(r => r.sign === sign).length
   const counts = [`-${count('-')}`, `+${count('+')}`, ...(count('~') ? [`~${count('~')}`] : [])].join(' ')
-  const lines = [`TEXT CHANGES since last check · ${counts} lines (vs ${snapshot}); check numbers the prose quotes`]
+  const lines = [`TEXT CHANGES · ${counts} lines vs ${snapshot}: recheck prose that quotes them`]
   for (const r of rows.slice(0, TEXT_CHANGES_MAX)) {
     lines.push(`  ${`page ${r.page}`.padEnd(8)} ${r.sign} ${r.text}`)
   }
   if (rows.length > TEXT_CHANGES_MAX) {
-    lines.push(`  … ${rows.length - TEXT_CHANGES_MAX} more changed lines`)
+    lines.push(`  … ${rows.length - TEXT_CHANGES_MAX} more`)
   }
   if (layoutOnly) {
-    lines.push(`  … ${layoutOnly} line${layoutOnly === 1 ? '' : 's'} changed only in spacing or separators (not listed)`)
+    lines.push(`  … ${layoutOnly} more with only spacing or separator changes`)
   }
   return lines
 }

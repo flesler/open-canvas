@@ -12,6 +12,7 @@ export type SizeReport = { htmlBytes: number; data: DataImportSize[] }
 /** What `check` reports from a render; each section's lines matter only when its count is non-zero. */
 export type RenderProblems = {
   text: { lines: string[]; errors: number };
+  small: { lines: string[]; warnings: number };
   /** Only charts with a ⚠, under a header. */
   data: { lines: string[]; warnings: number };
   size: { lines: string[]; warnings: number };
@@ -25,59 +26,66 @@ export function renderProblems(m: StagedOutline, opts: { page?: number; size: Si
   const size = formatSize(opts.size)
   return {
     text: formatText(m, pageNum),
+    small: formatSmall(m, pageNum),
     data: formatFlaggedData(m.charts ?? [], pageNum),
     size: { lines: size, warnings: size.length - 1 },
     console: { lines: formatConsole(m.console), errors: count('error'), warnings: count('warning') },
   }
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderProblems['text'] {
   const { overlaps, overlapsTotal, clipped, clippedTotal, overflow } = m.text
-  const small = m.nodes.filter(n => n.minFont && n.minFont.px < SMALL_TEXT_PX)
-  const lines: string[] = []
-  const at = (page: number, y: number) => `page ${pageNum(page)} +${y}`.padEnd(14)
+  const at = atPage(pageNum)
+  const total = overlapsTotal + clippedTotal + overflow.length
+  const lines = [`TEXT · ${plural(total, 'error')}`]
   for (const o of overlaps) {
-    lines.push(`  ${at(o.page, o.y)} "${o.a}" overlaps "${o.b}" by ${o.w}×${o.h}px`)
+    lines.push(`  ${at(o.page, o.y)} "${o.a}" overlaps "${o.b}" (${o.w}×${o.h}px)`)
   }
   if (overlapsTotal > overlaps.length) {
-    lines.push(`  … ${overlapsTotal - overlaps.length} more overlapping pairs`)
+    lines.push(`  … ${overlapsTotal - overlaps.length} more overlaps`)
   }
   for (const c of clipped) {
-    lines.push(`  ${at(c.page, c.y)} SVG label cut off by ${c.px}px at the edge of its box: "${c.text}"`)
+    lines.push(`  ${at(c.page, c.y)} "${c.text}" cut off by ${c.px}px`)
   }
   if (clippedTotal > clipped.length) {
-    lines.push(`  … ${clippedTotal - clipped.length} more cut-off labels`)
+    lines.push(`  … ${clippedTotal - clipped.length} more cut off`)
   }
   for (const o of overflow) {
-    const why = o.scrolls ? 'scrolls, so print shows only the visible part' : 'the rest is clipped'
-    lines.push(`  ${at(o.page, o.y)} content ${o.px}px wider than its box (${why}): ${o.label}`)
+    lines.push(`  ${at(o.page, o.y)} ${o.label} ${o.px}px wider than its box (${o.scrolls ? 'scrolls; print cuts it' : 'clipped'})`)
   }
-  // Side-by-side copies of one drawing repeat the same message; print it once with a count.
-  const smallLines = new Map<string, number>()
-  for (const s of small) {
-    const f = s.minFont
-    if (f) {
-      const many = (f.smallCount ?? 1) > 1 ? ` (${f.smallCount} labels, fontSize up to ${f.smallMaxFontSize})` : ''
-      const line = `  ${at(s.page, s.y)} ${f.px}px text like "${f.sample}"${many} in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read: ${smallTextFix(f)}`
-      smallLines.set(line, (smallLines.get(line) ?? 0) + 1)
-    }
-  }
-  for (const [line, n] of smallLines) {
-    lines.push(n > 1 ? `${line} (×${n})` : line)
-  }
-  const total = overlapsTotal + clippedTotal + overflow.length + smallLines.size
-  lines.unshift(`TEXT · ${total} problem${total === 1 ? '' : 's'} to fix before exporting (outline shows the blocks at these positions)`)
   return { lines, errors: total }
 }
 
-/** The exact edit that lifts the text to the minimum at this render width. */
-function smallTextFix(f: MinFont): string {
-  const every = (f.smallCount ?? 1) > 1 ? 'set each of them to' : 'use'
-  if (!f.scale || !f.viewBoxWidth || !f.drawnWidth) {
-    return `fontSize ${f.fontSize}; ${every} fontSize ≥ ${SMALL_TEXT_PX}`
+/** Small text stays readable, so it only warns; side-by-side copies of one drawing print once with ×N. */
+function formatSmall(m: CanvasOutline, pageNum: (p: number) => number): RenderProblems['small'] {
+  const at = atPage(pageNum)
+  const rows = new Map<string, { where: string; what: string; n: number }>()
+  for (const n of m.nodes) {
+    const f = n.minFont
+    if (f && f.px < SMALL_TEXT_PX) {
+      const where = `  ${at(n.page, n.y)} ${n.kind} ${n.w}×${n.h}`
+      const what = smallText(f)
+      const row = rows.get(where + what) ?? { where, what, n: 0 }
+      row.n += 1
+      rows.set(where + what, row)
+    }
   }
-  const need = Math.ceil((SMALL_TEXT_PX / f.scale) * 2) / 2
-  return `fontSize ${f.fontSize} in a viewBox ${f.viewBoxWidth} wide drawn at ${f.drawnWidth}px (×${f.scale}); ${every} fontSize ≥ ${need}`
+  const body = [...rows.values()].map(r => `${r.where}${r.n > 1 ? ` ×${r.n}` : ''}: ${r.what}`)
+  return { lines: [`SMALL TEXT · ${plural(body.length, 'warning')} (under ${SMALL_TEXT_PX}px)`, ...body], warnings: body.length }
+}
+
+/** `10 labels down to 7.2px ("0 %"), drawn ×0.72 → fontSize ≥ 11.5`: the one edit that clears them all. */
+function smallText(f: MinFont): string {
+  const labels = (f.smallCount ?? 1) > 1 ? `${f.smallCount} labels down to ` : ''
+  const scaled = f.scale && f.viewBoxWidth && f.drawnWidth
+  const need = scaled ? Math.ceil((SMALL_TEXT_PX / (f.scale ?? 1)) * 2) / 2 : SMALL_TEXT_PX
+  return `${labels}${f.px}px ("${f.sample}")${scaled ? `, viewBox drawn ×${f.scale}` : ''} → fontSize ≥ ${need}`
+}
+
+function atPage(pageNum: (p: number) => number) {
+  return (page: number, y: number) => `page ${pageNum(page)} +${y}`.padEnd(14)
 }
 
 function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number): RenderProblems['data'] {
@@ -92,7 +100,7 @@ function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number):
     }
   }
   const warnings = body.filter(l => l.startsWith('    ⚠')).length
-  return { lines: [`DATA · ${warnings} chart warning${warnings === 1 ? '' : 's'} (values from props: min–max per series)`, ...body], warnings }
+  return { lines: [`DATA · ${plural(warnings, 'warning')} (ranges from props)`, ...body], warnings }
 }
 
 function formatSize(size: SizeReport): string[] {
@@ -104,14 +112,14 @@ function formatSize(size: SizeReport): string[] {
     files.push(`+${data.length - DATA_FILES_SHOWN} more`)
   }
   const lines = [[
-    `SIZE · staged HTML ${bytes(htmlBytes)} (React development build, ~0.3 MB more than generate's)`,
-    data.length ? `data imports ${bytes(dataBytes)} (${Math.round(share * 100)}%): ${files.join(', ')}` : 'no data imports',
+    `SIZE · HTML ${bytes(htmlBytes)} (dev build, ~0.3 MB over generate's)`,
+    data.length ? `data ${bytes(dataBytes)} (${Math.round(share * 100)}%): ${files.join(', ')}` : 'no data imports',
   ].join(' · ')]
   if (share > 0.5) {
-    lines.push('  ⚠ data is over half the HTML: aggregate in the data script and import only what the canvas shows')
+    lines.push('  ⚠ data is over half the HTML: aggregate in the data script')
   }
   if (dataBytes > DATA_BYTES_MAX) {
-    lines.push(`  ⚠ data imports over ${bytes(DATA_BYTES_MAX)} on top of the ~1 MB runtime: slow to open and share; drop unused fields or rows`)
+    lines.push(`  ⚠ data over ${bytes(DATA_BYTES_MAX)}: slow to open; drop unused fields or rows`)
   }
   return lines
 }
@@ -126,7 +134,7 @@ function bytes(n: number): string {
 function formatConsole(entries: ConsoleEntry[]): string[] {
   const total = entries.reduce((sum, e) => sum + e.count, 0)
   return [
-    `CONSOLE · ${total} error/warning message${total === 1 ? '' : 's'} (React development build; exports use production React)`,
+    `CONSOLE · ${plural(total, 'message')} (dev React; exports use production)`,
     ...entries.map(e => `  ${e.type}${e.count > 1 ? ` ×${e.count}` : ''}: ${e.text}`),
   ]
 }

@@ -22,7 +22,7 @@ Types: [typing](references/typing.md) when authoring props. Beyond the SDK, impo
 |Export|`open-canvas generate <file>` → `./out`|
 
 ```bash
-open-canvas check path/to/x.canvas.tsx           # full gate: problems only, then OK or N problems
+open-canvas check path/to/x.canvas.tsx           # full gate: problems only, then OK or N errors
 open-canvas check --fast path/to/x.canvas.tsx    # types + LINT only
 open-canvas outline path/to/x.canvas.tsx         # blocks per page (--text: text per page)
 open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme light
@@ -47,7 +47,7 @@ PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md).
 
 ## Check loop (before calling it done)
 
-1. `open-canvas check x.canvas.tsx [--pre "<data script>"]` with your export flags (`--theme`, `--width`, `--min-height`) after every change, until it prints `OK`. It runs `--pre`, types and `LINT`, renders, and prints only problems and `TEXT CHANGES` (against `<out>/<stem>.text.txt`, saved each full run), then `N problems (E errors, W warnings)`, or `OK` (`OK · W warnings` when only warnings remain). Exit 1 on errors (types, `TEXT`, console errors). Warnings (`LINT`, `DATA ⚠`, `SIZE ⚠`, console warnings) exit 0: fix the real flaws they point at (theme or tone instead of a palette hex, no `%` in `PieChart` labels, flagged casts, data that looks wrong) and leave the rest. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX). Check every changed line against prose that quotes it. Rerun once per tab/select value with `--state key=value`: exports render only the default state. `check --fast` is the quick types-only pass while editing.
+1. `open-canvas check x.canvas.tsx [--pre "<data script>"]` with your export flags (`--theme`, `--width`, `--min-height`) after every change, until it prints `OK`. It runs `--pre`, types and `LINT`, renders, and prints only problems and `TEXT CHANGES` (against `<out>/<stem>.text.txt`, saved each full run), then `E errors, W warnings`, or `OK` (`OK · W warnings` when only warnings remain; `--no-warns` hides them). Exit 1 on errors (types, `TEXT`, console errors). Warnings (`LINT`, `SMALL TEXT`, `DATA ⚠`, `SIZE ⚠`, console warnings) exit 0: fix the real flaws they point at (theme or tone instead of a palette hex, no `%` in `PieChart` labels, flagged casts, data that looks wrong) and leave the rest. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX). Check every changed line against prose that quotes it. Rerun once per tab/select value with `--state key=value`: exports render only the default state. `check --fast` is the quick types-only pass while editing.
 2. When a problem needs context, `open-canvas outline x.canvas.tsx` shows the blocks at those positions with chart `DATA` and `⚠` inline; `outline --text` shows the visible text per page.
 3. Look at each page: `open-canvas generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes `p-p1.png`, `p-p2.png`, … (add `--state` for other states). A full-height PNG gets downscaled when read; one page stays legible.
 4. Move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` in `outline` is one story of similar height, pick `--min-height` from its `PAGES` hint, then `generate` with the same flags.

@@ -12,9 +12,9 @@ export type LintWarning = {
 }
 
 const FIXES: Record<LintRule, string> = {
-  'color': 'use useHostTheme().category.* (or a component tone) so colors match the SDK and flip with the theme',
-  'pie-percent': 'drop the % from the label; the PieChart legend already appends each slice\'s percent',
-  'json-cast': 'drop the cast; check types JSON imports precisely (uniform rows are tuples)',
+  'color': 'useHostTheme().category.* or a tone, so it flips with the theme',
+  'pie-percent': 'drop the %; the legend adds it',
+  'json-cast': 'drop it; JSON imports are typed (rows are tuples)',
 }
 
 const IGNORE = /(\/\/|\/\*)\s*open-canvas-ignore\b/
@@ -248,7 +248,7 @@ export function formatLint(warnings: LintWarning[], cwd = process.cwd()): string
   if (warnings.length === 0) {
     return ''
   }
-  const out = [`LINT (${warnings.length} warning${warnings.length === 1 ? '' : 's'}, not errors)`]
+  const out = [`LINT · ${warnings.length} warning${warnings.length === 1 ? '' : 's'}`]
   for (const rule of Object.keys(FIXES) as LintRule[]) {
     const group = warnings.filter(w => w.rule === rule)
     if (group.length === 0) {
@@ -262,6 +262,6 @@ export function formatLint(warnings: LintWarning[], cwd = process.cwd()): string
     }
     out.push(`  fix: ${FIXES[rule]}`)
   }
-  out.push('silence a line: // open-canvas-ignore on the line above ({/* open-canvas-ignore */} inside JSX)')
+  out.push('ignore: // open-canvas-ignore on the line above ({/* */} in JSX)')
   return out.join('\n')
 }

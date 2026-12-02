@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * trpc-cli declares every boolean as `--flag [boolean]`, so in `check --fast x.canvas.tsx` the path
  * would be read as the flag's value. Rewrites a bare boolean flag (or its alias) of the invoked
- * subcommand to `--flag=true`; an explicit `true`/`false` after it is left alone.
+ * subcommand to `--flag=true`, and `--no-flag` to `--flag=false`; an explicit `true`/`false` after it is left alone.
  */
 export function bindBooleanFlags(argv: string[], inputs: Record<string, z.ZodTypeAny>): string[] {
   const input = inputs[argv[0] ?? '']
@@ -17,6 +17,7 @@ export function bindBooleanFlags(argv: string[], inputs: Record<string, z.ZodTyp
     }
     const long = `--${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`
     flags.set(long, long)
+    flags.set(`--no-${long.slice(2)}`, `!${long}`)
     const alias = z.globalRegistry.get(field)?.alias
     if (typeof alias === 'string') {
       flags.set(`-${alias}`, long)
@@ -24,6 +25,9 @@ export function bindBooleanFlags(argv: string[], inputs: Record<string, z.ZodTyp
   }
   return argv.map((arg, i) => {
     const long = flags.get(arg)
+    if (long?.startsWith('!')) {
+      return `${long.slice(1)}=false`
+    }
     return long && !/^(true|false)$/.test(argv[i + 1] ?? '') ? `${long}=true` : arg
   })
 }

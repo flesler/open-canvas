@@ -18,6 +18,10 @@ describe('bindBooleanFlags', () => {
       .toEqual(['check', '--fast=true', 'x.canvas.tsx', '--quiet=true', '--inline-state=true'])
   })
 
+  it('negates --no-<flag>', () => {
+    expect(bindBooleanFlags(['check', '--no-inline-state', 'x.canvas.tsx'], inputs)).toEqual(['check', '--inline-state=false', 'x.canvas.tsx'])
+  })
+
   it('leaves explicit values, non-boolean options and other commands alone', () => {
     expect(bindBooleanFlags(['check', '--fast', 'false', '--pre', 'make', 'x.canvas.tsx'], inputs))
       .toEqual(['check', '--fast', 'false', '--pre', 'make', 'x.canvas.tsx'])

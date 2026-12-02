@@ -132,7 +132,7 @@ describe('outline', () => {
     expect(text).toContain([
       '    +42    bar chart "A, Z"  570×240',
       '           DATA · 3 categories · A 1–9 · Z flat 0',
-      '           ⚠ "Z" is all zeros: empty filter, wrong field, or wrong unit?',
+      '           ⚠ "Z" is all zeros: empty filter, wrong field or unit?',
     ].join('\n'))
     expect(text).not.toContain('without a block')
   })

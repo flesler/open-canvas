@@ -18,6 +18,7 @@ import outlineCommand from './outline.js'
 const checkInput = outlineCommand.input.omit({ text: true, slack: true, maxLines: true }).extend({
   pre: z.string().optional().describe('shell command to run first, e.g. the data script; check stops with its output when it fails'),
   fast: z.boolean().default(false).describe('typecheck and LINT only, no render (no TEXT, DATA, SIZE, CONSOLE or TEXT CHANGES)'),
+  warns: z.boolean().default(true).describe('print warnings; --no-warns prints errors only and counts warnings in the verdict'),
 })
 
 export type CheckInput = z.infer<typeof checkInput>
@@ -28,7 +29,7 @@ export const forTests = { textChangeLines }
 
 export default defineCommand({
   meta: {
-    description: 'Is it right? Run --pre, typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.text.txt); prints only problems and changes, then OK or N problems; exit 1 on errors. --fast: typecheck + LINT only',
+    description: 'Is it right? Run --pre, typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.text.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
   },
   input: checkInput,
   run: executeCheck,
@@ -40,7 +41,7 @@ async function executeCheck(opts: CheckInput): Promise<CheckResult> {
   }
   const { errors, lint } = typecheckCanvas(opts.canvas)
   if (opts.fast) {
-    return formatCheck({ typeErrors: errors, lint })
+    return formatCheck({ typeErrors: errors, lint }, opts)
   }
   let render: CheckReport['render']
   try {
@@ -56,23 +57,23 @@ async function executeCheck(opts: CheckInput): Promise<CheckResult> {
   } catch (e) {
     render = { failed: e instanceof Error ? e.message : String(e) }
   }
-  return formatCheck({ typeErrors: errors, lint, render })
+  return formatCheck({ typeErrors: errors, lint, render }, opts)
 }
 
 /** Nothing when the text is unchanged; `snapshot` is undefined under `--page`/`--selector`. */
 function textChangeLines(current: TextSnapshot, snapshot: string | undefined, previous: TextSnapshot | undefined): string[] | undefined {
   if (!snapshot) {
-    return ['TEXT CHANGES · skipped under --page/--selector (the snapshot holds the full canvas)']
+    return ['TEXT CHANGES · skipped under --page/--selector']
   }
   if (!previous) {
-    return [`TEXT CHANGES · baseline saved to ${snapshot}; the next check lists changed lines`]
+    return [`TEXT CHANGES · baseline saved (${snapshot})`]
   }
   const changes = diffTextLines(previous.lines, current.lines)
   if (changes.length) {
     return formatTextChanges(changes, snapshot)
   }
   if (previous.data && current.data && previous.data !== current.data) {
-    return ['TEXT CHANGES · chart data changed since the last check but no visible text did: re-read the prose that describes the data']
+    return ['TEXT CHANGES · none, but chart data changed: recheck prose that describes it']
   }
   return undefined
 }

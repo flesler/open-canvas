@@ -11,7 +11,8 @@ const { textChangeLines } = forTests
 
 const clean: RenderProblems = {
   text: { lines: ['TEXT · none'], errors: 0 },
-  data: { lines: ['DATA · 0 chart warnings'], warnings: 0 },
+  small: { lines: [], warnings: 0 },
+  data: { lines: ['DATA · 0 warnings'], warnings: 0 },
   size: { lines: ['SIZE · 1 MB'], warnings: 0 },
   console: { lines: ['CONSOLE · 0'], errors: 0, warnings: 0 },
 }
@@ -41,7 +42,7 @@ describe('check', () => {
       render: {
         problems: {
           ...clean,
-          text: { lines: ['TEXT · 2 problems to fix before exporting', '  a', '  b'], errors: 2 },
+          text: { lines: ['TEXT · 2 errors', '  a', '  b'], errors: 2 },
           console: { lines: ['CONSOLE · 3 error/warning messages', '  error ×2: boom', '  warning: meh'], errors: 2, warnings: 1 },
         },
       },
@@ -49,9 +50,9 @@ describe('check', () => {
     expect(result.errors).toBe(5)
     expect(result.warnings).toBe(1)
     expect(result.text).toContain('TYPES · 1 error\nx.canvas.tsx:1:1 - nope')
-    expect(result.text).toContain('TEXT · 2 problems')
+    expect(result.text).toContain('TEXT · 2 errors')
     expect(result.text).toContain('  error ×2: boom')
-    expect(result.text.endsWith('\n\n6 problems (5 errors, 1 warning)')).toBe(true)
+    expect(result.text.endsWith('\n\n5 errors, 1 warning')).toBe(true)
   })
 
   it('counts LINT, DATA ⚠ and SIZE ⚠ as warnings', () => {
@@ -61,30 +62,47 @@ describe('check', () => {
       render: {
         problems: {
           ...clean,
-          data: { lines: ['DATA · 1 chart warning', '  bad chart', '    ⚠ all zeros'], warnings: 1 },
+          data: { lines: ['DATA · 1 warning', '  bad chart', '    ⚠ all zeros'], warnings: 1 },
           size: { lines: ['SIZE · 3 MB', '  ⚠ data is over half the HTML'], warnings: 1 },
         },
       },
     })
     expect(result).toMatchObject({ errors: 0, warnings: 3 })
-    expect(result.text).toContain('LINT (1 warning, not errors)')
+    expect(result.text).toContain('LINT · 1 warning')
     expect(result.text).toContain('  bad chart\n    ⚠ all zeros')
     expect(result.text).toContain('⚠ data is over half the HTML')
     expect(result.text).not.toContain('TEXT · none')
   })
 
+  it('--no-warns hides warnings but counts them in the verdict', () => {
+    const result = formatCheck({
+      typeErrors: [],
+      lint: [{ rule: 'color', file: pathInPkg('x.canvas.tsx'), line: 3, col: 5, message: 'hard-coded color "#fff"' }],
+      render: {
+        problems: {
+          ...clean,
+          small: { lines: ['SMALL TEXT · 1 warning (under 8px)', '  page 1 +0     svg 10×10: 6px ("a") → fontSize ≥ 8'], warnings: 1 },
+          console: { lines: ['CONSOLE · 2 messages', '  error: boom', '  warning: meh'], errors: 1, warnings: 1 },
+        },
+      },
+    }, { warns: false })
+    expect(result).toMatchObject({ errors: 1, warnings: 3 })
+    expect(result.text).toBe('CONSOLE · 2 messages\n  error: boom\n\n1 error, 3 warnings hidden')
+  })
+
   it('shows TEXT CHANGES as information only, and nothing when the text is unchanged', () => {
     const lines = { lines: [{ page: 1, text: 'a' }] }
     expect(textChangeLines(lines, 'out/x.text.txt', lines)).toBeUndefined()
-    expect(textChangeLines(lines, 'out/x.text.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved to out/x.text.txt; the next check lists changed lines'])
-    expect(textChangeLines(lines, undefined, undefined)).toEqual(['TEXT CHANGES · skipped under --page/--selector (the snapshot holds the full canvas)'])
+    expect(textChangeLines(lines, 'out/x.text.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved (out/x.text.txt)'])
+    expect(textChangeLines(lines, undefined, undefined)).toEqual(['TEXT CHANGES · skipped under --page/--selector'])
     expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.text.txt', { ...lines, data: 'a1' })).toEqual([
-      'TEXT CHANGES · chart data changed since the last check but no visible text did: re-read the prose that describes the data',
+      'TEXT CHANGES · none, but chart data changed: recheck prose that describes it',
     ])
     expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.text.txt', lines)).toBeUndefined()
     const changes = textChangeLines({ lines: [{ page: 1, text: 'b' }] }, 'out/x.text.txt', lines) ?? []
     expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean, textChanges: changes } }).text)
-      .toBe('TEXT CHANGES since last check · -1 +1 lines (vs out/x.text.txt); check numbers the prose quotes\n  page 1   - a\n  page 1   + b\n\nOK')
+      
+      .toBe('TEXT CHANGES · -1 +1 lines vs out/x.text.txt: recheck prose that quotes them\n  page 1   - a\n  page 1   + b\n\nOK')
   })
 
   it('reports a render failure as an error', () => {
@@ -109,15 +127,15 @@ export default function Report() {
     const first = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(first.errors).toBe(0)
     expect(first.text).toContain('⚠ "Zero" is all zeros')
-    expect(first.text).toContain('TEXT CHANGES · baseline saved to')
+    expect(first.text).toContain('TEXT CHANGES · baseline saved (')
     expect(fs.readFileSync(snapshot, 'utf8')).toContain('Signups: 4')
     fs.writeFileSync(canvas, source(5))
     const second = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(second.text).toMatch(/TEXT CHANGES since last check · -0 \+0 ~1 lines[^\n]*\n {2}page 1 {3}~ Signups: \[4 → 5\]\n/)
-    expect(second.text.endsWith('OK · 1 warning (fix only what is a real flaw)')).toBe(true)
+    expect(second.text).toMatch(/TEXT CHANGES · -0 \+0 ~1 lines[^\n]*\n {2}page 1 {3}~ Signups: \[4 → 5\]\n/)
+    expect(second.text.endsWith('OK · 1 warning')).toBe(true)
     fs.writeFileSync(canvas, source(5, 1))
     const third = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(third.text).toContain('TEXT CHANGES · chart data changed since the last check but no visible text did')
+    expect(third.text).toContain('TEXT CHANGES · none, but chart data changed')
   }, 60_000)
 
   describe('--fast', () => {
@@ -217,7 +235,7 @@ export default function Tuples() {
       const result = await fastCheck(canvas)
       expect(result.errors).toBeGreaterThan(0)
       expect(result.text).toMatch(/^TYPES · \d+ errors?\n/)
-      expect(result.text).toMatch(/\n\n\d+ problems? \(\d+ errors?, 0 warnings\)$/)
+      expect(result.text).toMatch(/\n\n\d+ errors?$/)
     })
   })
 })

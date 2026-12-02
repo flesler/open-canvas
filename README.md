@@ -6,7 +6,7 @@ Web rendering uses the Mantine shim: **[cursor-canvas-web](https://github.com/fl
 
 ## Agent loop
 
-1. **`check`** — types, `LINT`, then render problems (`TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`). Fix every error before you ship pixels.
+1. **`check`** — types, `LINT`, then render problems (`TEXT`, `SMALL TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`). Fix every error before you ship pixels.
 2. **Fix** — `TEXT` (unreadable labels, overflow), `DATA ⚠` (chart series vs imports), and `LINT` unless silenced with `// open-canvas-ignore`.
 3. **`generate`** — HTML, PNG, PDF (default) into `./out` once `check` is clean.
 

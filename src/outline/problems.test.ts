@@ -29,16 +29,11 @@ const chart = (partial: Partial<ChartData>): ChartData => ({ page: 1, y: 40, x: 
 describe('renderProblems', () => {
   it('counts nothing for a clean render', () => {
     const p = renderProblems(measured({ charts: [chart({})] }), { size })
-    expect([p.text.errors, p.data.warnings, p.size.warnings, p.console.errors, p.console.warnings]).toEqual([0, 0, 0, 0, 0])
+    expect([p.text.errors, p.small.warnings, p.data.warnings, p.size.warnings, p.console.errors, p.console.warnings]).toEqual([0, 0, 0, 0, 0, 0])
   })
 
-  it('lists text problems with page, position, and a fix', () => {
+  it('lists text problems with page and position', () => {
     const { text } = renderProblems(measured({
-      nodes: [
-        node({ kind: 'line chart', y: 80, w: 570, h: 200, minFont: { px: 7, sample: '120ms', fontSize: 7 } }),
-        node({ kind: 'line chart', y: 80, w: 570, h: 200, minFont: { px: 8, sample: 'ok', fontSize: 8 } }),
-        ...[0, 1].map(() => node({ kind: 'svg', y: 300, w: 376, h: 200, minFont: { px: 7.2, sample: '0%', fontSize: 10, scale: 0.72, viewBoxWidth: 520, drawnWidth: 376, smallCount: 4, smallMaxFontSize: 10 } })),
-      ],
       text: {
         overlaps: [{ page: 1, y: 73, a: 'First', b: 'Second', w: 67, h: 18 }],
         overlapsTotal: 3,
@@ -48,15 +43,31 @@ describe('renderProblems', () => {
       },
     }), { size })
     const out = text.lines.join('\n')
-    expect(text.errors).toBe(7)
-    expect(out).toContain('TEXT · 7 problems to fix before exporting')
-    expect(out).toMatch(/page 1 \+73\s+"First" overlaps "Second" by 67×18px/)
-    expect(out).toContain('… 2 more overlapping pairs')
-    expect(out).toContain('SVG label cut off by 6px at the edge of its box: "0.41 GB"')
-    expect(out).toContain('content 265px wider than its box (the rest is clipped): div "Long"')
-    expect(out).toContain('7px text like "120ms" in line chart 570×200, under 8px is hard to read: fontSize 7; use fontSize ≥ 8')
-    expect(out).not.toContain('"ok"')
-    expect(out).toContain('7.2px text like "0%" (4 labels, fontSize up to 10) in svg 376×200, under 8px is hard to read: fontSize 10 in a viewBox 520 wide drawn at 376px (×0.72); set each of them to fontSize ≥ 11.5 (×2)')
+    expect(text.errors).toBe(5)
+    expect(out).toContain('TEXT · 5 errors')
+    expect(out).toMatch(/page 1 \+73\s+"First" overlaps "Second" \(67×18px\)/)
+    expect(out).toContain('… 2 more overlaps')
+    expect(out).toContain('"0.41 GB" cut off by 6px')
+    expect(out).toContain('div "Long" 265px wider than its box (clipped)')
+  })
+
+  it('warns on text under 8px with the one fontSize that clears every small label', () => {
+    const { small, text } = renderProblems(measured({
+      nodes: [
+        node({ kind: 'line chart', y: 80, w: 570, h: 200, minFont: { px: 7, sample: '120ms', fontSize: 7 } }),
+        node({ kind: 'line chart', y: 80, w: 570, h: 200, minFont: { px: 8, sample: 'ok', fontSize: 8 } }),
+        ...[0, 1].map(() => node({ kind: 'svg', y: 300, w: 376, h: 200, minFont: { px: 7.2, sample: '0%', fontSize: 10, scale: 0.72, viewBoxWidth: 520, drawnWidth: 376, smallCount: 4, smallMaxFontSize: 10 } })),
+      ],
+    }), { size })
+    expect(text.errors).toBe(0)
+    expect(small).toEqual({
+      lines: [
+        'SMALL TEXT · 2 warnings (under 8px)',
+        '  page 1 +80     line chart 570×200: 7px ("120ms") → fontSize ≥ 8',
+        '  page 1 +300    svg 376×200 ×2: 4 labels down to 7.2px ("0%"), viewBox drawn ×0.72 → fontSize ≥ 11.5',
+      ],
+      warnings: 2,
+    })
   })
 
   it('labels a --page subset with the real page number', () => {
@@ -75,7 +86,7 @@ describe('renderProblems', () => {
     }), { size })
     expect(logs).toMatchObject({ errors: 3, warnings: 1 })
     expect(logs.lines).toEqual([
-      'CONSOLE · 4 error/warning messages (React development build; exports use production React)',
+      'CONSOLE · 4 messages (dev React; exports use production)',
       '  error ×3: Each child in a list should have a unique "key" prop.',
       '  warning: deprecated',
     ])
@@ -93,13 +104,13 @@ describe('renderProblems', () => {
     }), { size })
     const out = data.lines.join('\n')
     expect(data.warnings).toBe(6)
-    expect(data.lines[0]).toBe('DATA · 6 chart warnings (values from props: min–max per series)')
+    expect(data.lines[0]).toBe('DATA · 6 warnings (ranges from props)')
     expect(out).not.toContain('Fine')
-    expect(out).toMatch(/page 1 \+40\s+bar chart "Deploys" · 3 categories · A 1–9 · Z flat 0\n {4}⚠ "A" has 1 NaN, 2 null of 3 values/)
+    expect(out).toMatch(/page 1 \+40\s+bar chart "Deploys" · 3 categories · A 1–9 · Z flat 0\n {4}⚠ "A" has 1 NaN, 2 null of 3 values: they drop/)
     expect(out).toContain('⚠ "Z" is all zeros')
     expect(out).toContain('⚠ one category only')
-    expect(out).toContain('⚠ series differ 40× in scale ("Minutes" up to 1200, "Orders" up to 30)')
-    expect(out).toContain('⚠ "A" has 2 non-number values like "12"')
+    expect(out).toContain('⚠ series differ 40× in scale ("Minutes" ≤1200, "Orders" ≤30): split or normalize')
+    expect(out).toContain('⚠ "A" has 2 non-numbers like "12"')
     expect(out).toContain('⚠ "A" has 2 values for 3 categories')
     expect(out).toContain('A no numbers')
   })
@@ -129,9 +140,9 @@ describe('renderProblems', () => {
     const out = data.lines.join('\n')
     expect(data.warnings).toBe(3)
     expect(out).not.toContain('Roomy')
-    expect(out).toContain('⚠ bars are 0.9px thick (3 categories × 1 series)')
-    expect(out).toContain('⚠ dots sit 2.8px apart')
-    expect(out).toContain('⚠ reference label "old rule, 184" has the "Rate" line running through it')
+    expect(out).toContain('⚠ bars are 0.9px thick: aggregate, split, or use a LineChart')
+    expect(out).toContain('⚠ dots 2.8px apart smear together')
+    expect(out).toContain('⚠ reference label "old rule, 184" is crossed by the "Rate" line')
   })
 
   it('does not compare scales or category counts for pie slices, per-axis scales, or scatter points', () => {
@@ -147,15 +158,15 @@ describe('renderProblems', () => {
 
   it('reports staged HTML size and warns when data dominates the HTML or passes 1 MB', () => {
     const clean = renderProblems(measured({}), { size: { htmlBytes: 1_300_000, data: [{ file: 'data/viz.json', bytes: 42_000 }] } }).size
-    expect(clean).toEqual({ lines: ['SIZE · staged HTML 1.3 MB (React development build, ~0.3 MB more than generate\'s) · data imports 42 kB (3%): data/viz.json 42 kB'], warnings: 0 })
+    expect(clean).toEqual({ lines: ['SIZE · HTML 1.3 MB (dev build, ~0.3 MB over generate\'s) · data 42 kB (3%): data/viz.json 42 kB'], warnings: 0 })
     const data = [
       { file: 'data/a.jsonl', bytes: 1_500_000 },
       ...['b', 'c', 'd', 'e'].map(f => ({ file: `data/${f}.csv`, bytes: 10 })),
     ]
     const heavy = renderProblems(measured({}), { size: { htmlBytes: 2_800_000, data } }).size
     expect(heavy.warnings).toBe(2)
-    expect(heavy.lines[0]).toContain('data imports 1.5 MB (54%): data/a.jsonl 1.5 MB, data/b.csv 10 B, data/c.csv 10 B, data/d.csv 10 B, +1 more')
-    expect(heavy.lines).toContain('  ⚠ data is over half the HTML: aggregate in the data script and import only what the canvas shows')
-    expect(heavy.lines[2]).toContain('  ⚠ data imports over 1.0 MB on top of the ~1 MB runtime')
+    expect(heavy.lines[0]).toContain('data 1.5 MB (54%): data/a.jsonl 1.5 MB, data/b.csv 10 B, data/c.csv 10 B, data/d.csv 10 B, +1 more')
+    expect(heavy.lines).toContain('  ⚠ data is over half the HTML: aggregate in the data script')
+    expect(heavy.lines[2]).toContain('  ⚠ data over 1.0 MB: slow to open')
   })
 })

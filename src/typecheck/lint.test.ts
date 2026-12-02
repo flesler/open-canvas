@@ -58,7 +58,7 @@ export default function Colors() {
   )
 }
 `)
-    expect(out).toMatch(/^LINT \(6 warnings, not errors\)[\s\S]*\n\nOK · 6 warnings \(fix only what is a real flaw\)$/)
+    expect(out).toMatch(/^LINT · 6 warnings[\s\S]*\n\nOK · 6 warnings$/)
     expect(lintLines(out)).toEqual([
       '1:18 - hard-coded color \'#1f8a5b\'',
       '1:29 - hard-coded color \'hsl(10, 50%, 40%)\'',
@@ -67,7 +67,7 @@ export default function Colors() {
       '9:30 - hard-coded color \'#dddddd\'',
       '9:58 - hard-coded color \'#000\'',
     ])
-    expect(out).toContain('fix: use useHostTheme().category')
+    expect(out).toContain('fix: useHostTheme().category')
     expect(out).toContain('open-canvas-ignore')
   })
 
@@ -97,7 +97,7 @@ export default function Pies() {
       '6:12 - PieChart label already has a percent: `Left ${100 - share}%`',
       '15:52 - PieChart label already has a percent: \'Big %\'',
     ])
-    expect(out).toContain('legend already appends')
+    expect(out).toContain('the legend adds it')
   })
 
   it('flags as unknown as casts on JSON imports only when tuple typing makes them unnecessary', () => {
@@ -121,12 +121,12 @@ export default function Casts() {
       '5:16 - unneeded cast: (viz.meta.blocks) as unknown as [string, number][]',
       '10:17 - unneeded cast: meta.blocks as unknown as [string, number][]',
     ])
-    expect(out).toContain('fix: drop the cast')
+    expect(out).toContain('fix: drop it; JSON imports are typed')
   })
 
   it('appends LINT to type errors without hiding them', () => {
     expect(checkCanvas('export const n: number = \'x\'\nexport const c = { color: \'#123456\' }\n')).toMatch(
-      /^TYPES · 1 error\n[\s\S]*LINT \(1 warning, not errors\)[\s\S]*\n\n2 problems \(1 error, 1 warning\)$/,
+      /^TYPES · 1 error\n[\s\S]*LINT · 1 warning[\s\S]*\n\n1 error, 1 warning$/,
     )
   })
 
