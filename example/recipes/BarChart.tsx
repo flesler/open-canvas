@@ -5,8 +5,8 @@ import { type BarChartProps, barValueLabelProps, CHART_LEGEND_PROPS, CHART_LEGEN
 
 /* Recipe additions: `labelWidth` (px for horizontal category labels) and staggered labels on close reference lines. */
 export function BarChart({
-  categories,
-  series,
+  categories = [],
+  series = [],
   height = 240,
   stacked,
   horizontal,

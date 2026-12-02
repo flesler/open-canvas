@@ -7,8 +7,8 @@ import { type ChartTone, type LineChartProps, CHART_LEGEND_PROPS, CHART_LEGEND_S
 export type EventMarker = { at: string; label: string; tone?: ChartTone }
 
 export function LineChart({
-  categories,
-  series,
+  categories = [],
+  series = [],
   height = 240,
   fill,
   valueSuffix,

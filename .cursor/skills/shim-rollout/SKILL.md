@@ -8,7 +8,7 @@ description: Read when the shim is updated and how to roll it out.
 |Symptom|Repo|
 |---|---|
 |`cursor/canvas` render/API|`cursor-canvas-web` `src/shim/`|
-|verify, generate, pack, skill|`open-canvas` `src/`|
+|check, generate, pack, skill|`open-canvas` `src/`|
 
 **SDK + `/canvas` skill:** `npm run sync:sdk` (shim repo, needs Mac IDE tree) or `npm run patch:vendor-paths` (path rewrites + manifest hash only). Agents: `VENDOR=$(open-canvas vendor-path)`.
 
@@ -18,4 +18,4 @@ description: Read when the shim is updated and how to roll it out.
 
 **Scripts:** `sync-local-shim.sh`, `verify-showcase-visual.sh` (`.cache/showcase-charts-verify.jpg`).
 
-**npm release (this repo):** `/release` (generic npm flow). **Before** the version commit: user publishes `@flesler/cursor-canvas-web` when this rollout applies; agent `npm update @flesler/cursor-canvas-web` in the same commit. `npm run check:lock` must pass — never install a local `.tgz` or `file:` path.
+**npm release (this repo):** `/release` (generic npm flow). **Before** the version commit: user publishes `@flesler/cursor-canvas-web` when this rollout applies; agent `npm update @flesler/cursor-canvas-web` in the same commit (a shim major needs `npm i @flesler/cursor-canvas-web@^<major>`, since `^` never crosses one). `npm run check:lock` must pass — never install a local `.tgz` or `file:` path.
