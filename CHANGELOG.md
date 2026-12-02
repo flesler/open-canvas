@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.3.0]
+#### 2026-12-03
+
+##### Changed
+- `fix` clears clipped SDK y-axis ticks without changing chart data: it drops a literal `valueSuffix` when a sibling caption or title already names the unit, or inserts a one-line `Text` caption when `Text` is imported. It skips dynamic suffixes, spread props, ticks that are not suffix clips, and charts with no safe caption anchor.
+
 ## [3.2.0]
 #### 2026-12-03
 
