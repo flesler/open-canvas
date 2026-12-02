@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify showcase, shim demo, and optional IDE-managed canvases under ~/.cursor/projects.
+# Typecheck (check --fast) showcase, shim demo, and optional IDE-managed canvases under ~/.cursor/projects.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,7 +14,7 @@ fi
 verify_one() {
   local canvas="$1"
   local out
-  if out="$("${CLI[@]}" verify "$canvas" 2>&1)"; then
+  if out="$("${CLI[@]}" check --fast "$canvas" 2>&1)"; then
     echo "OK  $canvas"
     return 0
   fi

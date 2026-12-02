@@ -6,7 +6,7 @@ Each recipe adds a few lines to an ejected wrapper or to a direct `recharts` / `
 open-canvas source --eject LineChart -o path/to/canvas-dir   # writes LineChart.tsx; --force overwrites
 ```
 
-The ejected file is the SDK wrapper with its internal imports pointed at `/extend`. Import it from the canvas (`import { LineChart } from './LineChart'`) and edit it there. `verify` typechecks it with the canvas. `outline` DATA reads ejected charts too, through the Mantine chart they render.
+The ejected file is the SDK wrapper with its internal imports pointed at `/extend`. Import it from the canvas (`import { LineChart } from './LineChart'`) and edit it there. `check` typechecks it with the canvas. `outline` DATA reads ejected charts too, through the Mantine chart they render.
 
 ## Event marker on a time axis
 
@@ -155,7 +155,7 @@ To mark the pick in an SDK `Table`, tint its row with `rowTone` and put an activ
 
 ## Gotchas
 
-- `PieChart` already appends each slice's percent to its legend, so a label that includes the percent prints it twice (verify LINT flags it).
+- `PieChart` already appends each slice's percent to its legend, so a label that includes the percent prints it twice (`check` LINT flags it).
 - Keep one unit per chart. Split minutes and counts into separate charts; use a second Y axis only when they must share the time axis. `outline` DATA warns when series on one axis differ by more than 20x in scale (a Mantine `yAxisId: 'right'` or recharts `yAxisId` series is compared only with its own axis).
 - Category labels on a horizontal `BarChart` are narrow. Keep them short and explain abbreviations in a caption, or eject and set `labelWidth` (above); `outline` flags labels that get cut off.
-- `verify` types JSON tuple rows as tuples: `[["2026-11-01", 3, 5]]` is `[string, number, number][]`. Index rows directly with no `as unknown as` casts. Cast only what JSON cannot prove, such as flat mixed arrays, nullable columns, or a string narrowed to a union.
+- `check` types JSON tuple rows as tuples: `[["2026-11-01", 3, 5]]` is `[string, number, number][]`. Index rows directly with no `as unknown as` casts. Cast only what JSON cannot prove, such as flat mixed arrays, nullable columns, or a string narrowed to a union.

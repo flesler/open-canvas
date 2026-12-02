@@ -29,10 +29,10 @@ npm install @flesler/open-canvas
 import openCanvas from '@flesler/open-canvas'
 
 await openCanvas.generate({ canvas: 'report.canvas.tsx', formats: ['html', 'png'] })
-openCanvas.verify('report.canvas.tsx')
+const { text, errors } = await openCanvas.check({ canvas: 'report.canvas.tsx', fast: true })
 ```
 
-Same handlers as the CLI (`generate`, `check`, `outline`, `verify`, `skill`, `vendorPath`): return values on success, throw on failure (`check` resolves to `{ text, errors, warnings }`). Types ship in `dist/index.d.ts`.
+Same handlers as the CLI (`generate`, `check`, `outline`, `skill`, `vendorPath`): return values on success, throw on failure (`check` resolves to `{ text, errors, warnings }`; `fast: true` skips the render). Types ship in `dist/index.d.ts`.
 
 ### Agent skill
 
@@ -44,7 +44,7 @@ Installs agent guidance for authoring and exporting `.canvas.tsx` files with ope
 
 ## Author a `.canvas.tsx`
 
-One React file: charts, tables, callouts, forms — start from `cursor/canvas`. When the SDK is not enough, `verify` and `generate` also resolve bundled `@mantine/core`, `@mantine/hooks`, `@mantine/charts`, and `recharts` from the installed package (no extra install beside the canvas), plus `@flesler/cursor-canvas-web/extend` (the chart wrapper internals). `open-canvas source --eject LineChart` copies an SDK wrapper beside the canvas so you can extend it with the same look; such canvases export to web formats only. Static data can live in sibling `./data/*` files. Saved toggles and form state can live in `<stem>.canvas.data.json` beside the canvas (same keys as `useCanvasState`).
+One React file: charts, tables, callouts, forms — start from `cursor/canvas`. When the SDK is not enough, `check` and `generate` also resolve bundled `@mantine/core`, `@mantine/hooks`, `@mantine/charts`, and `recharts` from the installed package (no extra install beside the canvas), plus `@flesler/cursor-canvas-web/extend` (the chart wrapper internals). `open-canvas source --eject LineChart` copies an SDK wrapper beside the canvas so you can extend it with the same look; such canvases export to web formats only. Static data can live in sibling `./data/*` files. Saved toggles and form state can live in `<stem>.canvas.data.json` beside the canvas (same keys as `useCanvasState`).
 
 ```tsx
 import { Stack, H1, BarChart } from "cursor/canvas";
@@ -61,9 +61,9 @@ open-canvas check path/to/report.canvas.tsx --pre "node scripts/build-data.js"
 |Command|Purpose|
 |---|---|
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`; browser console errors/warnings go to stderr|
-|`check <canvas>`|The whole verify loop in one call: optional `--pre` command, then `verify`, then `outline --text`; prints only problems and text changes, then `OK` or `N problems (E errors, W warnings)`. Exits 1 on errors: type errors, `--pre` or outline failure, `TEXT` problems, console errors. Warnings (exit 0): `LINT`, `DATA ⚠`, `SIZE ⚠`, console warnings. `PAGES` and `TEXT CHANGES` are information|
-|`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--page`/`--selector` scope output like `generate`; `DATA` checks chart props (SDK charts, ejected wrappers, and direct `@mantine/charts` / `recharts` charts), `SIZE` reports HTML and data bytes, `CONSOLE` lists React and browser errors/warnings; `--text` prints visible text per page with a diff against the last run|
-|`verify <canvas>`|Typecheck `cursor/canvas`, data imports (JSON tuple rows typed as tuples), bundled libraries, and `@flesler/cursor-canvas-web/extend`; prints non-failing `LINT` warnings (`// open-canvas-ignore` silences a line)|
+|`check <canvas>`|The full gate: optional `--pre` command, then `TYPES` (`cursor/canvas`, data imports with JSON tuple rows typed as tuples, bundled libraries, `@flesler/cursor-canvas-web/extend`) and `LINT`, then the render problems (`TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`) and `TEXT CHANGES` against the snapshot `{--out}/{stem}.text.txt` (saved on every full run, skipped under `--page`/`--selector`). Prints only problems, then `OK` or `N problems (E errors, W warnings)`. Exits 1 on errors: type errors, a failed `--pre` or render, `TEXT` problems, console errors. Warnings (exit 0): `LINT`, `DATA ⚠`, `SIZE ⚠`, console warnings. `// open-canvas-ignore` silences a `LINT` line|
+|`check --fast <canvas>`|`TYPES` and `LINT` only (no render), same format and verdict|
+|`outline <canvas>`|View only: each PDF page's blocks with sizes, each chart's `DATA` and any `⚠` inline under its block, and page-height hints (no artifacts, no verdict); `--page`/`--selector` scope output like `generate`; `--text` prints the visible text per page instead|
 |`source <name...>`|A `cursor/canvas` wrapper, plus the library component imported under the same name. A package lists its names or `.d.ts`|
 |`source --eject <Name...>`|Write each wrapper to `<-o dir or cwd>/<Name>.tsx` with imports pointed at `@flesler/cursor-canvas-web/extend`, ready to edit and import from a canvas (web formats only); `--force` overwrites|
 |`skill [dir]`|Print or install agent `SKILL.md`|
@@ -81,9 +81,10 @@ open-canvas check path/to/report.canvas.tsx --pre "node scripts/build-data.js"
 |`--page`|Keep only PDF page `n` (`outline` or `generate`, every format); `--selector` then matches within it. `generate --page all` writes one `<name>-p<n>` file per page|
 |`--inline-state`|With `cursor`: embed `.canvas.data.json` in the emitted file|
 |`-q`, `--quiet`|No stdout on success (outputs at `{--out}/{--name or stem}.{ext}`)|
-|`--verify`|Typecheck before export (stderr: `canvas-sdk contract:` on success)|
+|`--check`|`generate` only: run `check --fast` before export; stops on errors, prints warnings to stderr|
 |`--pre`|`check` only: shell command run first (e.g. the data script); `check` stops with its output when it fails|
-|`--text`|`outline` only: visible text per page, saved to `{--out}/{stem}.outline.txt`, led by `TEXT CHANGES` since the previous run|
+|`--fast`|`check` only: types and lint, no render|
+|`--text`|`outline` only: print the visible text per page instead of blocks|
 |`--force`|`source --eject` only: overwrite existing files|
 
 Exports read `.canvas.data.json` when present. Run a separate `generate` for the IDE file: `open-canvas generate path/to/x.canvas.tsx --formats cursor` (optionally `-o` / `-n` for `{dir}/{stem}.canvas.tsx`). `--formats cursor` inlines `./data/*`; add `--inline-state` to include saved UI state too.

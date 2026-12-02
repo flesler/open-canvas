@@ -6,7 +6,7 @@
 
 ## Shipped from a data-heavy report (Dec 2026)
 
-`generate --page all`, hidden-chart warning mute, `verify` `LINT` and tuple JSON types, `outline` `DATA` (SDK and library charts) / `--text` / `SIZE`, `check`, `/extend` with format and chart helpers, `source --eject`, and recipes.
+`generate --page all`, hidden-chart warning mute, `check` `LINT` and tuple JSON types, `outline` `DATA` (SDK and library charts) / `--text` / `SIZE`, `check`, `/extend` with format and chart helpers, `source --eject`, and recipes.
 
 ## outline follow-ups
 

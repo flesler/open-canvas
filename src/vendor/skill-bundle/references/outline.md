@@ -1,6 +1,6 @@
 # outline reference
 
-The stdout explains itself. This page covers what a finished canvas looks like in it, what it leaves out, and how its checks decide.
+The stdout explains itself. This page covers what a finished canvas looks like in it, what it leaves out, and how its checks decide. `outline` only shows the page: `check` reports the same `TEXT`, `DATA ⚠`, `CONSOLE` and `SIZE ⚠` problems with a verdict.
 
 ## What a finished canvas looks like
 
@@ -8,7 +8,7 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |---|---|
 |Lead with the takeaway|Page 1 opens with the `h1` and `stat`s that state the result; detail and appendix tables go on later pages.|
 |One idea per page|Each `PAGE` reads as one story: headline, evidence, caveat. Heights within ~15%, so `--min-height max` adds little blank.|
-|Readable at print size|`TEXT` is clean; charts show `smallest text` of 11px or more (9px is the floor).|
+|Readable at print size|`check` prints `OK`; charts show `smallest text` of 11px or more (9px is the floor).|
 |No dead space|No `⚠ Npx empty at the bottom`: size cards to their content, pair side-by-side cards of similar height.|
 |Every block identifiable|Cards have titles; hand-drawn `<svg role="img">` has an `aria-label` saying what it shows (named here and for screen readers).|
 |Every view checked|Rerun with `--state key=value` for each tab or toggle.|
@@ -46,7 +46,8 @@ Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--p
 |Flag|Default|
 |---|---|
 |`--slack <px>`|80|
-|`--max-lines <n>`|200 block lines across all pages; text problems and page hints are always printed|
+|`--max-lines <n>`|200 block lines across all pages; page hints are always printed|
+|`--text`|Print the visible text per page instead of blocks|
 |`--width`, `--min-height`, `--state`, `--page`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
 
 `open-canvas skill <dir>` installs this file at `<dir>/references/outline.md`; the path on the last line of the stdout points at the npm bundle.

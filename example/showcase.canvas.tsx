@@ -1,7 +1,7 @@
 /**
  * SDK showcase — `cursor/canvas`, one raw Mantine/recharts line chart, and ./data/.
  *
- * Single example for verify, smoke, contract, and the README screenshot.
+ * Single example for check, smoke, contract, and the README screenshot.
  */
 import { LineChart as MantineLineChart } from '@mantine/charts'
 import '@mantine/charts/styles.css'
@@ -146,7 +146,7 @@ const TODOS_SELECTABLE: TodoItem[] = [
   },
   {
     id: '7',
-    content: 'Run contract + verify on every SDK bump',
+    content: 'Run contract + check on every SDK bump',
     status: 'pending',
   },
 ]

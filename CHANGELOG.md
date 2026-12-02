@@ -6,27 +6,35 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ##### Added
 - `generate --page all` writes one `<name>-p<n>` file per PDF page in each requested format.
-- `verify` types tuple-shaped JSON data imports as tuples (for example `[["2026-11-01", 3, 5]]` becomes `[string, number, number][]`), so `as unknown as` casts are no longer needed.
-- `verify` prints a `LINT` section of non-failing warnings: hard-coded colors, PieChart labels that already contain a percent, and unneeded `as unknown as` casts on JSON imports; silence a line with `// open-canvas-ignore`.
-- `outline` `DATA` section: per-chart series, value ranges, and null/NaN/undefined counts read from chart props, with ⚠ for bad values, all-zero series, single-category charts, length mismatches, and series more than 20x apart in scale.
-- `outline --text` prints all visible text per page in reading order, saves `<out>/<stem>.outline.txt`, and starts with a `TEXT CHANGES` diff against the previous run.
-- `outline` `SIZE` section: staged HTML size and bytes per inlined data import, with ⚠ when data is over half the HTML or over 1 MB.
-- `@flesler/cursor-canvas-web/extend` (chart wrapper internals such as `toneHex` and `useSeriesColor`) resolves in `verify`, `generate`, and `outline`; like library imports, it is web-only and rejected by `--formats cursor`.
+- `check` types tuple-shaped JSON data imports as tuples (for example `[["2026-11-01", 3, 5]]` becomes `[string, number, number][]`), so `as unknown as` casts are no longer needed.
+- `check` prints a `LINT` section of non-failing warnings: hard-coded colors, PieChart labels that already contain a percent, and unneeded `as unknown as` casts on JSON imports; silence a line with `// open-canvas-ignore`.
+- Chart `DATA`: per-chart series, value ranges, and null/NaN/undefined counts read from chart props, shown by `outline` under each chart's block and reported by `check` as `DATA ⚠` for bad values, all-zero series, single-category charts, length mismatches, and series more than 20x apart in scale.
+- `outline --text` prints all visible text per page in reading order.
+- `check` `SIZE` section: staged HTML size and bytes per inlined data import, with ⚠ when data is over half the HTML or over 1 MB.
+- `@flesler/cursor-canvas-web/extend` (chart wrapper internals such as `toneHex` and `useSeriesColor`) resolves in `check`, `generate`, and `outline`; like library imports, it is web-only and rejected by `--formats cursor`.
 - `source --eject <Name...> [-o <dir>] [--force]` writes a `cursor/canvas` wrapper as an editable `<Name>.tsx` (default: current directory) with its internal imports pointed at `/extend`.
-- `check <canvas> [--pre "<cmd>"]` runs the whole verify loop (the `--pre` command, `verify`, `outline --text`), prints only problems and text changes, and ends with `OK` or `N problems`; exits 1 on type errors, `TEXT` problems, console errors, or a failed `--pre`/outline, while `LINT`, `DATA ⚠`, `SIZE ⚠`, and console warnings are warnings.
+- `check <canvas> [--pre "<cmd>"]` is the full gate: the `--pre` command, `TYPES` and `LINT`, the render problems (`TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`), and `TEXT CHANGES` against the snapshot `<out>/<stem>.text.txt` (skipped under `--page`/`--selector`). It prints only problems and ends with `OK` or `N problems (E errors, W warnings)`; exits 1 on type errors, `TEXT` problems, console errors, or a failed `--pre`/render, while `LINT`, `DATA ⚠`, `SIZE ⚠`, and console warnings are warnings.
+- `check --fast` runs only `TYPES` and `LINT`, with the same format and verdict; the library exposes it as `check({ canvas, fast: true })`.
 - Agent skill `references/recipes.md`: event markers, uncertainty bands, a second Y axis, dense per-event bars, a custom legend, interval table cells, and chart gotchas; `example/recipes.canvas.tsx` implements each and runs in `test:smoke`.
 - Recipes for the new `/extend` helpers: `pct`, `pctDelta`, `compactNumber`, `duration`, `formatIsoDate`, and `dayKey` (grouping timestamps by local day); long horizontal bar labels via an ejected `BarChart` and `horizontalBarProps(…, { labelWidth })`; close reference lines via `staggerReferenceLines`; and a recommended `Table` row from `rowTone` plus a `Pill` (SDK only, works in Cursor).
 
 ##### Fixed
 - `--page` / `--selector` no longer report Recharts "width(0) and height(0)" warnings from charts they hid.
 - `outline` and `check` no longer fail with `failed to resolve import "react/jsx-runtime"` for a canvas in a folder without React installed (such as `/tmp`).
+- `check --fast`, `outline --text`, and other boolean flags no longer swallow the canvas path that follows them.
 
 ##### Changed
 - Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
-- Agent skill: `LINT`, `DATA`, `SIZE`, and `outline --text` in the verify loop and data-heavy notes; JSON rows without casts; links `recipes.md`, `/extend`, and `--eject`.
-- Agent skill: the verify loop starts with `check` (with `--pre` for data scripts); per-page PNG review stays the visual step.
+- Agent skill: `LINT`, `DATA`, `SIZE`, and `TEXT CHANGES` in the check loop and data-heavy notes; JSON rows without casts; links `recipes.md`, `/extend`, and `--eject`.
+- Agent skill: the loop is `check` until `OK` (with `--pre` for data scripts), `outline` / `outline --text` to see why, per-page PNGs, then `generate`.
 - `outline` `DATA` also reads ejected wrappers and direct `@mantine/charts` (Line, Bar, Area, Composite, Pie, Donut, Scatter, Sparkline) and `recharts` (Line, Bar, Area, Composed, Pie, Scatter) charts, listing each visible chart once; range values such as `[low, high]` count as numbers, and the mixed-scale warning compares series per Y axis. Outline build only; `generate` output is unchanged.
 - `--formats cursor` error for library imports now says they are web-only and to export html/png/pdf/jpg instead.
+- `outline` is view only: chart `DATA` and `⚠` marks print under their blocks, with no problem sections and no verdict (`check` reports those).
+- `generate --check` replaces `generate --verify`: it runs `check --fast`, stops on errors, and prints warnings to stderr.
+
+##### Removed
+- The `verify` command and the library's `verify` export; use `check --fast` (CLI) or `check({ canvas, fast: true })`.
+- `generate --verify` and its `canvas-sdk contract:` stderr line.
 
 ## [2.5.2]
 #### 2026-11-30

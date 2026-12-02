@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# open-canvas verify on fixtures (showcase + optional shim demo when sibling repo exists).
+# open-canvas check --fast on fixtures (showcase + optional shim demo when sibling repo exists).
 # Shim SDK export parity lives in cursor-canvas-web CI, not here.
 set -euo pipefail
 
@@ -17,8 +17,8 @@ for canvas in $FIXTURES; do
     echo "contract: missing fixture $canvas" >&2
     exit 1
   fi
-  echo "contract: verify $canvas"
-  node "$ROOT/bin/open-canvas.js" verify "$canvas"
+  echo "contract: check --fast $canvas"
+  node "$ROOT/bin/open-canvas.js" check --fast "$canvas"
 done
 
 echo "contract: OK"

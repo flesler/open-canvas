@@ -80,11 +80,11 @@ run_with_open_canvas() {
   local -a OC=("$@")
 
   run_agent_skill_smoke "$label" "${OC[@]}"
-  echo "== smoke ($label): verify + generate (canvas in /tmp) =="
+  echo "== smoke ($label): check --fast + generate (canvas in /tmp) =="
   local external
   external="$(mktemp -d /tmp/open-canvas-smoke-external-XXXXXX)"
   stage_external "$external"
-  "${OC[@]}" verify "$external/run/$SHOWCASE"
+  "${OC[@]}" check --fast "$external/run/$SHOWCASE"
   "${OC[@]}" generate "$external/run/$SHOWCASE" --formats html,pdf --theme light
   test -f "$external/run/out/showcase.html"
   test -f "$external/run/out/showcase.pdf"
@@ -134,12 +134,12 @@ run_recipes_smoke() {
   shift
   local -a OC=("$@")
 
-  echo "== smoke ($label): recipes verify + generate (canvas in /tmp) =="
+  echo "== smoke ($label): recipes check --fast + generate (canvas in /tmp) =="
   local external
   external="$(mktemp -d /tmp/open-canvas-smoke-recipes-XXXXXX)"
   cp "$ROOT/example/recipes.canvas.tsx" "$external/"
   cp -r "$ROOT/example/recipes" "$external/recipes"
-  "${OC[@]}" verify "$external/recipes.canvas.tsx"
+  "${OC[@]}" check --fast "$external/recipes.canvas.tsx"
   "${OC[@]}" generate "$external/recipes.canvas.tsx" --formats html,png --theme light
   test -f "$external/out/recipes.html"
   test -f "$external/out/recipes.png"
@@ -189,12 +189,12 @@ run_pack_install() {
       'import { Stack } from "cursor/canvas"' \
       'export default function T() { return <Stack /> }' \
       > smoke.canvas.tsx
-    npx --yes open-canvas verify smoke.canvas.tsx
+    npx --yes open-canvas check --fast smoke.canvas.tsx
 
     local ext
     ext="$(mktemp -d /tmp/open-canvas-smoke-pack-ext-XXXXXX)"
     stage_external "$ext"
-    npx --yes open-canvas verify "$ext/run/$SHOWCASE"
+    npx --yes open-canvas check --fast "$ext/run/$SHOWCASE"
     npx --yes open-canvas generate "$ext/run/$SHOWCASE" --formats html --theme light
     test -f "$ext/run/out/showcase.html"
     rm -rf "$ext"
