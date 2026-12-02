@@ -116,6 +116,41 @@ describe('check', () => {
     await expect(checkCommand.run(input)).rejects.toThrow(/--pre failed \(exit 3\): echo rebuilding data.*\nrebuilding data\nbad row/s)
   })
 
+  it('names the hand-drawn svg and its JSX line for text problems inside it', async () => {
+    const canvas = tmpCanvas('open-canvas-check-', 'svg.canvas.tsx', `export default function C() {
+  return (
+    <svg width={300} height={60}>
+      <text x={10} y={30} fontSize={14}>Nov 27</text>
+      <text x={40} y={32} fontSize={14}>Nov 28</text>
+      <text x={250} y={30} fontSize={14}>Nov 29 release</text>
+    </svg>
+  )
+}
+`)
+    const { text } = await checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect(text).toMatch(/svg \(\S*svg\.canvas\.tsx:3:5\): "Nov 27" overlaps "Nov 28"/)
+    expect(text).toMatch(/svg \(\S*svg\.canvas\.tsx:3:5\): "Nov 29 release" cut off by \d+px/)
+  })
+
+  it('lets dates thin out and SDK x labels overhang the edge, as the IDE draws them', async () => {
+    const canvas = tmpCanvas('open-canvas-check-', 'dates.canvas.tsx', `import { BarChart, LineChart, Stack } from 'cursor/canvas'
+
+const days = Array.from({ length: 90 }, (_, i) => \`Nov \${i + 1}\`)
+
+export default function C() {
+  return (
+    <Stack>
+      <BarChart categories={days} series={[{ name: 'PRs', data: days.map((_, i) => (i % 5) + 1) }]} />
+      <LineChart categories={days} series={[{ name: 'PRs', data: days.map((_, i) => (i % 5) + 1) }]} />
+    </Stack>
+  )
+}
+`)
+    const { text } = await checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect(text).not.toContain('bar labels drawn')
+    expect(text).not.toMatch(/"Nov \d+" cut off/)
+  })
+
   it('renders, saves <out>/<stem>.text.txt, and lists text changes on the next run', async () => {
     const source = (n: number, extra = 0) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
 export default function Report() {

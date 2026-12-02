@@ -16,7 +16,9 @@ type ChartRecord = {
   data?: Array<{ label?: unknown; value?: unknown }>;
   flags: { fill: boolean; donut: boolean; horizontal: boolean };
   /** `file:line:col` of the chart's JSX, tagged by `chartSourcePlugin`. */
-  src?: string
+  src?: string;
+  /** A `cursor/canvas` chart, whose props differ from the libraries' (no `withDots`). */
+  sdk?: boolean
 }
 
 type Row = Record<string, unknown>

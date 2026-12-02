@@ -183,6 +183,32 @@ export default function C() {
   })
 })
 
+describe('planFixes bar labels', () => {
+  it('raises an SDK horizontal bar chart to the height that draws every label, and nothing else', () => {
+    const file = writeCanvas(`import { BarChart } from 'cursor/canvas'
+import { BarChart as Bars } from '@mantine/charts'
+
+export default function C() {
+  return (
+    <>
+      <BarChart horizontal categories={['a']} series={[{ name: 'A', data: [1] }]} height={250} />
+      <BarChart categories={['a']} series={[{ name: 'A', data: [1] }]} height={250} />
+      <Bars orientation="vertical" h={250} data={[]} dataKey="d" series={[]} />
+    </>
+  )
+}
+`)
+    const charts: Partial<Chart>[] = [
+      { kind: 'horizontal bar chart', categories: 20, labelsShown: 10, src: src(file, '<BarChart', 0) },
+      { kind: 'bar chart', categories: 20, labelsShown: 10, src: src(file, '<BarChart', 1) },
+      { kind: 'horizontal bar chart', categories: 20, labelsShown: 10, src: src(file, '<Bars') },
+    ]
+    const { text, edits } = fixed(file, outline({ charts }))
+    expect(edits).toHaveLength(1)
+    expect(text).toContain("series={[{ name: 'A', data: [1] }]} height={396} />\n      <BarChart categories")
+  })
+})
+
 describe('planFixes withDots', () => {
   const dotted = (at: string, dotGapPx = 3): Partial<Chart> => ({ src: at, dotGapPx })
 

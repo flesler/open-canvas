@@ -187,6 +187,34 @@ describe('renderProblems', () => {
     expect(out).toContain('⚠ reference label "old rule, 184" is crossed by the "Rate" line')
   })
 
+  it('points SDK charts at props they accept for merged dots', () => {
+    const { data } = renderProblems(measured({
+      charts: [
+        chart({ kind: 'line chart', label: 'Sdk', dotGapPx: 2.8, sdk: true }),
+        chart({ kind: 'line chart', label: 'Lib', dotGapPx: 2.8 }),
+      ],
+    }), { size })
+    const out = data.lines.join('\n')
+    expect(out).toContain('⚠ dots 2.8px apart smear together: a wider chart or fewer categories')
+    expect(out).toContain('⚠ dots 2.8px apart smear together: withDots={false} or aggregate')
+  })
+
+  it('warns when bar labels are skipped or cut short, with the height an SDK horizontal chart needs', () => {
+    const { data } = renderProblems(measured({
+      charts: [
+        chart({ kind: 'horizontal bar chart', label: 'Rules', categories: 20, series: [series({ count: 20 })], labelsShown: 10, labelsCut: { count: 10, sample: 'Rule 2 depl…' }, sdk: true }),
+        chart({ kind: 'horizontal bar chart', label: 'Lib', categories: 20, series: [series({ count: 20 })], labelsShown: 10 }),
+        chart({ kind: 'bar chart', label: 'Teams', categories: 12, series: [series({ count: 12 })], labelsShown: 6 }),
+      ],
+    }), { size })
+    const out = data.lines.join('\n')
+    expect(data.warnings).toBe(4)
+    expect(out).toContain('⚠ only 10 of 20 bar labels drawn, the rest skipped to fit: height ≥ 396')
+    expect(out).toContain('⚠ 10 bar labels cut short ("Rule 2 depl…"): shorter category names')
+    expect(out).toContain('⚠ only 10 of 20 bar labels drawn, the rest skipped to fit: more height or fewer categories')
+    expect(out).toContain('⚠ only 6 of 12 bar labels drawn, the rest skipped to fit: a wider chart, shorter names or fewer categories')
+  })
+
   it('does not compare scales or category counts for pie slices, per-axis scales, or scatter points', () => {
     const { data } = renderProblems(measured({
       charts: [

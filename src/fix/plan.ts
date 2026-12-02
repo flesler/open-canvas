@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { MIN_DOT_GAP_PX } from '../outline/charts.js'
+import { horizontalLabelsHeight, MIN_DOT_GAP_PX } from '../outline/charts.js'
 import { fontSizeNeeded } from '../outline/problems.js'
 import type { StagedOutline } from '../render/index.js'
 import { SMALL_TEXT_PX } from '../render/outlineEval.js'
@@ -67,6 +67,13 @@ export function planFixes({ lint, measure }: { lint: LintWarning[]; measure?: St
     const name = from === 'cursor/canvas' ? 'height' : from === '@mantine/charts' ? 'h' : undefined
     if (hit) {
       edits.push(...numberAttr(hit.s, hit.el, ['height', 'h'], need, name))
+    }
+  }
+
+  for (const c of measure?.charts ?? []) {
+    const hit = c.src && c.labelsShown !== undefined && c.kind === 'horizontal bar chart' ? at(c.src) : undefined
+    if (hit && importOf(hit.s.sf, hit.el.tagName.getText(hit.s.sf)) === 'cursor/canvas') {
+      edits.push(...numberAttr(hit.s, hit.el, ['height'], horizontalLabelsHeight(c.categories), 'height'))
     }
   }
 

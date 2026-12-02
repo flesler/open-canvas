@@ -27,7 +27,7 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 |---|---|
 |`check <canvas>`|Full gate: optional `--pre`, then `TYPES` + `LINT`, then render problems and `TEXT CHANGES` snapshot. Exits `1` on errors (`TEXT`, types, console errors, failed render/`--pre`).|
 |`check --fast <canvas>`|Types + `LINT` only (no render)|
-|`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
+|`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, SDK horizontal bar height so every label shows, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
 |`generate <canvas>`|Export artifacts; browser console errors/warnings go to stderr|
 |`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints|
 

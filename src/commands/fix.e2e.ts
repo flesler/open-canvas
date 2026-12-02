@@ -14,6 +14,7 @@ const CASES: { name: string; problems: RegExp[]; edits: number; fixed: string[] 
   { name: 'lint', problems: [/unneeded cast/, /already has a percent/], edits: 2, fixed: ['const rows = d.rows\n', "label: 'Done'"] },
   { name: 'value-labels', problems: [/line chart \(\S*x\.canvas\.tsx:5:\d+\): .* overlaps .*height ≥ \d+/], edits: 1, fixed: ['height={'] },
   { name: 'value-labels-default', problems: [/overlaps .*height ≥ \d+/], edits: 1, fixed: ['<LineChart height={'] },
+  { name: 'bar-labels', problems: [/only 10 of 20 bar labels drawn, the rest skipped to fit: height ≥ 396/], edits: 1, fixed: ['height={396}'] },
   { name: 'dots', problems: [/dots .* apart smear together/], edits: 1, fixed: ['<Trend withDots={false}'] },
   { name: 'small-svg', problems: [/SMALL TEXT · 1 warning/, /fontSize ≥ 16/], edits: 2, fixed: ['fontSize={16}', 'fontSize: 16'] },
 ]

@@ -74,6 +74,12 @@ export type ChartData = {
   barPx?: number;
   /** Smallest median gap between neighboring dots of one series, when the chart draws dots. */
   dotGapPx?: number;
+  /** Bar charts: category labels the axis drew, when it skipped some to fit. */
+  labelsShown?: number;
+  /** Bar charts: category labels cut short with `…`. */
+  labelsCut?: { count: number; sample: string };
+  /** A `cursor/canvas` chart (not a library one), so hints stick to SDK props. */
+  sdk?: boolean;
   /** Bare reference-line labels (no chip behind them) that a series line or a bar runs through. */
   covered?: Array<{ label: string; on: string }>;
   /** Hash of the probed categories and series values, so `check` can tell the data changed. */
@@ -491,7 +497,8 @@ export function outlineEval(opts: {
       categories?: unknown[];
       series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
       data?: Array<{ label?: unknown; value?: unknown }>;
-      flags: { fill: boolean; donut: boolean; horizontal: boolean }
+      flags: { fill: boolean; donut: boolean; horizontal: boolean };
+      sdk?: boolean
     }
     const probe = opts.chartProbe
     const store = probe ? (window as unknown as Record<string, Record<string, Rec> | undefined>)[probe.global] : undefined
@@ -556,6 +563,18 @@ export function outlineEval(opts: {
         .map(b => b.getBoundingClientRect())
         .map(r => (flags.horizontal ? r.height : r.width))
         .filter(v => v > 0))
+      // A bar's label names it, so count the category labels the axis drew and how many it cut short.
+      const categoryCount = Array.isArray(rec.categories) ? rec.categories.length : 0
+      const axisName = flags.horizontal ? 'yAxis' : 'xAxis'
+      // Dates, weeks and numbers thin out like a time axis; named bars need every label.
+      const timeLike = !flags.horizontal && (rec.categories ?? [])
+        .every(c => /^(\d|q\d|w(ee)?k?\s?\d|(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?|mon(day)?|tue(s(day)?)?|wed(nesday)?|thu(rs(day)?)?|fri(day)?|sat(urday)?|sun(day)?)\b)/i.test(String(c).trim()))
+      const drawn = type === 'bar' && categoryCount
+        ? [...new Set(el.querySelectorAll(`.recharts-${axisName}-tick-labels text, .recharts-${axisName} .recharts-cartesian-axis-tick text`))]
+          .map(t => [...t.childNodes].filter(n => n.nodeName !== 'title').map(n => n.textContent ?? '').join('').trim())
+          .filter(Boolean)
+        : []
+      const cut = drawn.filter(t => t.endsWith('…'))
       const gaps = [...el.querySelectorAll('.recharts-line-dots, .recharts-area-dots')]
         .map(g => [...g.querySelectorAll('circle')]
           .filter(c => !hidden(c))
@@ -577,8 +596,11 @@ export function outlineEval(opts: {
         series,
         ...(barPx !== undefined && { barPx: Math.round(barPx * 10) / 10 }),
         ...(gaps.length && { dotGapPx: Math.round(Math.min(...gaps) * 10) / 10 }),
+        ...(drawn.length && drawn.length < categoryCount && !timeLike && { labelsShown: drawn.length }),
+        ...(cut.length && { labelsCut: { count: cut.length, sample: cut[0] } }),
         ...(covers.length && { covered: covers }),
         digest: digest([rec.categories, rec.series, rec.data]),
+        ...(rec.sdk && { sdk: true }),
         ...withSrc(chartSource(el)),
       })
     }
@@ -587,6 +609,18 @@ export function outlineEval(opts: {
 
   function withSrc(src: string | undefined) {
     return src ? { src } : {}
+  }
+
+  /** Whether `el` sits inside a `cursor/canvas` chart. */
+  function inSdkChart(el: Element): boolean {
+    const probe = opts.chartProbe
+    const store = probe && (window as unknown as Record<string, Record<string, { sdk?: boolean }> | undefined>)[probe.global]
+    for (let e = probe && store ? el.closest(`[${probe.attr}]`) : null; e; e = e.parentElement?.closest(`[${probe!.attr}]`) ?? null) {
+      if (store?.[e.getAttribute(probe!.attr) ?? '']?.sdk) {
+        return true
+      }
+    }
+    return false
   }
 
   /** The nearest probed chart around (or else inside) `el` that knows its JSX line. */
@@ -717,7 +751,9 @@ export function outlineEval(opts: {
         }
         clip = clip.parentElement
       }
-      if (!clip || clip === document.body) {
+      // The IDE centers the last x label on the last point, 12px from the edge, so most date labels
+      // overhang it there too; SDK charts have no prop to change that.
+      if (!clip || clip === document.body || (t.closest('.recharts-xAxis-tick-labels, .recharts-xAxis') && inSdkChart(t))) {
         continue
       }
       const c = clip.getBoundingClientRect()
@@ -817,11 +853,17 @@ export function outlineEval(opts: {
     return host instanceof HTMLElement ? host : undefined
   }
 
-  /** `line chart "A, B" (x.canvas.tsx:42:9)` for text inside a chart. */
+  /** The canvas's own `<svg>` around `el`, tagged with its JSX line. */
+  function ownSvg(el: Element): Element | undefined {
+    return el.closest('svg[data-oc-src]') ?? undefined
+  }
+
+  /** `line chart "A, B" (x.canvas.tsx:42:9)` for text inside a chart, `svg (x.canvas.tsx:80:7)` inside a hand-drawn one. */
   function chartName(el: Element): string | undefined {
     const host = chartBox(el)
     if (!host) {
-      return undefined
+      const svg = ownSvg(el)
+      return svg ? `svg (${svg.getAttribute('data-oc-src')})` : undefined
     }
     const d = chart(host)
     const src = chartSource(host)
@@ -831,7 +873,11 @@ export function outlineEval(opts: {
   function chartOverlap(a: { t: number; b: number; owner: Element }, b: { t: number; b: number; owner: Element }) {
     const host = chartBox(a.owner)
     const name = chartName(a.owner)
-    if (!host || !name || host !== chartBox(b.owner)) {
+    if (!host) {
+      const svg = ownSvg(a.owner)
+      return svg && name && svg === ownSvg(b.owner) ? { chart: name } : {}
+    }
+    if (!name || host !== chartBox(b.owner)) {
       return {}
     }
     const values = Boolean(a.owner.closest('.recharts-label-list') && b.owner.closest('.recharts-label-list'))

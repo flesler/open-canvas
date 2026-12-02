@@ -8,6 +8,11 @@ const MIN_BAR_PX = 3
 /** Mantine's dots are 8px across, so closer ones overlap. */
 export const MIN_DOT_GAP_PX = 6
 
+/** Height at which an SDK horizontal BarChart draws every label: an 18px row each plus 36px of margins, as in the IDE. */
+export function horizontalLabelsHeight(categories: number): number {
+  return categories * 18 + 36
+}
+
 /** `3 categories · A 1–9 · B flat 2`: item count and per-series range from the chart's props. */
 export function chartSummary(c: ChartData): string {
   const [one, many] = itemNames(c)
@@ -56,7 +61,16 @@ export function chartWarnings(c: ChartData): string[] {
     out.push(`bars are ${c.barPx}px thick: aggregate, split, or use a LineChart`)
   }
   if (c.dotGapPx !== undefined && c.dotGapPx < MIN_DOT_GAP_PX) {
-    out.push(`dots ${c.dotGapPx}px apart smear together: withDots={false} or aggregate`)
+    out.push(`dots ${c.dotGapPx}px apart smear together: ${c.sdk ? 'a wider chart or fewer categories' : 'withDots={false} or aggregate'}`)
+  }
+  if (c.labelsShown !== undefined) {
+    const fix = c.kind !== 'horizontal bar chart'
+      ? 'a wider chart, shorter names or fewer categories'
+      : c.sdk ? `height ≥ ${horizontalLabelsHeight(c.categories)}` : 'more height or fewer categories'
+    out.push(`only ${c.labelsShown} of ${c.categories} bar labels drawn, the rest skipped to fit: ${fix}`)
+  }
+  if (c.labelsCut) {
+    out.push(`${c.labelsCut.count} bar label${c.labelsCut.count === 1 ? '' : 's'} cut short ("${c.labelsCut.sample}"): shorter category names`)
   }
   for (const k of c.covered ?? []) {
     out.push(`reference label "${k.label}" is crossed by ${k.on}: move it (labelPosition) or give it a background`)
