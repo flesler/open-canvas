@@ -24,10 +24,10 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |Check|Rule|
 |---|---|
 |`⚠ Npx empty at the bottom`|Distance from the last child's bottom to the container's bottom, at least `--slack` px (default 80). Charts and SVGs are leaves, so their internal padding never counts.|
-|Overlapping text|Two painted text boxes (HTML text or SVG `<text>`) intersect by at least 2px wide and a quarter of the shorter one's height.|
+|Overlapping text|Two painted text boxes (HTML text or SVG `<text>`) intersect by at least 2px wide and a quarter of the shorter one's height. Tick labels of two different chart axes (where they meet at the plot's corner) are skipped.|
 |SVG label cut off|SVG `<text>` extends past the nearest ancestor that clips (`overflow` not `visible`), starting at its `<svg>`, by more than 3px or a quarter of its width (at least 1.5px), so a short label like `8` counts.|
 |Content wider than its box|`scrollWidth` exceeds `clientWidth` by more than 3px on an element that clips horizontally. Only the outermost such box is listed. `text-overflow: ellipsis` on inline content is skipped (the `…` shows the cut); a block child under it is still listed, since browsers draw no `…` there.|
-|Small text|Smallest SVG `<text>` after viewBox scaling, under 9px.|
+|Small text|Smallest SVG `<text>` after viewBox scaling, under 9px. The message gives the edit: the `fontSize` to use, or for a scaled viewBox the scale at this `--width` and the smallest `fontSize` or largest viewBox width that reaches 9px.|
 |`⚠ bars are Npx thick`|Median painted bar width (height on horizontal bars) under 3px: too many categories × series for the chart's width.|
 |`⚠ dots sit Npx apart`|Median gap between neighboring dots of one series under 6px. The SDK `LineChart` hides dots past 20 categories, as Cursor does; library charts need `withDots={false}`.|
 |`⚠ reference label … running through it`|A bare reference-line label's glyphs (minus ascent and descent padding) cross a series line or cover half their height of a bar. Labels on a filled chip (SDK charts draw them, like Cursor) stay readable and are skipped; so are bar value and point labels, which sit on their data by design.|

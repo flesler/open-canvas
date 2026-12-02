@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file. Dates are d
   - An SVG label counts as cut off when it loses a quarter of its width, so short labels like `8` at a chart edge are caught.
   - DATA warns on bars under 3px thick, dots under 6px apart, and bare reference-line labels (no chip behind them) that a series line or a bar runs through. These used to pass as `OK`.
   - `TEXT CHANGES` prints an edited line once as `~` with changed words as `[old → new]`, folds lines that changed only in spacing or separators, and notes when chart data changed but no visible text did (prose describing the data may be stale). Snapshots now start with a `DATA` fingerprint line; older ones still load.
+  - A run with warnings but no errors ends with `OK · N warnings` instead of `N problems`, so agents looping until `OK` stop chasing warnings.
+  - Small SVG text names the exact fix: the `fontSize` to use, or for a scaled viewBox its scale at this width and the smallest `fontSize` or largest viewBox width that reaches 9px. The old chart hint (`showValues={false}` or more room) is gone.
+  - Tick labels of two different axes meeting at a chart's corner no longer count as overlapping text.
+  - The color lint lets white (any alpha) and translucent black through; opaque black, which vanishes on dark themes, and palette colors are still flagged.
 - `LineChart` recipe: point labels follow the shim (off by default, 12px, once per point on filled charts), dots hide past 20 categories, and `rightSeries` matches the series label.
 - Recipes: computed tuple indexes like `r[k + 1]` type as the union of every column; destructure or index with literals.
 

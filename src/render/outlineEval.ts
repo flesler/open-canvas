@@ -13,7 +13,18 @@ export type OutlineNode = {
   /** Empty px below the last child, when at least the slack threshold. */
   slack?: number;
   /** Smallest SVG text as painted (after viewBox scaling), with an example string at that size. */
-  minFont?: { px: number; sample: string }
+  minFont?: MinFont
+}
+
+/** Smallest painted SVG text; `scale` and the widths are set when a viewBox scales the drawing. */
+export type MinFont = {
+  px: number;
+  sample: string;
+  /** The font size as authored, before viewBox scaling. */
+  fontSize: number;
+  scale?: number;
+  viewBoxWidth?: number;
+  drawnWidth?: number
 }
 
 export type TextChecks = {
@@ -151,22 +162,26 @@ export function outlineEval(opts: {
     return (h >>> 0).toString(16)
   }
 
-  function minFont(svg: SVGSVGElement): { px: number; sample: string } | undefined {
+  function minFont(svg: SVGSVGElement): MinFont | undefined {
     const r = svg.getBoundingClientRect()
     const vb = svg.viewBox?.baseVal
     const scale = vb && vb.width > 0 && vb.height > 0 ? Math.min(r.width / vb.width, r.height / vb.height) : 1
-    let min: { px: number; sample: string } | undefined
+    const scaled = Math.abs(scale - 1) > 0.01 && vb
+      ? { scale: Math.round(scale * 100) / 100, viewBoxWidth: Math.round(vb.width), drawnWidth: Math.round(r.width) }
+      : {}
+    let min: MinFont | undefined
     for (const t of svg.querySelectorAll('text')) {
       const text = svgTextOf(t).trim()
-      const size = parseFloat(getComputedStyle(t).fontSize) * scale
+      const fontSize = parseFloat(getComputedStyle(t).fontSize)
+      const size = fontSize * scale
       if (text && !hidden(t) && !Number.isNaN(size) && (!min || size < min.px)) {
-        min = { px: Math.round(size * 10) / 10, sample: clean(text, 24) }
+        min = { px: Math.round(size * 10) / 10, sample: clean(text, 24), fontSize: Math.round(fontSize * 10) / 10, ...scaled }
       }
     }
     return min
   }
 
-  type Desc = { kind: string; label: string; note?: string; leaf?: boolean; minFont?: { px: number; sample: string } }
+  type Desc = { kind: string; label: string; note?: string; leaf?: boolean; minFont?: MinFont }
 
   function chart(container: HTMLElement): Desc {
     const types = ['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel'].filter(t => container.querySelector(`.recharts-${t}`))
@@ -677,6 +692,12 @@ export function outlineEval(opts: {
       for (let j = i + 1; j < boxes.length && boxes[j].t < a.b; j++) {
         const b = boxes[j]
         if (a.owner === b.owner || a.owner.contains(b.owner) || b.owner.contains(a.owner)) {
+          continue
+        }
+        // The first Y tick and the first X tick meet at the plot's corner; both stay readable.
+        const axisA = a.owner.closest('.recharts-cartesian-axis')
+        const axisB = b.owner.closest('.recharts-cartesian-axis')
+        if (axisA && axisB && axisA !== axisB) {
           continue
         }
         const w = Math.min(a.r, b.r) - Math.max(a.l, b.l)

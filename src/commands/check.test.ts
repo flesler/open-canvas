@@ -114,7 +114,7 @@ export default function Report() {
     fs.writeFileSync(canvas, source(5))
     const second = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(second.text).toMatch(/TEXT CHANGES since last check · -0 \+0 ~1 lines[^\n]*\n {2}page 1 {3}~ Signups: \[4 → 5\]\n/)
-    expect(second.text.endsWith('1 problem (0 errors, 1 warning)')).toBe(true)
+    expect(second.text.endsWith('OK · 1 warning (fix only what is a real flaw)')).toBe(true)
     fs.writeFileSync(canvas, source(5, 1))
     const third = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(third.text).toContain('TEXT CHANGES · chart data changed since the last check but no visible text did')

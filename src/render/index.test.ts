@@ -516,6 +516,23 @@ describe('outlineEval charts', () => {
     await page.close()
   })
 
+  it('ignores the corner where two axes meet but not overlapping ticks on one axis', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body style="margin:0">
+        <div id="root"><svg width="300" height="100">
+          <g class="recharts-cartesian-axis recharts-yAxis"><text x="10" y="80" font-size="12">0 %</text></g>
+          <g class="recharts-cartesian-axis recharts-xAxis"><text x="22" y="84" font-size="12">08-20</text>
+            <text x="120" y="84" font-size="12">09-01</text><text x="130" y="84" font-size="12">09-02</text></g>
+        </svg></div>
+      </body>
+    `)
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const { text } = await page.evaluate(outlineEval, { bounds: [0, height], pageTopPadPx: 0, maxNodes: 100, slackPx: 80, smallTextPx: 9 })
+    expect(text.overlaps.map(o => [o.a, o.b])).toEqual([['09-01', '09-02']])
+    await page.close()
+  })
+
   it('measures bar thickness, dot gaps, and reference labels drawn over a line', async () => {
     const page = await browser.newPage()
     const bars = Array.from({ length: 5 }, (_, i) => `<g class="recharts-bar-rectangle"><rect x="${10 + i * 4}" y="20" width="1.5" height="60" /></g>`).join('')

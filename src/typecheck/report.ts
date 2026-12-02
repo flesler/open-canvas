@@ -55,8 +55,10 @@ export function formatCheck(report: CheckReport): CheckResult {
     }
   }
   const total = errors + warnings
-  const verdict = total
-    ? `${total} problem${total === 1 ? '' : 's'} (${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'})`
-    : 'OK'
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  // Warnings never block: agents loop until OK, and chasing a nitpick costs a turn.
+  const verdict = errors
+    ? `${plural(total, 'problem')} (${plural(errors, 'error')}, ${plural(warnings, 'warning')})`
+    : warnings ? `OK · ${plural(warnings, 'warning')} (fix only what is a real flaw)` : 'OK'
   return { text: [...blocks.map(b => b.join('\n')), verdict].join('\n\n'), errors, warnings }
 }

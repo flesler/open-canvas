@@ -34,7 +34,10 @@ describe('renderProblems', () => {
 
   it('lists text problems with page, position, and a fix', () => {
     const { text } = renderProblems(measured({
-      nodes: [node({ kind: 'line chart', y: 80, w: 570, h: 200, minFont: { px: 8, sample: '120ms' } })],
+      nodes: [
+        node({ kind: 'line chart', y: 80, w: 570, h: 200, minFont: { px: 8, sample: '120ms', fontSize: 8 } }),
+        node({ kind: 'svg', y: 300, w: 376, h: 200, minFont: { px: 7.2, sample: '0%', fontSize: 10, scale: 0.72, viewBoxWidth: 520, drawnWidth: 376 } }),
+      ],
       text: {
         overlaps: [{ page: 1, y: 73, a: 'First', b: 'Second', w: 67, h: 18 }],
         overlapsTotal: 3,
@@ -44,14 +47,14 @@ describe('renderProblems', () => {
       },
     }), { size })
     const out = text.lines.join('\n')
-    expect(text.errors).toBe(6)
-    expect(out).toContain('TEXT · 6 problems to fix before exporting')
+    expect(text.errors).toBe(7)
+    expect(out).toContain('TEXT · 7 problems to fix before exporting')
     expect(out).toMatch(/page 1 \+73\s+"First" overlaps "Second" by 67×18px/)
     expect(out).toContain('… 2 more overlapping pairs')
     expect(out).toContain('SVG label cut off by 6px at the edge of its box: "0.41 GB"')
     expect(out).toContain('content 265px wider than its box (the rest is clipped): div "Long"')
-    expect(out).toContain('8px text like "120ms" in line chart 570×200')
-    expect(out).toContain('showValues={false}')
+    expect(out).toContain('8px text like "120ms" in line chart 570×200, under 9px is hard to read: fontSize 8, use fontSize ≥ 9')
+    expect(out).toContain('7.2px text like "0%" in svg 376×200, under 9px is hard to read: fontSize 10 in a viewBox 520 wide drawn at 376px (×0.72); use fontSize ≥ 12.5, or a viewBox ≤ 417 wide')
   })
 
   it('labels a --page subset with the real page number', () => {

@@ -25,6 +25,8 @@ const LONG_HEX = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i
 const COLOR_FN = /\b(?:rgba?|hsla?)\(\s*[\d.]/i
 const COLOR_FN_ALL = /\b(?:rgba?|hsla?)\([^)]*\)/gi
 const CSS_VAR = /\bvar\(\s*--/
+/** White reads on any tinted fill and translucent black only darkens (shadows, scrims); neither ties a canvas to one theme. Opaque black vanishes on dark themes. */
+const NEUTRAL = /^(?:#f{3,4}|#f{6}|#f{8}|#0{3}[0-9a-e]|#0{6}[0-9a-f][0-9a-e]|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(?:,[^)]*)?\)|rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*(?:0?\.\d+|0)\s*\))$/i
 const COLOR_NAME = /colou?r|fill|stroke|background|^bg|border|shadow|outline|palette|^stop/i
 
 function nameText(name: ts.Node): string | undefined {
@@ -100,8 +102,8 @@ function hardCodedColors(node: ts.Node, text: string): string[] {
   if (CSS_VAR.test(text)) {
     return []
   }
-  const hex = text.match(HEX) ?? []
-  const fns = COLOR_FN.test(text) ? (text.match(COLOR_FN_ALL) ?? []) : []
+  const hex = (text.match(HEX) ?? []).filter(c => !NEUTRAL.test(c))
+  const fns = COLOR_FN.test(text) ? (text.match(COLOR_FN_ALL) ?? []).filter(c => !NEUTRAL.test(c)) : []
   if (hex.length === 0 && fns.length === 0) {
     return []
   }

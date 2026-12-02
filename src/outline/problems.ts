@@ -1,5 +1,5 @@
 import type { DataImportSize } from '../export/viteConfig.js'
-import type { CanvasOutline, ChartData, ConsoleEntry, StagedOutline } from '../render/index.js'
+import type { CanvasOutline, ChartData, ConsoleEntry, MinFont, StagedOutline } from '../render/index.js'
 import { SMALL_TEXT_PX } from '../render/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
 
@@ -54,12 +54,22 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
     lines.push(`  ${at(o.page, o.y)} content ${o.px}px wider than its box (${why}): ${o.label}`)
   }
   for (const s of small) {
-    const fix = s.kind.endsWith('chart')
-      ? 'chart value labels: pass showValues={false} or give the chart more room'
-      : 'raise its fontSize, or draw the SVG wider / with a smaller viewBox'
-    lines.push(`  ${at(s.page, s.y)} ${s.minFont?.px}px text like "${s.minFont?.sample}" in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read (${fix})`)
+    const f = s.minFont
+    if (f) {
+      lines.push(`  ${at(s.page, s.y)} ${f.px}px text like "${f.sample}" in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read: ${smallTextFix(f)}`)
+    }
   }
   return { lines, errors: total }
+}
+
+/** The exact edit that lifts the text to the minimum at this render width. */
+function smallTextFix(f: MinFont): string {
+  if (!f.scale || !f.viewBoxWidth || !f.drawnWidth) {
+    return `fontSize ${f.fontSize}, use fontSize ≥ ${SMALL_TEXT_PX}`
+  }
+  const need = Math.ceil((SMALL_TEXT_PX / f.scale) * 2) / 2
+  const maxViewBox = Math.floor((f.fontSize * f.drawnWidth) / SMALL_TEXT_PX)
+  return `fontSize ${f.fontSize} in a viewBox ${f.viewBoxWidth} wide drawn at ${f.drawnWidth}px (×${f.scale}); use fontSize ≥ ${need}, or a viewBox ≤ ${maxViewBox} wide`
 }
 
 function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number): RenderProblems['data'] {

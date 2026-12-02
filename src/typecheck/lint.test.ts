@@ -50,22 +50,22 @@ export default function Colors() {
     <svg style={box}>
       <rect fill="#1f8a5b" stroke={PALETTE[1]} />
       <circle fill={true ? 'rgb(1, 2, 3)' : 'rgba(0,0,0,.5)'} />
-      <text style={{ border: '1px solid #dddddd' }}>x</text>
+      <text style={{ border: '1px solid #dddddd', color: '#000' }}>x</text>
+      <text fill="#ffffff" style={{ boxShadow: '0 1px 2px rgba(0, 0, 0, 0.2)', background: '#0000001a' }}>badge</text>
       {/* open-canvas-ignore */}
       <rect fill="#000000" />
     </svg>
   )
 }
 `)
-    expect(out).toMatch(/^LINT \(7 warnings, not errors\)[\s\S]*\n\n7 problems \(0 errors, 7 warnings\)$/)
+    expect(out).toMatch(/^LINT \(6 warnings, not errors\)[\s\S]*\n\nOK · 6 warnings \(fix only what is a real flaw\)$/)
     expect(lintLines(out)).toEqual([
       '1:18 - hard-coded color \'#1f8a5b\'',
       '1:29 - hard-coded color \'hsl(10, 50%, 40%)\'',
-      '2:27 - hard-coded color \'#fff\'',
       '7:18 - hard-coded color \'#1f8a5b\'',
       '8:28 - hard-coded color \'rgb(1, 2, 3)\'',
-      '8:45 - hard-coded color \'rgba(0,0,0,.5)\'',
       '9:30 - hard-coded color \'#dddddd\'',
+      '9:58 - hard-coded color \'#000\'',
     ])
     expect(out).toContain('fix: use useHostTheme().category')
     expect(out).toContain('open-canvas-ignore')
