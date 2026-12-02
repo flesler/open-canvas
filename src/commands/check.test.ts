@@ -1,24 +1,47 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { RenderProblems } from '../outline/problems.js'
+import { formatCheck } from '../typecheck/report.js'
 import { pathInPkg } from '../util/paths.js'
 import checkCommand, { forTests } from './check.js'
-import type { OutlineSections } from '../outline/index.js'
 
-const { formatCheck } = forTests
+const { textChangeLines } = forTests
 
-const clean: OutlineSections = { text: { lines: ['TEXT · none'], problems: 0 } }
+const clean: RenderProblems = {
+  text: { lines: ['TEXT · none'], errors: 0 },
+  data: { lines: ['DATA · 0 chart warnings'], warnings: 0 },
+  size: { lines: ['SIZE · 1 MB'], warnings: 0 },
+  console: { lines: ['CONSOLE · 0'], errors: 0, warnings: 0 },
+}
+
+const exampleCanvas = pathInPkg('example', 'showcase.canvas.tsx')
+
+function tmpCanvas(prefix: string, name: string, source: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  const canvas = path.join(dir, name)
+  fs.writeFileSync(canvas, source)
+  return canvas
+}
+
+async function fastCheck(canvas: string) {
+  return checkCommand.run(checkCommand.input.parse({ canvas, fast: true }))
+}
 
 describe('check', () => {
   it('prints only OK when nothing is wrong or changed', () => {
-    expect(formatCheck({ typeErrors: [], lint: [], outline: { sections: clean } })).toEqual({ text: 'OK', errors: 0, warnings: 0 })
+    expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean } })).toEqual({ text: 'OK', errors: 0, warnings: 0 })
   })
 
   it('counts type errors, TEXT problems, and console errors as errors', () => {
     const result = formatCheck({
       typeErrors: ['x.canvas.tsx:1:1 - nope'],
       lint: [],
-      outline: {
-        sections: {
-          text: { lines: ['TEXT · 2 problems to fix before exporting', '  a', '  b'], problems: 2 },
+      render: {
+        problems: {
+          ...clean,
+          text: { lines: ['TEXT · 2 problems to fix before exporting', '  a', '  b'], errors: 2 },
           console: { lines: ['CONSOLE · 3 error/warning messages', '  error ×2: boom', '  warning: meh'], errors: 2, warnings: 1 },
         },
       },
@@ -31,14 +54,14 @@ describe('check', () => {
     expect(result.text.endsWith('\n\n6 problems (5 errors, 1 warning)')).toBe(true)
   })
 
-  it('counts LINT, DATA ⚠ and SIZE ⚠ as warnings and shows only flagged charts', () => {
+  it('counts LINT, DATA ⚠ and SIZE ⚠ as warnings', () => {
     const result = formatCheck({
       typeErrors: [],
       lint: [{ rule: 'color', file: pathInPkg('x.canvas.tsx'), line: 3, col: 5, message: 'hard-coded color "#fff"' }],
-      outline: {
-        sections: {
+      render: {
+        problems: {
           ...clean,
-          data: { lines: ['DATA · 2 charts · 1 warning', '  ok chart', '  bad chart', '    ⚠ all zeros'], flagged: ['DATA · 2 charts · 1 warning', '  bad chart', '    ⚠ all zeros'], warnings: 1 },
+          data: { lines: ['DATA · 1 chart warning', '  bad chart', '    ⚠ all zeros'], warnings: 1 },
           size: { lines: ['SIZE · 3 MB', '  ⚠ data is over half the HTML'], warnings: 1 },
         },
       },
@@ -46,42 +69,148 @@ describe('check', () => {
     expect(result).toMatchObject({ errors: 0, warnings: 3 })
     expect(result.text).toContain('LINT (1 warning, not errors)')
     expect(result.text).toContain('  bad chart\n    ⚠ all zeros')
-    expect(result.text).not.toContain('ok chart')
     expect(result.text).toContain('⚠ data is over half the HTML')
     expect(result.text).not.toContain('TEXT · none')
   })
 
-  it('shows PAGES and TEXT CHANGES as information only', () => {
-    const changed = formatCheck({
-      typeErrors: [],
-      lint: [],
-      outline: {
-        sections: {
-          ...clean,
-          pages: 'PAGES · content is 500–900px per page.',
-          textChanges: { lines: ['TEXT CHANGES since last run · -1 +1 lines', '  page 1   - a', '  page 1   + b'], changes: 2 },
-        },
-      },
-    })
-    expect(changed.text).toBe('PAGES · content is 500–900px per page.\n\nTEXT CHANGES since last run · -1 +1 lines\n  page 1   - a\n  page 1   + b\n\nOK')
-    const first = formatCheck({ typeErrors: [], lint: [], outline: { sections: clean, baseline: 'out/x.outline.txt' } })
-    expect(first.text).toBe('TEXT CHANGES · baseline saved to out/x.outline.txt; the next check lists changed lines\n\nOK')
-    const unchanged = formatCheck({
-      typeErrors: [],
-      lint: [],
-      outline: { sections: { ...clean, textChanges: { lines: ['TEXT CHANGES since last run · none'], changes: 0 } } },
-    })
-    expect(unchanged.text).toBe('OK')
+  it('shows TEXT CHANGES as information only, and nothing when the text is unchanged', () => {
+    const lines = [{ page: 1, text: 'a' }]
+    expect(textChangeLines(lines, 'out/x.text.txt', lines)).toBeUndefined()
+    expect(textChangeLines(lines, 'out/x.text.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved to out/x.text.txt; the next check lists changed lines'])
+    expect(textChangeLines(lines, undefined, undefined)).toEqual(['TEXT CHANGES · skipped under --page/--selector (the snapshot holds the full canvas)'])
+    const changes = textChangeLines([{ page: 1, text: 'b' }], 'out/x.text.txt', lines) ?? []
+    expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean, textChanges: changes } }).text)
+      .toBe('TEXT CHANGES since last check · -1 +1 lines (vs out/x.text.txt); check numbers the prose quotes\n  page 1   - a\n  page 1   + b\n\nOK')
   })
 
-  it('reports an outline failure as an error', () => {
-    const result = formatCheck({ typeErrors: [], lint: [], outline: { failed: 'vite build did not produce _build/index.html' } })
+  it('reports a render failure as an error', () => {
+    const result = formatCheck({ typeErrors: [], lint: [], render: { failed: 'vite build did not produce _build/index.html' } })
     expect(result.errors).toBe(1)
-    expect(result.text).toContain('OUTLINE · failed: vite build did not produce _build/index.html')
+    expect(result.text).toContain('RENDER · failed: vite build did not produce _build/index.html')
   })
 
   it('stops with the --pre output when it fails', async () => {
-    const input = checkCommand.input.parse({ canvas: pathInPkg('example', 'showcase.canvas.tsx'), pre: 'echo rebuilding data; echo bad row >&2; exit 3' })
+    const input = checkCommand.input.parse({ canvas: exampleCanvas, pre: 'echo rebuilding data; echo bad row >&2; exit 3' })
     await expect(checkCommand.run(input)).rejects.toThrow(/--pre failed \(exit 3\): echo rebuilding data.*\nrebuilding data\nbad row/s)
+  })
+
+  it('renders, saves <out>/<stem>.text.txt, and lists text changes on the next run', async () => {
+    const source = (n: number) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
+export default function Report() {
+  return <Stack><H1>Report</H1><Text>Signups: ${n}</Text><BarChart categories={['a', 'b']} series={[{ name: 'Zero', data: [0, 0] }]} /></Stack>
+}
+`
+    const canvas = tmpCanvas('open-canvas-check-', 'report.canvas.tsx', source(4))
+    const snapshot = path.join(path.dirname(canvas), 'out', 'report.text.txt')
+    const first = await checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect(first.errors).toBe(0)
+    expect(first.text).toContain('⚠ "Zero" is all zeros')
+    expect(first.text).toContain('TEXT CHANGES · baseline saved to')
+    expect(fs.readFileSync(snapshot, 'utf8')).toContain('Signups: 4')
+    fs.writeFileSync(canvas, source(5))
+    const second = await checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect(second.text).toMatch(/TEXT CHANGES since last check · -1 \+1 lines[^\n]*\n {2}page 1 {3}- Signups: 4\n {2}page 1 {3}\+ Signups: 5/)
+    expect(second.text.endsWith('1 problem (0 errors, 1 warning)')).toBe(true)
+  }, 60_000)
+
+  describe('--fast', () => {
+    it('accepts the example canvas without rendering', async () => {
+      expect(await fastCheck(exampleCanvas)).toEqual({ text: 'OK', errors: 0, warnings: 0 })
+    })
+
+    it('accepts DOM attrs on layout primitives', async () => {
+      const canvas = tmpCanvas('open-canvas-check-dom-', 'dom.canvas.tsx', `import { Row, Stack } from 'cursor/canvas'
+
+export default function Dom() {
+  return (
+    <Stack className="stack" data-section="main" aria-label="Main">
+      <Row className="hide-for-pdf" title="Metrics row">ok</Row>
+    </Stack>
+  )
+}
+`)
+      expect((await fastCheck(canvas)).text).toBe('OK')
+    })
+
+    it('accepts bundled @mantine and recharts imports', async () => {
+      const canvas = tmpCanvas('open-canvas-check-bundled-', 'bundled.canvas.tsx', `import { Paper, Text } from '@mantine/core'
+import { LineChart, Line } from 'recharts'
+import { Stack } from 'cursor/canvas'
+
+export default function Bundled() {
+  return (
+    <Stack>
+      <Paper p="md">
+        <Text>ok</Text>
+      </Paper>
+      <LineChart width={400} height={200} data={[{ x: 1, y: 2 }]}>
+        <Line type="monotone" dataKey="y" />
+      </LineChart>
+    </Stack>
+  )
+}
+`)
+      expect((await fastCheck(canvas)).text).toBe('OK')
+    })
+
+    it('typechecks the shim /extend subpath', async () => {
+      const canvas = tmpCanvas('open-canvas-check-extend-', 'extend.canvas.tsx', `import { toneHex, useHostTheme, type ChartTone } from '@flesler/cursor-canvas-web/extend'
+import { Text } from 'cursor/canvas'
+
+const tone: ChartTone = 'success'
+
+export default function Extend() {
+  const theme = useHostTheme()
+  return <Text>{toneHex[tone]}{theme.text.primary}</Text>
+}
+`)
+      expect((await fastCheck(canvas)).text).toBe('OK')
+
+      fs.writeFileSync(canvas, 'import { toneHex } from \'@flesler/cursor-canvas-web/extend\'\nexport const bad: number = toneHex.success\nexport default function T() { return null }\n')
+      const result = await fastCheck(canvas)
+      expect(result.errors).toBe(1)
+      expect(result.text).toMatch(/TYPES · 1 error\n[^\n]*'string' is not assignable to type 'number'/)
+    })
+
+    it('types tuple-shaped JSON data as tuples without touching the data dir', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-check-json-'))
+      fs.mkdirSync(path.join(dir, 'data'))
+      fs.writeFileSync(
+        path.join(dir, 'data', 'viz.json'),
+        JSON.stringify({ daily: [['2026-11-01', 3, 5], ['2026-11-02', 4, 6]], mixed: [['a', 1], ['b', null]], range: ['a', 'b', 1] }),
+      )
+      const canvas = path.join(dir, 'tuples.canvas.tsx')
+      fs.writeFileSync(
+        canvas,
+        `import viz from './data/viz.json'
+import { Text } from 'cursor/canvas'
+
+const daily: [string, number, number][] = viz.daily
+const label: string = viz.daily[0][0]
+const total: number = viz.daily[0][1] + viz.daily[0][2]
+const legacy = viz.daily as unknown as [string, number, number][]
+const range = viz.range as unknown as [string, string, number]
+const mixed: (string | number | null)[][] = viz.mixed
+
+export default function Tuples() {
+  return <Text>{label}{total}{daily.length}{legacy.length}{range[2]}{mixed.length}</Text>
+}
+`,
+      )
+      expect(await fastCheck(canvas)).toMatchObject({ errors: 0 })
+      expect(fs.readdirSync(path.join(dir, 'data'))).toEqual(['viz.json'])
+      expect(fs.readdirSync(dir).sort()).toEqual(['data', 'tuples.canvas.tsx'])
+
+      fs.writeFileSync(canvas, 'import viz from \'./data/viz.json\'\nexport const bad: number = viz.daily[0][0]\nexport default function T() { return null }\n')
+      expect((await fastCheck(canvas)).text).toMatch(/'string' is not assignable to type 'number'/)
+    })
+
+    it('reports a syntax error as an error with the verdict', async () => {
+      const canvas = tmpCanvas('open-canvas-check-syntax-', 'broken.canvas.tsx', 'import { Stack } from \'cursor/canvas\'\nexport default function Broken() { return <Stack> }\n')
+      const result = await fastCheck(canvas)
+      expect(result.errors).toBeGreaterThan(0)
+      expect(result.text).toMatch(/^TYPES · \d+ errors?\n/)
+      expect(result.text).toMatch(/\n\n\d+ problems? \(\d+ errors?, 0 warnings\)$/)
+    })
   })
 })

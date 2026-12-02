@@ -7,8 +7,8 @@ import { pathInPkg } from '../util/paths.js'
 import generateCommand from './generate.js'
 
 describe('generate', () => {
-  it('with --verify rejects a broken canvas before artifacts', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-verify-'))
+  it('with --check rejects a broken canvas before artifacts', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-check-'))
     const bad = path.join(dir, 'broken.canvas.tsx')
     fs.writeFileSync(
       bad,
@@ -16,14 +16,14 @@ describe('generate', () => {
     )
     await expect(
       generateCommand.run(
-        generateCommand.input.parse({ canvas: bad, verify: true, formats: ['html'] }),
+        generateCommand.input.parse({ canvas: bad, check: true, formats: ['html'] }),
       ),
-    ).rejects.toThrow(/verify failed/)
+    ).rejects.toThrow(/check --fast failed\nTYPES · /)
     expect(fs.existsSync(path.join(dir, 'out'))).toBe(false)
   })
 
-  it('with --verify accepts a valid canvas (cursor format)', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-verify-ok-'))
+  it('with --check accepts a valid canvas (cursor format)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-check-ok-'))
     const canvas = path.join(dir, 'ok.canvas.tsx')
     fs.writeFileSync(
       canvas,
@@ -34,7 +34,7 @@ export default function Ok() {
 `,
     )
     const artifacts = await generateCommand.run(
-      generateCommand.input.parse({ canvas, verify: true, formats: ['cursor'], quiet: true }),
+      generateCommand.input.parse({ canvas, check: true, formats: ['cursor'], quiet: true }),
     )
     expect(artifacts.some(p => p.endsWith('.canvas.tsx'))).toBe(true)
   })

@@ -46,8 +46,8 @@ export function shimCanvasSdkDir(): string {
   return path.join(shimVendorDir(), 'canvas-sdk')
 }
 
-/** `cursor/canvas` typings for open-canvas verify. */
-export function shimVerifyTypesPath(): string {
+/** `cursor/canvas` typings for `check`'s typecheck. */
+export function shimCanvasTypesPath(): string {
   return path.join(shimRoot(), 'src', 'superset', 'index.d.ts')
 }
 
@@ -68,7 +68,7 @@ function typeRootsUpward(start: string): string[] {
 /** Web-only shim subpath exposing the chart wrapper internals (not part of the IDE SDK). */
 export const SHIM_EXTEND_SPEC = '@flesler/cursor-canvas-web/extend'
 
-/** `@flesler/cursor-canvas-web/extend` typings for open-canvas verify (built `.d.ts`, else shim source). */
+/** `@flesler/cursor-canvas-web/extend` typings for `check`'s typecheck (built `.d.ts`, else shim source). */
 export function shimExtendTypesPath(): string {
   const root = shimRoot()
   return existingOr(path.join(root, 'dist', 'extend', 'index.d.ts'), path.join(root, 'src', 'extend', 'index.ts'))
@@ -78,8 +78,8 @@ function existingOr(preferred: string, fallback: string): string {
   return fs.existsSync(preferred) ? preferred : fallback
 }
 
-/** TypeScript `paths` / `typeRoots` for verify (canvas file may be anywhere). */
-export function verifyTypeScriptPaths(_canvasPath: string): {
+/** TypeScript `paths` / `typeRoots` for `check`'s typecheck (canvas file may be anywhere). */
+export function typecheckPaths(_canvasPath: string): {
   baseUrl: string;
   typeRoots: string[];
   paths: Record<string, string[]>
@@ -89,11 +89,11 @@ export function verifyTypeScriptPaths(_canvasPath: string): {
     baseUrl: pkgRoot,
     typeRoots: typeRootsUpward(pkgRoot),
     paths: {
-      'cursor/canvas': [shimVerifyTypesPath()],
+      'cursor/canvas': [shimCanvasTypesPath()],
       [SHIM_EXTEND_SPEC]: [shimExtendTypesPath()],
       react: [path.join(reactTypes, 'index.d.ts')],
       'react/jsx-runtime': [path.join(reactTypes, 'jsx-runtime.d.ts')],
-      ...bundledImportMaps().verify,
+      ...bundledImportMaps().typecheck,
     },
   }
 }
@@ -177,8 +177,8 @@ export function resolvePackageRoot(spec: string): string {
 const bundledPackages = ['@mantine/core', '@mantine/hooks', '@mantine/charts', 'recharts']
 const bundledStyles = ['@mantine/core/styles.css', '@mantine/charts/styles.css']
 
-function bundledImportMaps(): { verify: Record<string, string[]>; vite: Record<string, string> } {
-  const verify: Record<string, string[]> = {}
+function bundledImportMaps(): { typecheck: Record<string, string[]>; vite: Record<string, string> } {
+  const typecheck: Record<string, string[]> = {}
   const vite: Record<string, string> = {}
   for (const spec of bundledPackages) {
     const root = resolvePackageRoot(spec)
@@ -186,13 +186,13 @@ function bundledImportMaps(): { verify: Record<string, string[]>; vite: Record<s
     if (!meta.types) {
       throw new Error(`bundled package has no types: ${spec}`)
     }
-    verify[spec] = [path.join(root, meta.types)]
+    typecheck[spec] = [path.join(root, meta.types)]
     vite[spec] = root
   }
   for (const spec of bundledStyles) {
     const file = require.resolve(spec)
-    verify[spec] = [file]
+    typecheck[spec] = [file]
     vite[spec] = file
   }
-  return { verify, vite }
+  return { typecheck, vite }
 }

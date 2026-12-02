@@ -44,6 +44,9 @@ export type SeriesStats = {
 export type ChartData = {
   page: number;
   y: number;
+  /** px from the content's left edge and width of the chart's host, to match its outline block. */
+  x: number;
+  w: number;
   kind: string;
   /** Nearest preceding heading or card header. */
   label: string;
@@ -492,8 +495,11 @@ export function outlineEval(opts: {
           ...stats(clean(String(s?.name ?? `series ${i + 1}`), 32), Array.isArray(s?.data) ? s.data : []),
           ...(typeof s?.axis === 'string' ? { axis: s.axis } : {}),
         }))
+      const rect = el.getBoundingClientRect()
       out.push({
-        ...place(el.getBoundingClientRect()),
+        ...place(rect),
+        x: Math.max(0, Math.round(rect.left - contentLeft)),
+        w: Math.round(rect.width),
         kind,
         label: head ? clean(textOf(head)) : '',
         categories: type === 'pie' || type === 'scatter'

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { pathInPkg, verifyTypeScriptPaths } from '../util/paths.js'
+import { pathInPkg, typecheckPaths } from '../util/paths.js'
 import { createTupleJsonHost } from './jsonTypes.js'
 import { lintCanvas } from './lint.js'
 import type { LintWarning } from './lint.js'
@@ -14,7 +14,7 @@ export type CanvasTypecheck = {
   lint: LintWarning[]
 }
 
-/** Type errors and LINT warnings for a canvas (`verify`, `check`). */
+/** Type errors and LINT warnings for a canvas (`check`, `check --fast`, `generate --check`). */
 export function typecheckCanvas(canvas: string): CanvasTypecheck {
   const abs = path.resolve(canvas)
   if (!fs.existsSync(abs)) {
@@ -37,7 +37,7 @@ export function typecheckCanvas(canvas: string): CanvasTypecheck {
     isolatedModules: true,
     resolveJsonModule: true,
     noEmit: true,
-    ...verifyTypeScriptPaths(abs),
+    ...typecheckPaths(abs),
   }
 
   const program = ts.createProgram([ambientTypes, abs], options, createTupleJsonHost(options))

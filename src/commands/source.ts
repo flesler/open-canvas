@@ -4,7 +4,7 @@ import { IndentationText, Node, Project, QuoteKind, SyntaxKind } from 'ts-morph'
 import type { ImportDeclaration, SourceFile, Statement } from 'ts-morph'
 import { z } from 'zod'
 import { defineCommand } from '../util/defineCommand.js'
-import { cursorCanvasDir, resolvePackageRoot, SHIM_EXTEND_SPEC, shimExtendTypesPath, shimVendorDir, shimVerifyTypesPath } from '../util/paths.js'
+import { cursorCanvasDir, resolvePackageRoot, SHIM_EXTEND_SPEC, shimExtendTypesPath, shimVendorDir, shimCanvasTypesPath } from '../util/paths.js'
 
 /** Between path+source blocks (not between path and source within a block). */
 const SOURCE_PAIR_SEP = '--'
@@ -354,7 +354,7 @@ function inlineLazyLocalModules(project: Project, source: SourceFile, name: stri
 function rewriteLocalImports(source: SourceFile, name: string): void {
   const targets: [string, Set<string>][] = [
     [SHIM_EXTEND_SPEC, moduleExportNames(shimExtendTypesPath())],
-    [CANVAS_SPEC, moduleExportNames(shimVerifyTypesPath())],
+    [CANVAS_SPEC, moduleExportNames(shimCanvasTypesPath())],
   ]
   for (const imp of source.getImportDeclarations()) {
     const spec = imp.getModuleSpecifierValue()

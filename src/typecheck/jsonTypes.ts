@@ -62,7 +62,7 @@ export function jsonToTypedExpression(data: unknown): string | undefined {
   return tuples > 0 ? expr : undefined
 }
 
-const virtualRoot = path.join(os.tmpdir(), 'open-canvas-verify-json')
+const virtualRoot = path.join(os.tmpdir(), 'open-canvas-typecheck-json')
 
 function virtualPathFor(jsonPath: string): string {
   const hash = createHash('sha1').update(jsonPath).digest('hex').slice(0, 12)

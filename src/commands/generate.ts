@@ -11,7 +11,8 @@ import { countPages, isNarrowed, render } from '../render/index.js'
 import type { ConsoleEntry } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { canvasStem, emitCursorCanvas, outputSlug, parseSelectors, titleCaseFromStem } from '../util/index.js'
-import verifyCommand from './verify.js'
+import { formatCheck } from '../typecheck/report.js'
+import { typecheckCanvas } from '../typecheck/typecheck.js'
 
 /** Shared generate/outline CLI flags (`trpc-cli` + Zod `.meta()` for aliases). */
 export const sharedCliExportOptionsSchema = z.object({
@@ -49,7 +50,7 @@ const generateInput = sharedCliExportOptionsSchema.extend({
   formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
   inlineState: z.boolean().default(false).describe('with --formats cursor: inline .canvas.data.json and seed localStorage'),
   quiet: z.boolean().default(false).describe('no stdout on success').meta({ alias: 'q' }),
-  verify: z.boolean().default(false).describe('typecheck before export (same as open-canvas verify)'),
+  check: z.boolean().default(false).describe('run check --fast (typecheck + LINT) before export; type errors stop it, LINT goes to stderr'),
   ...sharedRuntimeExportFields,
 })
 
@@ -70,8 +71,15 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   if (!fs.existsSync(canvasPath)) {
     throw new Error(`canvas not found: ${canvasPath}`)
   }
-  if (opts.verify) {
-    verifyCommand.run(verifyCommand.input.parse({ canvas: opts.canvas }))
+  if (opts.check) {
+    const { errors, lint } = typecheckCanvas(opts.canvas)
+    const result = formatCheck({ typeErrors: errors, lint })
+    if (result.errors) {
+      throw new Error(`check --fast failed\n${result.text}`)
+    }
+    if (result.warnings) {
+      process.stderr.write(`${result.text}\n`)
+    }
   }
 
   const canvasDir = path.dirname(canvasPath)

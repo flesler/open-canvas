@@ -490,6 +490,8 @@ describe('outlineEval charts', () => {
       {
         page: 1,
         y: expect.any(Number),
+        x: 0,
+        w: expect.any(Number),
         kind: 'bar chart',
         label: 'Deploys per week',
         categories: 3,
@@ -501,6 +503,8 @@ describe('outlineEval charts', () => {
       {
         page: 1,
         y: expect.any(Number),
+        x: 0,
+        w: expect.any(Number),
         kind: 'donut chart',
         label: 'Mix',
         categories: 2,
@@ -539,6 +543,8 @@ describe('outlineEval charts', () => {
       {
         page: 1,
         y: expect.any(Number),
+        x: 0,
+        w: expect.any(Number),
         kind: 'composed chart',
         label: 'Band',
         categories: 2,
@@ -550,6 +556,8 @@ describe('outlineEval charts', () => {
       {
         page: 1,
         y: expect.any(Number),
+        x: 0,
+        w: expect.any(Number),
         kind: 'scatter chart',
         label: 'Band',
         categories: 4,

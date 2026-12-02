@@ -2,10 +2,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import verifyCommand from '../commands/verify.js'
 import { formatLint } from './lint.js'
+import { formatCheck } from './report.js'
+import { typecheckCanvas } from './typecheck.js'
 
-function verifyCanvas(body: string, data?: unknown): string {
+/** `check --fast` output. */
+function checkCanvas(body: string, data?: unknown): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-lint-'))
   if (data !== undefined) {
     fs.mkdirSync(path.join(dir, 'data'))
@@ -13,16 +15,17 @@ function verifyCanvas(body: string, data?: unknown): string {
   }
   const canvas = path.join(dir, 'lint.canvas.tsx')
   fs.writeFileSync(canvas, body)
-  return verifyCommand.run(verifyCommand.input.parse({ canvas })) as string
+  const { errors, lint } = typecheckCanvas(canvas)
+  return formatCheck({ typeErrors: errors, lint }).text
 }
 
 function lintLines(out: string): string[] {
   return out.split('\n').filter(l => / - /.test(l)).map(l => l.replace(/^.*lint\.canvas\.tsx:/, ''))
 }
 
-describe('verify LINT', () => {
+describe('check LINT', () => {
   it('stays silent on a clean canvas', () => {
-    const out = verifyCanvas(`import { PieChart, useHostTheme } from 'cursor/canvas'
+    const out = checkCanvas(`import { PieChart, useHostTheme } from 'cursor/canvas'
 
 export default function Clean() {
   const theme = useHostTheme()
@@ -39,7 +42,7 @@ export default function Clean() {
   })
 
   it('flags hard-coded colors in JSX props, style objects, and palettes', () => {
-    const out = verifyCanvas(`const PALETTE = ['#1f8a5b', 'hsl(10, 50%, 40%)']
+    const out = checkCanvas(`const PALETTE = ['#1f8a5b', 'hsl(10, 50%, 40%)']
 const box = { background: '#fff', padding: 4 }
 
 export default function Colors() {
@@ -54,7 +57,7 @@ export default function Colors() {
   )
 }
 `)
-    expect(out).toMatch(/^canvas-sdk contract:/)
+    expect(out).toMatch(/^LINT \(7 warnings, not errors\)[\s\S]*\n\n7 problems \(0 errors, 7 warnings\)$/)
     expect(lintLines(out)).toEqual([
       '1:18 - hard-coded color \'#1f8a5b\'',
       '1:29 - hard-coded color \'hsl(10, 50%, 40%)\'',
@@ -69,7 +72,7 @@ export default function Colors() {
   })
 
   it('flags PieChart labels that already contain a percent', () => {
-    const out = verifyCanvas(`import { PieChart as Pie } from 'cursor/canvas'
+    const out = checkCanvas(`import { PieChart as Pie } from 'cursor/canvas'
 
 const share = 40
 const slices = [
@@ -98,7 +101,7 @@ export default function Pies() {
   })
 
   it('flags as unknown as casts on JSON imports only when tuple typing makes them unnecessary', () => {
-    const out = verifyCanvas(`import viz from './data/viz.json'
+    const out = checkCanvas(`import viz from './data/viz.json'
 
 type Outcome = 'ok' | 'bad'
 const daily = viz.daily as unknown as [string, number][]
@@ -122,8 +125,8 @@ export default function Casts() {
   })
 
   it('appends LINT to type errors without hiding them', () => {
-    expect(() => verifyCanvas('export const n: number = \'x\'\nexport const c = { color: \'#123456\' }\n')).toThrow(
-      /verify failed \(1 error\)[\s\S]*LINT \(1 warning, not errors\)/,
+    expect(checkCanvas('export const n: number = \'x\'\nexport const c = { color: \'#123456\' }\n')).toMatch(
+      /^TYPES · 1 error\n[\s\S]*LINT \(1 warning, not errors\)[\s\S]*\n\n2 problems \(1 error, 1 warning\)$/,
     )
   })
 

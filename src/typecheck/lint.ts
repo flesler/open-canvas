@@ -14,7 +14,7 @@ export type LintWarning = {
 const FIXES: Record<LintRule, string> = {
   'color': 'use useHostTheme().category.* (or a component tone) so colors match the SDK and flip with the theme',
   'pie-percent': 'drop the % from the label; the PieChart legend already appends each slice\'s percent',
-  'json-cast': 'drop the cast; verify types JSON imports precisely (uniform rows are tuples)',
+  'json-cast': 'drop the cast; check types JSON imports precisely (uniform rows are tuples)',
 }
 
 const IGNORE = /(\/\/|\/\*)\s*open-canvas-ignore\b/
@@ -160,7 +160,7 @@ function rootIdentifier(expr: ts.Expression): ts.Identifier | undefined {
   return ts.isIdentifier(e) ? e : undefined
 }
 
-/** Conservative style checks on a canvas source file; warnings never fail verify. */
+/** Conservative style checks on a canvas source file; warnings never fail check. */
 export function lintCanvas(program: ts.Program, fileName: string): LintWarning[] {
   const sf = program.getSourceFile(fileName)
   if (!sf) {

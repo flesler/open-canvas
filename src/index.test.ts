@@ -7,8 +7,8 @@ import { pathInPkg, shimVendorDir } from './util/paths.js'
 const bundledSkill = pathInPkg('src', 'vendor', 'skill-bundle', 'SKILL.md')
 
 describe('index', () => {
-  it('loads the published entry', () => {
-    expect(openCanvas.verify(pathInPkg('example', 'showcase.canvas.tsx'))).toMatch(/^canvas-sdk contract:/)
+  it('loads the published entry', async () => {
+    expect(await openCanvas.check({ canvas: pathInPkg('example', 'showcase.canvas.tsx'), fast: true })).toEqual({ text: 'OK', errors: 0, warnings: 0 })
     expect(openCanvas.skill()).toBe(fs.readFileSync(bundledSkill, 'utf8'))
     expect(openCanvas.vendorPath()).toBe(path.resolve(shimVendorDir()))
   })

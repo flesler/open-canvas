@@ -6,8 +6,8 @@ import outlineCommand from './commands/outline.js'
 import skillCommand from './commands/skill.js'
 import sourceCommand from './commands/source.js'
 import vendorPathCommand from './commands/vendor-path.js'
-import verifyCommand from './commands/verify.js'
 import pkg from './pkg.js'
+import { bindBooleanFlags } from './util/booleanFlags.js'
 
 const cliRouter = t.router({
   'vendor-path': t.procedure
@@ -38,12 +38,6 @@ const cliRouter = t.router({
     .handler(({ input }) => {
       console.log(sourceCommand.run(input))
     }),
-  verify: t.procedure
-    .meta(verifyCommand.meta)
-    .input(verifyCommand.input)
-    .handler(({ input }) => {
-      console.error(verifyCommand.run(input))
-    }),
   check: t.procedure
     .meta(checkCommand.meta)
     .input(checkCommand.input)
@@ -70,9 +64,6 @@ const cliRouter = t.router({
     .input(generateCommand.input)
     .handler(async ({ input }) => {
       const paths = await generateCommand.run(input)
-      if (input.verify) {
-        console.error(formatCanvasSdkContractLine())
-      }
       if (!input.quiet) {
         for (const p of paths) {
           console.log(`→ ${p}`)
@@ -80,6 +71,15 @@ const cliRouter = t.router({
       }
     }),
 })
+
+const commandInputs = {
+  'vendor-path': vendorPathCommand.input,
+  skill: skillCommand.input,
+  source: sourceCommand.input,
+  check: checkCommand.input,
+  outline: outlineCommand.input,
+  generate: generateCommand.input,
+}
 
 const cli = createCli({
   router: cliRouter,
@@ -96,7 +96,7 @@ function cliFail(e: unknown): never {
 async function run(): Promise<void> {
   try {
     await cli.run({
-      argv: process.argv.slice(2),
+      argv: bindBooleanFlags(process.argv.slice(2), commandInputs),
       prompts: false,
       logger: console,
       formatError: (err: unknown) => (err instanceof Error ? err.message : String(err)),

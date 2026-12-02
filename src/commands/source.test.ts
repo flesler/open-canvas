@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import generateCommand from './generate.js'
 import sourceCommand, { forTests } from './source.js'
-import verifyCommand from './verify.js'
+import checkCommand from './check.js'
 
 describe('source', () => {
   it('lists names when none are given and resolves several names in one call', () => {
@@ -63,7 +63,7 @@ export const kept = 1`
     expect(forTests.stripModuleSpecifiers(local)).toBe(local)
   })
 
-  it('ejects BarChart, LineChart and PieChart as local files a canvas can verify and render', async () => {
+  it('ejects BarChart, LineChart and PieChart as local files a canvas can check and render', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-eject-'))
     const out = await sourceCommand.run(sourceCommand.input.parse({ eject: ['BarChart', 'LineChart'], pkg: 'PieChart', out: dir }))
     expect(out.split('\n')).toEqual(['BarChart', 'LineChart', 'PieChart'].map(n => `wrote ${path.join(dir, `${n}.tsx`)}`))
@@ -93,7 +93,7 @@ export default function Ejected() {
 }
 `,
     )
-    expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
+    expect(await checkCommand.run(checkCommand.input.parse({ canvas, fast: true }))).toMatchObject({ errors: 0 })
     await generateCommand.run(generateCommand.input.parse({ canvas, formats: ['html'], quiet: true }))
     expect(fs.existsSync(path.join(dir, 'out', 'ejected.html'))).toBe(true)
 
