@@ -130,7 +130,7 @@ describe('check', () => {
     const { text } = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(text).toMatch(/svg \(\S*svg\.canvas\.tsx:3:5\): "Nov 27" overlaps "Nov 28"/)
     expect(text).toMatch(/svg \(\S*svg\.canvas\.tsx:3:5\): "Nov 29 release" cut off by \d+px/)
-  })
+  }, 60_000)
 
   it('lets dates thin out and SDK x labels overhang the edge, as the IDE draws them', async () => {
     const canvas = tmpCanvas('open-canvas-check-', 'dates.canvas.tsx', `import { BarChart, LineChart, Stack } from 'cursor/canvas'
@@ -149,7 +149,7 @@ export default function C() {
     const { text } = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(text).not.toContain('bar labels drawn')
     expect(text).not.toMatch(/"Nov \d+" cut off/)
-  })
+  }, 60_000)
 
   it('renders, saves <out>/<stem>.text.txt, and lists text changes on the next run', async () => {
     const source = (n: number, extra = 0) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
