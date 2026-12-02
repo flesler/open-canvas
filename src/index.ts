@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import checkCommand from './commands/check.js'
 import generateCommand from './commands/generate.js'
 import outlineCommand from './commands/outline.js'
 import skillCommand from './commands/skill.js'
@@ -8,6 +9,7 @@ import verifyCommand from './commands/verify.js'
 
 const openCanvas = {
   generate: (raw: z.input<typeof generateCommand.input>) => generateCommand.run(generateCommand.input.parse(raw)),
+  check: (raw: z.input<typeof checkCommand.input>) => checkCommand.run(checkCommand.input.parse(raw)),
   outline: (raw: z.input<typeof outlineCommand.input>) => outlineCommand.run(outlineCommand.input.parse(raw)),
   verify: (raw: z.input<typeof verifyCommand.input> | string) =>
     verifyCommand.run(

@@ -32,7 +32,7 @@ await openCanvas.generate({ canvas: 'report.canvas.tsx', formats: ['html', 'png'
 openCanvas.verify('report.canvas.tsx')
 ```
 
-Same handlers as the CLI (`generate`, `verify`, `skill`, `vendorPath`): return values on success, throw on failure. Types ship in `dist/index.d.ts`.
+Same handlers as the CLI (`generate`, `check`, `outline`, `verify`, `skill`, `vendorPath`): return values on success, throw on failure (`check` resolves to `{ text, errors, warnings }`). Types ship in `dist/index.d.ts`.
 
 ### Agent skill
 
@@ -55,12 +55,13 @@ import report from "./data/report.json";
 
 ```bash
 open-canvas generate path/to/report.canvas.tsx
-open-canvas verify path/to/report.canvas.tsx
+open-canvas check path/to/report.canvas.tsx --pre "node scripts/build-data.js"
 ```
 
 |Command|Purpose|
 |---|---|
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`; browser console errors/warnings go to stderr|
+|`check <canvas>`|The whole verify loop in one call: optional `--pre` command, then `verify`, then `outline --text`; prints only problems and text changes, then `OK` or `N problems (E errors, W warnings)`. Exits 1 on errors: type errors, `--pre` or outline failure, `TEXT` problems, console errors. Warnings (exit 0): `LINT`, `DATA ⚠`, `SIZE ⚠`, console warnings. `PAGES` and `TEXT CHANGES` are information|
 |`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--page`/`--selector` scope output like `generate`; `DATA` checks chart props, `SIZE` reports HTML and data bytes, `CONSOLE` lists React and browser errors/warnings; `--text` prints visible text per page with a diff against the last run|
 |`verify <canvas>`|Typecheck `cursor/canvas`, data imports (JSON tuple rows typed as tuples), bundled libraries, and `@flesler/cursor-canvas-web/extend`; prints non-failing `LINT` warnings (`// open-canvas-ignore` silences a line)|
 |`source <name...>`|A `cursor/canvas` wrapper, plus the library component imported under the same name. A package lists its names or `.d.ts`|
@@ -81,6 +82,7 @@ open-canvas verify path/to/report.canvas.tsx
 |`--inline-state`|With `cursor`: embed `.canvas.data.json` in the emitted file|
 |`-q`, `--quiet`|No stdout on success (outputs at `{--out}/{--name or stem}.{ext}`)|
 |`--verify`|Typecheck before export (stderr: `canvas-sdk contract:` on success)|
+|`--pre`|`check` only: shell command run first (e.g. the data script); `check` stops with its output when it fails|
 |`--text`|`outline` only: visible text per page, saved to `{--out}/{stem}.outline.txt`, led by `TEXT CHANGES` since the previous run|
 |`--force`|`source --eject` only: overwrite existing files|
 

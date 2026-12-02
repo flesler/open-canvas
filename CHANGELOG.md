@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - `outline` `SIZE` section: staged HTML size and bytes per inlined data import, with ⚠ when data is over half the HTML or over 1 MB.
 - `@flesler/cursor-canvas-web/extend` (chart wrapper internals such as `toneHex` and `useSeriesColor`) resolves in `verify`, `generate`, and `outline`; like library imports, it is web-only and rejected by `--formats cursor`.
 - `source --eject <Name...> [-o <dir>] [--force]` writes a `cursor/canvas` wrapper as an editable `<Name>.tsx` (default: current directory) with its internal imports pointed at `/extend`.
+- `check <canvas> [--pre "<cmd>"]` runs the whole verify loop (the `--pre` command, `verify`, `outline --text`), prints only problems and text changes, and ends with `OK` or `N problems`; exits 1 on type errors, `TEXT` problems, console errors, or a failed `--pre`/outline, while `LINT`, `DATA ⚠`, `SIZE ⚠`, and console warnings are warnings.
 - Agent skill `references/recipes.md`: event markers, uncertainty bands, a second Y axis, dense per-event bars, a custom legend, interval table cells, and chart gotchas; `example/recipes.canvas.tsx` implements each and runs in `test:smoke`.
 
 ##### Fixed
@@ -21,6 +22,7 @@ All notable changes to this project will be documented in this file. Dates are d
 ##### Changed
 - Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
 - Agent skill: `LINT`, `DATA`, `SIZE`, and `outline --text` in the verify loop and data-heavy notes; JSON rows without casts; links `recipes.md`, `/extend`, and `--eject`.
+- Agent skill: the verify loop starts with `check` (with `--pre` for data scripts); per-page PNG review stays the visual step.
 - `--formats cursor` error for library imports now says they are web-only and to export html/png/pdf/jpg instead.
 
 ## [2.5.2]
