@@ -29,7 +29,7 @@ export function LineChart({
   const chartColors = useChartColorProps()
   const data = reshapeLineChartData(categories, series)
   const mantineSeries = toMantineSeries(series, seriesColor)
-    .map(s => rightSeries.includes(s.label) ? { ...s, yAxisId: 'right' } : s)
+    .map((s, i) => rightSeries.includes(series[i].name) ? { ...s, yAxisId: 'right' } : s)
   const format = valueFormatter(valueSuffix, valuePrefix)
   const pointProps = showValues === true && categories.length <= 20
     ? { label: <PointLabel format={format} color={chartColors.textColor} /> }
