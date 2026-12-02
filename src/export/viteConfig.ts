@@ -9,7 +9,7 @@ import { pkgRoot } from '../pkg.js'
 import { CHART_PROBE } from '../render/outlineEval.js'
 import { pathInPkg, viteResolveForCanvas } from '../util/paths.js'
 import { escapeInlinedScriptClosers } from './singleFileScriptEscape.js'
-import { viteDataModule } from '../util/index.js'
+import { DATA_FILE_EXT, viteDataModule } from '../util/index.js'
 
 export type ExportViteBuildInput = {
   canvasPath: string;
@@ -22,8 +22,12 @@ export type ExportViteBuildInput = {
   /** React development build so its warnings (NaN attributes, missing keys) reach the console. */
   reactDev?: boolean;
   /** Wraps `cursor/canvas` charts so they record their data props (outline only). */
-  chartProbe?: boolean
+  chartProbe?: boolean;
+  /** Receives the bundled size of each data file the canvas imports (outline only). */
+  onDataImports?: (sizes: DataImportSize[]) => void
 }
+
+export type DataImportSize = { file: string; bytes: number }
 
 /** Vite config for bundling `src/shell` + the user canvas (html/png/pdf/jpg export). */
 export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
@@ -44,6 +48,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       ...(input.chartProbe ? [chartProbePlugin(shimEntry)] : []),
       htmlTitlePlugin(input.title),
       exportShellThemePlugin(input.theme),
+      ...(input.onDataImports ? [dataImportSizesPlugin(input.onDataImports)] : []),
       viteSingleFile(),
       ...(input.reactDev ? [reactDevInlinedScriptEscapePlugin(stagedHtml)] : []),
     ],
@@ -126,6 +131,7 @@ export const forTests = {
   dataImportsPlugin,
   canvasStateSeedPlugin,
   chartProbePlugin,
+  dataImportSizesPlugin,
   viteResolveAliases,
 }
 
@@ -166,6 +172,29 @@ function dataImportsPlugin(): Plugin {
         return
       }
       return { ...mod, map: null }
+    },
+  }
+}
+
+/** Reports bundled bytes per data import (before minify), excluding dependency and shell JSON. */
+function dataImportSizesPlugin(report: (sizes: DataImportSize[]) => void): Plugin {
+  const shellDir = pathInPkg('src') + path.sep
+  return {
+    name: 'canvas-data-import-sizes',
+    generateBundle(_, bundle) {
+      const sizes = new Map<string, number>()
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') {
+          continue
+        }
+        for (const [id, mod] of Object.entries(chunk.modules)) {
+          const file = id.replace(/^\0/, '').split('?')[0] ?? id
+          if (DATA_FILE_EXT.test(file) && !file.includes(`${path.sep}node_modules${path.sep}`) && !file.startsWith(shellDir)) {
+            sizes.set(file, (sizes.get(file) ?? 0) + mod.renderedLength)
+          }
+        }
+      }
+      report([...sizes].map(([file, bytes]) => ({ file, bytes })).sort((a, b) => b.bytes - a.bytes))
     },
   }
 }

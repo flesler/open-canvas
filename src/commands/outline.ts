@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { buildExportViteConfig } from '../export/viteConfig.js'
+import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, ConsoleEntry, Narrowing, OutlineNode, SeriesStats, TextLine } from '../render/index.js'
 import { outlineReferenceDocPath } from '../util/paths.js'
@@ -52,6 +53,7 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
   fs.mkdirSync(outDir, { recursive: true })
   const stagedHtml = path.join(outDir, '_build', 'index.html')
   const debug = process.env.OPEN_CANVAS_DEBUG === '1' || process.env.OPEN_CANVAS_DEBUG === 'true'
+  let dataImports: DataImportSize[] = []
   await build({
     ...buildExportViteConfig({
       canvasPath,
@@ -63,6 +65,9 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       basePath: process.env.BASE_PATH,
       reactDev: true,
       chartProbe: true,
+      onDataImports: (sizes) => {
+        dataImports = sizes
+      },
     }),
     logLevel: debug ? 'info' : 'silent',
   })
@@ -97,6 +102,10 @@ async function executeOutline(opts: z.infer<typeof outlineInput>): Promise<strin
       ...narrowing,
       snapshot: snapshot && shortestPath(snapshot),
       previous,
+      size: {
+        htmlBytes: fs.statSync(stagedHtml).size,
+        data: dataImports.map(d => ({ file: path.relative(canvasDir, d.file), bytes: d.bytes })),
+      },
     })
   } finally {
     fs.rmSync(path.join(outDir, '_build'), { recursive: true, force: true })
@@ -115,7 +124,9 @@ type FormatOpts = Narrowing & {
   /** `--text` snapshot path as shown; undefined when narrowed (the snapshot holds the full canvas). */
   snapshot?: string;
   /** Previous `--text` snapshot, when one existed. */
-  previous?: TextLine[]
+  previous?: TextLine[];
+  /** Staged HTML bytes and the inlined data imports (paths relative to the canvas). */
+  size?: { htmlBytes: number; data: DataImportSize[] }
 }
 
 function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: FormatOpts): string {
@@ -157,6 +168,9 @@ function formatOutline(m: CanvasOutline & { console?: ConsoleEntry[] }, opts: Fo
   lines.push('', ...formatText(m, pageNum))
   if (m.charts) {
     lines.push('', ...formatData(m.charts, pageNum))
+  }
+  if (opts.size) {
+    lines.push('', ...formatSize(opts.size))
   }
   if (m.console) {
     lines.push('', ...formatConsole(m.console))
@@ -465,6 +479,38 @@ function chartWarnings(c: ChartData): string[] {
     }
   }
   return out
+}
+
+/** Inlined data above this makes the HTML slow to open (the runtime alone is about 1 MB). */
+const DATA_BYTES_MAX = 1_000_000
+const DATA_FILES_SHOWN = 4
+
+function formatSize(size: NonNullable<FormatOpts['size']>): string[] {
+  const { htmlBytes, data } = size
+  const dataBytes = data.reduce((sum, d) => sum + d.bytes, 0)
+  const share = htmlBytes ? dataBytes / htmlBytes : 0
+  const files = data.slice(0, DATA_FILES_SHOWN).map(d => `${d.file} ${bytes(d.bytes)}`)
+  if (data.length > DATA_FILES_SHOWN) {
+    files.push(`+${data.length - DATA_FILES_SHOWN} more`)
+  }
+  const lines = [[
+    `SIZE · staged HTML ${bytes(htmlBytes)} (React development build, ~0.3 MB more than generate's)`,
+    data.length ? `data imports ${bytes(dataBytes)} (${Math.round(share * 100)}%): ${files.join(', ')}` : 'no data imports',
+  ].join(' · ')]
+  if (share > 0.5) {
+    lines.push('  ⚠ data is over half the HTML: aggregate in the data script and import only what the canvas shows')
+  }
+  if (dataBytes > DATA_BYTES_MAX) {
+    lines.push(`  ⚠ data imports over ${bytes(DATA_BYTES_MAX)} on top of the ~1 MB runtime: slow to open and share; drop unused fields or rows`)
+  }
+  return lines
+}
+
+function bytes(n: number): string {
+  if (n >= 1_000_000) {
+    return `${(n / 1_000_000).toFixed(1)} MB`
+  }
+  return n >= 1000 ? `${Math.round(n / 1000)} kB` : `${n} B`
 }
 
 function formatConsole(entries: ConsoleEntry[]): string[] {

@@ -240,6 +240,24 @@ describe('outline', () => {
     expect(serializeTextSnapshot(textLines)).toBe('PAGE 1\nReport\nSignups rose to 4.6 per 1,000 visits.\nPAGE 2\nPro | 40 min\n')
   })
 
+  it('reports staged HTML size and the share from data imports', () => {
+    const text = formatOutline(outline({}), { ...opts, size: { htmlBytes: 1_300_000, data: [{ file: 'data/viz.json', bytes: 42_000 }] } })
+    expect(text).toContain('SIZE · staged HTML 1.3 MB (React development build, ~0.3 MB more than generate\'s) · data imports 42 kB (3%): data/viz.json 42 kB')
+    expect(text).not.toMatch(/SIZE[^\n]*\n {2}⚠/)
+    expect(formatOutline(outline({}), { ...opts, size: { htmlBytes: 900_000, data: [] } })).toContain('SIZE · staged HTML 900 kB (React development build, ~0.3 MB more than generate\'s) · no data imports')
+  })
+
+  it('warns when data dominates the HTML or passes 1 MB', () => {
+    const data = [
+      { file: 'data/a.jsonl', bytes: 1_500_000 },
+      ...['b', 'c', 'd', 'e'].map(f => ({ file: `data/${f}.csv`, bytes: 10 })),
+    ]
+    const text = formatOutline(outline({}), { ...opts, size: { htmlBytes: 2_800_000, data } })
+    expect(text).toContain('data imports 1.5 MB (54%): data/a.jsonl 1.5 MB, data/b.csv 10 B, data/c.csv 10 B, data/d.csv 10 B, +1 more')
+    expect(text).toContain('  ⚠ data is over half the HTML')
+    expect(text).toContain('  ⚠ data imports over 1.0 MB on top of the ~1 MB runtime')
+  })
+
   it('reports a clean console', () => {
     expect(formatOutline({ ...outline({}), console: [] }, opts)).toContain('CONSOLE · no errors or warnings')
   })

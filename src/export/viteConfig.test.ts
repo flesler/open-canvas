@@ -242,6 +242,27 @@ describe('buildExportViteConfig', () => {
     expect(code).toContain('"data-oc-chart": id')
   })
 
+  it('reports bundled data import sizes only when asked', () => {
+    expect(flattenPlugins(buildExportViteConfig(defaultInput()).plugins).map(p => p.name)).not.toContain('canvas-data-import-sizes')
+    let sizes: Array<{ file: string; bytes: number }> = []
+    const plugin = pluginNamed(buildExportViteConfig(defaultInput({ onDataImports: (s) => {
+      sizes = s
+    } })), 'canvas-data-import-sizes')
+    const modules = {
+      '/c/data/small.csv': { renderedLength: 10 },
+      '/c/data/big.jsonl?import': { renderedLength: 500 },
+      '/c/demo.canvas.tsx': { renderedLength: 900 },
+      '/c/node_modules/pkg/data.json': { renderedLength: 70 },
+      [pathInPkg('src', 'shell', 'x.json')]: { renderedLength: 5 },
+    }
+    const hook = plugin.generateBundle as (opts: unknown, bundle: unknown) => void
+    hook({}, { 'index.js': { type: 'chunk', modules }, 'a.css': { type: 'asset' } })
+    expect(sizes).toEqual([
+      { file: '/c/data/big.jsonl', bytes: 500 },
+      { file: '/c/data/small.csv', bytes: 10 },
+    ])
+  })
+
   it('allows reading the canvas directory via server.fs', () => {
     const canvasPath = path.resolve(SHOWCASE)
     const config = buildExportViteConfig(defaultInput({ canvasPath }))
