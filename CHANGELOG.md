@@ -15,9 +15,11 @@ All notable changes to this project will be documented in this file. Dates are d
 - `source --eject <Name...> [-o <dir>] [--force]` writes a `cursor/canvas` wrapper as an editable `<Name>.tsx` (default: current directory) with its internal imports pointed at `/extend`.
 - `check <canvas> [--pre "<cmd>"]` runs the whole verify loop (the `--pre` command, `verify`, `outline --text`), prints only problems and text changes, and ends with `OK` or `N problems`; exits 1 on type errors, `TEXT` problems, console errors, or a failed `--pre`/outline, while `LINT`, `DATA ⚠`, `SIZE ⚠`, and console warnings are warnings.
 - Agent skill `references/recipes.md`: event markers, uncertainty bands, a second Y axis, dense per-event bars, a custom legend, interval table cells, and chart gotchas; `example/recipes.canvas.tsx` implements each and runs in `test:smoke`.
+- Recipes for the new `/extend` helpers: `pct`, `pctDelta`, `compactNumber`, `duration`, `formatIsoDate`, and `dayKey` (grouping timestamps by local day); long horizontal bar labels via an ejected `BarChart` and `horizontalBarProps(…, { labelWidth })`; close reference lines via `staggerReferenceLines`; and a recommended `Table` row from `rowTone` plus a `Pill` (SDK only, works in Cursor).
 
 ##### Fixed
 - `--page` / `--selector` no longer report Recharts "width(0) and height(0)" warnings from charts they hid.
+- `outline` and `check` no longer fail with `failed to resolve import "react/jsx-runtime"` for a canvas in a folder without React installed (such as `/tmp`).
 
 ##### Changed
 - Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
