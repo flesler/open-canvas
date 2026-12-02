@@ -2,7 +2,8 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
-## [Unreleased]
+## [3.0.0]
+#### 2026-12-02
 
 ##### Added
 - `generate --page all` writes one `<name>-p<n>` file per PDF page in each requested format.
@@ -25,6 +26,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - `check --fast`, `outline --text`, and other boolean flags no longer swallow the canvas path that follows them.
 
 ##### Changed
+- `@flesler/cursor-canvas-web@^2.0.0` (`/extend`, optional SDK data props, Dec 2 vendor snapshot).
 - Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
 - Agent skill: `LINT`, `DATA`, `SIZE`, and `TEXT CHANGES` in the check loop and data-heavy notes; JSON rows without casts; links `recipes.md`, `/extend`, and `--eject`.
 - Agent skill: the loop is `check` until `OK` (with `--pre` for data scripts), `outline` / `outline --text` to see why, per-page PNGs, then `generate`.
