@@ -9,7 +9,7 @@ description: Read when generating canvas visuals from .canvas.tsx files.
 VENDOR=$(open-canvas vendor-path)
 ```
 
-Types: [typing](references/typing.md) when authoring props. Beyond the SDK, import the library directly: [libraries](references/libraries.md).
+Types: [typing](references/typing.md) when authoring props. Beyond the SDK, import the library directly or eject a wrapper (`open-canvas source --eject LineChart`): [libraries](references/libraries.md), [recipes](references/recipes.md) for markers, bands, dual axes, dense bars, legends, and interval cells.
 
 ## Where open-canvas differs from the vendor reference
 
@@ -46,8 +46,8 @@ PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md).
 
 ## Verify loop (before calling it done)
 
-1. `open-canvas verify x.canvas.tsx`
-2. `open-canvas outline x.canvas.tsx` with your export flags, then once per tab/select value with `--state key=value`. Exports render only the default state, so other states are otherwise never seen. Fix every `TEXT`, `CONSOLE` and `⚠`.
+1. `open-canvas verify x.canvas.tsx`. It exits 0 with `LINT` warnings; fix them anyway: theme or tone instead of hex/rgb/hsl, no `%` in `PieChart` labels, drop flagged casts. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX).
+2. `open-canvas outline x.canvas.tsx` with your export flags, then once per tab/select value with `--state key=value`. Exports render only the default state, so other states are otherwise never seen. Fix every `TEXT`, `CONSOLE` and `⚠`, and every `LINT`.
 3. Look at each page: `open-canvas generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes `p-p1.png`, `p-p2.png`, … (add `--state` for other states). A full-height PNG gets downscaled when read; one page stays legible.
 4. Move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` is one story of similar height, pick `--min-height` from the `PAGES` hint, then `generate` with the same flags.
 
@@ -55,9 +55,8 @@ Data-driven canvases (`./data/*` built by a script): rerun steps 2–3 after eve
 
 ## Data-heavy reports
 
-- JSON imports widen tuples: a `[string, number][]` row array arrives as `(string | number)[][]`. Cast once at import (`rows as unknown as [string, number][]`), or emit objects instead of tuples.
-- Hand-drawn SVG (dense timelines, per-event bars): take colors from `useHostTheme().category` so they match SDK charts and flip with the theme; never hard-code hex.
-- `PieChart` already appends each slice's percent to its legend; a label that includes the percent prints it twice.
-- Category labels on horizontal `BarChart` are narrow; keep them short and explain abbreviations in a caption. `outline` flags the cut-off ones.
-- Keep one unit per chart; split minutes and counts into separate charts instead of sharing an axis.
-- Markers on a time axis, shaded uncertainty bands, and dual axes are not SDK props. Use `recharts` directly ([libraries](references/libraries.md)); that canvas then exports to web formats only.
+- Import `./data/*.json` directly and index rows without casts: uniform rows (same length, same primitive per column) are typed as tuples, recursively. Cast only what JSON cannot prove (flat arrays, nullable or mixed columns, narrowing a string to a union).
+- Read `outline` `DATA` after every data rebuild before trusting a chart. A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
+- `outline --text` prints all visible text per page and starts with `TEXT CHANGES` against the previous run (no snapshot under `--page`/`--selector`). Proofread numbers and claims with it instead of screenshots: run once for a baseline, then after each data rebuild, and check every changed line against prose that quotes it.
+- `outline` `SIZE`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
+- Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only.

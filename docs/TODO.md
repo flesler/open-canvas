@@ -6,17 +6,15 @@
 
 ## Ideas from a data-heavy report (Dec 2026)
 
-Shipped: `generate --page all`, muted hidden-chart warnings under `--page`/`--selector`, and skill notes (jsonl data, tuple casts, theme colors for custom SVG, pie percent, recharts for non-SDK chart features). Already existed: jsonl imports, cut-off label and overlap checks in `outline`.
+Shipped: `generate --page all`, muted hidden-chart warnings under `--page`/`--selector`, skill notes, `verify` tuple-typed JSON imports and `LINT`, `outline` `DATA` (including the mixed-scale warning), `SIZE` and `--text`, the shim `/extend` subpath, `source --eject`, and `references/recipes.md` with `example/recipes.canvas.tsx`. Already existed: jsonl imports, cut-off label and overlap checks in `outline`.
 
 ### CLI / tooling (fits the parity mandate)
 
-- **Typed JSON tuples.** `import x from "./data/x.json"` widens tuples to `(string | number)[][]`, so every row needs `as unknown as [...]`. Option: `verify` generates a `.d.ts` per data file with tuple inference. Must not change what Cursor sees (`--formats cursor` inlines the data).
-- **Mixed-scale warning.** `outline` could warn when series in one chart differ by >20× in magnitude (usually two units on one axis).
 - **One-command rebuild.** Data canvases need script → data → verify → outline → PNG per page. A `generate --pre "cmd"` hook, or `open-canvas watch` that reruns on data changes.
 
 ### Needs SDK surface (blocked by parity)
 
-`cursor/canvas` must match Cursor's SDK and render about the same, so new props or exports would compile here and break in the IDE. These stay parked unless Cursor's SDK adds them; until then the answer is a direct `recharts` / `@mantine/charts` import (web formats only) or a pattern in the skill.
+`cursor/canvas` must match Cursor's SDK and render about the same, so new props or exports would compile here and break in the IDE. These stay parked unless Cursor's SDK adds them. Most are now covered for web formats by `@flesler/cursor-canvas-web/extend` plus `source --eject` and `references/recipes.md` (dense bars, markers, tone colors, legend, bands, dual axis, pie percent, interval cells). Still open: horizontal bar label width, reference line label collisions, formatting helpers, and row highlight semantics.
 
 - **Dense time-series bars.** One bar per event (240+ events) stacked by category, with a vertical event marker ("launch day") and a horizontal cap line, plus small outcome dots under bars. `BarChart` can't do 240 categories, x-axis markers, or per-bar annotations, so I hand-rolled ~90 lines of SVG. Candidate: `BarChart` `verticalMarkers` (index or category + label), `annotations` per category, and auto tick thinning for many categories.
 - **Theme color for a tone.** Hand-written SVG needs the same colors as `tone="success"` etc. Export `toneColor(theme, tone)` so custom SVG matches SDK charts and legends. Partly covered today by `useHostTheme().category` (in the SDK).

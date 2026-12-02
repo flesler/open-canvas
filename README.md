@@ -44,7 +44,7 @@ Installs agent guidance for authoring and exporting `.canvas.tsx` files with ope
 
 ## Author a `.canvas.tsx`
 
-One React file: charts, tables, callouts, forms — start from `cursor/canvas`. When the SDK is not enough, `verify` and `generate` also resolve bundled `@mantine/core`, `@mantine/hooks`, `@mantine/charts`, and `recharts` from the installed package (no extra install beside the canvas). Static data can live in sibling `./data/*` files. Saved toggles and form state can live in `<stem>.canvas.data.json` beside the canvas (same keys as `useCanvasState`).
+One React file: charts, tables, callouts, forms — start from `cursor/canvas`. When the SDK is not enough, `verify` and `generate` also resolve bundled `@mantine/core`, `@mantine/hooks`, `@mantine/charts`, and `recharts` from the installed package (no extra install beside the canvas), plus `@flesler/cursor-canvas-web/extend` (the chart wrapper internals). `open-canvas source --eject LineChart` copies an SDK wrapper beside the canvas so you can extend it with the same look; such canvases export to web formats only. Static data can live in sibling `./data/*` files. Saved toggles and form state can live in `<stem>.canvas.data.json` beside the canvas (same keys as `useCanvasState`).
 
 ```tsx
 import { Stack, H1, BarChart } from "cursor/canvas";
@@ -61,15 +61,16 @@ open-canvas verify path/to/report.canvas.tsx
 |Command|Purpose|
 |---|---|
 |`generate <canvas>`|HTML, PNG, PDF (default) into `./out`; browser console errors/warnings go to stderr|
-|`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--page`/`--selector` scope output like `generate`; `CONSOLE` lists React and browser errors/warnings|
-|`verify <canvas>`|Typecheck `cursor/canvas`, data imports, and bundled libraries|
+|`outline <canvas>`|Stdout: each PDF page's blocks with sizes, text problems, and page-height hints (no artifacts); `--page`/`--selector` scope output like `generate`; `DATA` checks chart props, `SIZE` reports HTML and data bytes, `CONSOLE` lists React and browser errors/warnings; `--text` prints visible text per page with a diff against the last run|
+|`verify <canvas>`|Typecheck `cursor/canvas`, data imports (JSON tuple rows typed as tuples), bundled libraries, and `@flesler/cursor-canvas-web/extend`; prints non-failing `LINT` warnings (`// open-canvas-ignore` silences a line)|
 |`source <name...>`|A `cursor/canvas` wrapper, plus the library component imported under the same name. A package lists its names or `.d.ts`|
+|`source --eject <Name...>`|Write each wrapper to `<-o dir or cwd>/<Name>.tsx` with imports pointed at `@flesler/cursor-canvas-web/extend`, ready to edit and import from a canvas (web formats only); `--force` overwrites|
 |`skill [dir]`|Print or install agent `SKILL.md`|
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
 
 |Flag|Default|
 |---|---|
-|`-o`, `--out`|`./out` beside the canvas|
+|`-o`, `--out`|`./out` beside the canvas (`source --eject`: the current directory)|
 |`-t`, `--theme`|`light` or `dark`|
 |`-f`, `--formats`|`html,png,pdf` — also `jpg`, `cursor`|
 |`-n`, `--name`|Output basename (default: canvas stem)|
@@ -80,6 +81,8 @@ open-canvas verify path/to/report.canvas.tsx
 |`--inline-state`|With `cursor`: embed `.canvas.data.json` in the emitted file|
 |`-q`, `--quiet`|No stdout on success (outputs at `{--out}/{--name or stem}.{ext}`)|
 |`--verify`|Typecheck before export (stderr: `canvas-sdk contract:` on success)|
+|`--text`|`outline` only: visible text per page, saved to `{--out}/{stem}.outline.txt`, led by `TEXT CHANGES` since the previous run|
+|`--force`|`source --eject` only: overwrite existing files|
 
 Exports read `.canvas.data.json` when present. Run a separate `generate` for the IDE file: `open-canvas generate path/to/x.canvas.tsx --formats cursor` (optionally `-o` / `-n` for `{dir}/{stem}.canvas.tsx`). `--formats cursor` inlines `./data/*`; add `--inline-state` to include saved UI state too.
 

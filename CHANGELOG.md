@@ -6,12 +6,22 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ##### Added
 - `generate --page all` writes one `<name>-p<n>` file per PDF page in each requested format.
+- `verify` types tuple-shaped JSON data imports as tuples (for example `[["2026-11-01", 3, 5]]` becomes `[string, number, number][]`), so `as unknown as` casts are no longer needed.
+- `verify` prints a `LINT` section of non-failing warnings: hard-coded colors, PieChart labels that already contain a percent, and unneeded `as unknown as` casts on JSON imports; silence a line with `// open-canvas-ignore`.
+- `outline` `DATA` section: per-chart series, value ranges, and null/NaN/undefined counts read from chart props, with ⚠ for bad values, all-zero series, single-category charts, length mismatches, and series more than 20x apart in scale.
+- `outline --text` prints all visible text per page in reading order, saves `<out>/<stem>.outline.txt`, and starts with a `TEXT CHANGES` diff against the previous run.
+- `outline` `SIZE` section: staged HTML size and bytes per inlined data import, with ⚠ when data is over half the HTML or over 1 MB.
+- `@flesler/cursor-canvas-web/extend` (chart wrapper internals such as `toneHex` and `useSeriesColor`) resolves in `verify`, `generate`, and `outline`; like library imports, it is web-only and rejected by `--formats cursor`.
+- `source --eject <Name...> [-o <dir>] [--force]` writes a `cursor/canvas` wrapper as an editable `<Name>.tsx` (default: current directory) with its internal imports pointed at `/extend`.
+- Agent skill `references/recipes.md`: event markers, uncertainty bands, a second Y axis, dense per-event bars, a custom legend, interval table cells, and chart gotchas; `example/recipes.canvas.tsx` implements each and runs in `test:smoke`.
 
 ##### Fixed
 - `--page` / `--selector` no longer report Recharts "width(0) and height(0)" warnings from charts they hid.
 
 ##### Changed
 - Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
+- Agent skill: `LINT`, `DATA`, `SIZE`, and `outline --text` in the verify loop and data-heavy notes; JSON rows without casts; links `recipes.md`, `/extend`, and `--eject`.
+- `--formats cursor` error for library imports now says they are web-only and to export html/png/pdf/jpg instead.
 
 ## [2.5.2]
 #### 2026-11-30
