@@ -15,7 +15,7 @@ type ChartRecord = {
   series?: Array<{ name?: unknown; data?: unknown[]; axis?: string }>;
   data?: Array<{ label?: unknown; value?: unknown }>;
   flags: { fill: boolean; donut: boolean; horizontal: boolean };
-  /** `file:line` of the chart's JSX, tagged by `chartSourcePlugin`. */
+  /** `file:line:col` of the chart's JSX, tagged by `chartSourcePlugin`. */
   src?: string
 }
 

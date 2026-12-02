@@ -6,7 +6,7 @@ const DATA_SERIES_SHOWN = 6
 /** Thinner bars read as hairlines: their heights can no longer be compared. */
 const MIN_BAR_PX = 3
 /** Mantine's dots are 8px across, so closer ones overlap. */
-const MIN_DOT_GAP_PX = 6
+export const MIN_DOT_GAP_PX = 6
 
 /** `3 categories · A 1–9 · B flat 2`: item count and per-series range from the chart's props. */
 export function chartSummary(c: ChartData): string {

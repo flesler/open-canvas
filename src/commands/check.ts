@@ -7,7 +7,7 @@ import { renderProblems } from '../outline/problems.js'
 import { diffTextLines, formatTextChanges, replaceTextSnapshot, textSnapshotPath } from '../outline/textSnapshot.js'
 import type { TextSnapshot } from '../outline/textSnapshot.js'
 import { isNarrowed } from '../render/index.js'
-import type { ChartData } from '../render/index.js'
+import type { ChartData, StagedOutline } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { parseSelectors } from '../util/index.js'
 import { formatCheck } from '../typecheck/report.js'
@@ -36,16 +36,25 @@ export default defineCommand({
 })
 
 async function executeCheck(opts: CheckInput): Promise<CheckResult> {
+  const { report } = await gatherCheck(opts)
+  return formatCheck(report, opts)
+}
+
+/** What `check` reports, plus the raw measurements `fix` plans its edits from. */
+export async function gatherCheck(opts: CheckInput): Promise<{ report: CheckReport; measure?: StagedOutline }> {
   if (opts.pre) {
     runPre(opts.pre)
   }
   const { errors, lint } = typecheckCanvas(opts.canvas)
   if (opts.fast) {
-    return formatCheck({ typeErrors: errors, lint }, opts)
+    return { report: { typeErrors: errors, lint } }
   }
+  let measure: StagedOutline | undefined
   let render: CheckReport['render']
   try {
-    const { measure, format, size } = await runOutline({ ...opts, text: true })
+    const outline = await runOutline({ ...opts, text: true })
+    const { format, size } = outline
+    measure = outline.measure
     const narrowed = isNarrowed({ selectors: parseSelectors(opts.selector), page: opts.page })
     const snapshot = narrowed ? undefined : textSnapshotPath(opts.canvas, opts.out)
     const current: TextSnapshot = { lines: measure.textLines ?? [], data: chartDataDigest(measure.charts) }
@@ -57,7 +66,7 @@ async function executeCheck(opts: CheckInput): Promise<CheckResult> {
   } catch (e) {
     render = { failed: e instanceof Error ? e.message : String(e) }
   }
-  return formatCheck({ typeErrors: errors, lint, render }, opts)
+  return { report: { typeErrors: errors, lint, render }, measure }
 }
 
 /** Nothing when the text is unchanged; `snapshot` is undefined under `--page`/`--selector`. */

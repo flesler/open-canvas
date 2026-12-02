@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+- New `fix` command: runs `check`, applies the edits it can determine on its own (value-label chart height, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels), then prints each edit and a fresh check. `--dry-run` lists the edits without writing; `--stage` runs `git add` on the files first, so `git diff` shows only the fixes. It skips canvases with type errors, reverts if its edits break types, and leaves everything else (computed props, spreads, templates) to you.
+- Canvases sharing an `out/` folder can be checked or generated at the same time: each builds in `out/_build/<name>/`. They used to overwrite each other's build, failing or measuring the wrong canvas.
 - `check` and `outline`:
   - Text cut with `text-overflow: ellipsis` is no longer reported as content wider than its box; a block child under the ellipsis, which browsers cut without a `…`, still is.
   - `NaN` in a line or area chart counts as a missing point (listed as skipped in DATA, drawn as 0 in Cursor) instead of a warning that could never be cleared.
@@ -14,7 +16,7 @@ All notable changes to this project will be documented in this file. Dates are d
   - `check --no-warns` prints only errors and counts the hidden warnings in the verdict (`OK · N warnings hidden`). Any boolean flag now accepts `--no-<flag>`.
   - Section headers and messages are shorter (`TEXT · N errors`, `LINT · N warnings`, `DATA · N warnings`), since agents read them on every run; rows are tab-separated instead of space-aligned.
   - Small SVG text names the exact fix: the `fontSize` to use, scaled for a viewBox drawn narrower than it is wide. The old chart hint (`showValues={false}` or more room) is gone.
-  - Chart lines in TEXT and DATA name the chart's JSX line (`line chart (x.canvas.tsx:47)`), for SDK and library charts in the canvas's own files, so the fix needs no search.
+  - Chart lines in TEXT and DATA name the chart's JSX line (`line chart (x.canvas.tsx:47:9)`), for SDK and library charts in the canvas's own files, so the fix needs no search.
   - Overlapping text inside a chart names the chart, and colliding value labels get the fix: `showValues={false}` or the chart height that parts them.
   - Cut-off y-axis ticks print one line per chart with the fix (move the unit from `valueSuffix` to the caption). With shim 2.1 the axis matches Cursor's fixed 48px gutter, so ticks that Cursor clips are now caught.
   - Tick labels of two different axes meeting at a chart's corner no longer count as overlapping text, and neither do text boxes overlapping by under 4px (glyph side bearings).

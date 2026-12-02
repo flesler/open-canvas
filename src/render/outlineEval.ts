@@ -27,12 +27,14 @@ export type MinFont = {
   drawnWidth?: number;
   /** Texts in this SVG painted under the minimum, and the largest authored fontSize among them. */
   smallCount?: number;
-  smallMaxFontSize?: number
+  smallMaxFontSize?: number;
+  /** `file:line:col` of the `<svg>` JSX in the canvas's own files. */
+  src?: string
 }
 
 export type TextChecks = {
   /** `chart`: the chart both texts sit in; `values`: both are value labels; `needPx`: chart height that separates them vertically. */
-  overlaps: Array<{ page: number; y: number; a: string; b: string; w: number; h: number; chart?: string; values?: boolean; needPx?: number }>;
+  overlaps: Array<{ page: number; y: number; a: string; b: string; w: number; h: number; chart?: string; values?: boolean; needPx?: number; src?: string }>;
   overlapsTotal: number;
   /** Cut-off y-axis ticks of one chart merge into one entry: `ticks` counts them, `text`/`px` are the worst, `fitPx` is the room they had. */
   clipped: Array<{ page: number; y: number; text: string; px: number; chart?: string; ticks?: number; fitPx?: number }>;
@@ -76,7 +78,7 @@ export type ChartData = {
   covered?: Array<{ label: string; on: string }>;
   /** Hash of the probed categories and series values, so `check` can tell the data changed. */
   digest?: string;
-  /** `file:line` of the chart's JSX in the canvas's own files. */
+  /** `file:line:col` of the chart's JSX in the canvas's own files. */
   src?: string
 }
 
@@ -191,7 +193,7 @@ export function outlineEval(opts: {
         smallMaxFontSize = Math.max(smallMaxFontSize, fontSize)
       }
       if (!min || size < min.px) {
-        min = { px: Math.round(size * 10) / 10, sample: clean(text, 24), fontSize: Math.round(fontSize * 10) / 10, ...scaled }
+        min = { px: Math.round(size * 10) / 10, sample: clean(text, 24), fontSize: Math.round(fontSize * 10) / 10, ...scaled, ...withSrc(svg.getAttribute('data-oc-src') ?? undefined) }
       }
     }
     return min && smallCount ? { ...min, smallCount, smallMaxFontSize: Math.round(smallMaxFontSize * 10) / 10 } : min
@@ -815,7 +817,7 @@ export function outlineEval(opts: {
     return host instanceof HTMLElement ? host : undefined
   }
 
-  /** `line chart "A, B" (x.canvas.tsx:42)` for text inside a chart. */
+  /** `line chart "A, B" (x.canvas.tsx:42:9)` for text inside a chart. */
   function chartName(el: Element): string | undefined {
     const host = chartBox(el)
     if (!host) {
@@ -839,6 +841,6 @@ export function outlineEval(opts: {
     const height = host.getBoundingClientRect().height
     const plot = host.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect().height || height
     const needPx = values && dy >= 2 && dy < labelH ? Math.ceil((height + plot * (labelH / dy - 1)) / 10) * 10 : undefined
-    return { chart: name, ...(values ? { values } : {}), ...(needPx ? { needPx } : {}) }
+    return { chart: name, ...withSrc(chartSource(host)), ...(values ? { values } : {}), ...(needPx ? { needPx } : {}) }
   }
 }

@@ -82,8 +82,13 @@ function formatSmall(m: CanvasOutline, pageNum: (p: number) => number): RenderPr
 function smallText(f: MinFont): string {
   const labels = (f.smallCount ?? 1) > 1 ? `${f.smallCount} labels down to ` : ''
   const scaled = f.scale && f.viewBoxWidth && f.drawnWidth
-  const need = scaled ? Math.ceil((SMALL_TEXT_PX / (f.scale ?? 1)) * 2) / 2 : SMALL_TEXT_PX
-  return `${labels}${f.px}px ("${f.sample}")${scaled ? `, viewBox drawn ×${f.scale}` : ''} → fontSize ≥ ${need}`
+  return `${labels}${f.px}px ("${f.sample}")${scaled ? `, viewBox drawn ×${f.scale}` : ''} → fontSize ≥ ${fontSizeNeeded(f)}`
+}
+
+/** The authored fontSize that paints at the floor, in half-pixel steps for a scaled viewBox. */
+export function fontSizeNeeded(f: MinFont): number {
+  const scaled = f.scale && f.viewBoxWidth && f.drawnWidth
+  return scaled ? Math.ceil((SMALL_TEXT_PX / (f.scale ?? 1)) * 2) / 2 : SMALL_TEXT_PX
 }
 
 /** Value labels can only part by dropping them or giving the plot room; other text moves in the layout. */

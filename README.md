@@ -6,12 +6,14 @@ Web rendering uses the Mantine shim: **[cursor-canvas-web](https://github.com/fl
 
 ## Agent loop
 
-1. **`check`** — types, `LINT`, then render problems (`TEXT`, `SMALL TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`). Fix every error before you ship pixels.
-2. **Fix** — `TEXT` (unreadable labels, overflow), `DATA ⚠` (chart series vs imports), and `LINT` unless silenced with `// open-canvas-ignore`.
-3. **`generate`** — HTML, PNG, PDF (default) into `./out` once `check` is clean.
+1. **`check`** — types, `LINT`, then render problems (`TEXT`, `SMALL TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`), ending in `OK` or `E errors, W warnings`. Each problem names its `file:line` and the fix.
+2. **`fix`** — applies the fixes `check` can determine on its own, in place, then prints each edit and a fresh check. Add `--stage` in a git repo to `git add` the files first, so `git diff` shows only the fixes.
+3. **Edit by hand** — whatever `fix` left: rerun `check` after each change until it prints `OK`.
+4. **`generate`** — HTML, PNG, PDF (default) into `./out`.
 
 ```bash
 npx @flesler/open-canvas check example/agent-report.canvas.tsx
+npx @flesler/open-canvas fix example/agent-report.canvas.tsx
 npx @flesler/open-canvas generate example/agent-report.canvas.tsx
 ```
 
@@ -25,6 +27,7 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 |---|---|
 |`check <canvas>`|Full gate: optional `--pre`, then `TYPES` + `LINT`, then render problems and `TEXT CHANGES` snapshot. Exits `1` on errors (`TEXT`, types, console errors, failed render/`--pre`).|
 |`check --fast <canvas>`|Types + `LINT` only (no render)|
+|`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
 |`generate <canvas>`|Export artifacts; browser console errors/warnings go to stderr|
 |`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints|
 
@@ -76,7 +79,7 @@ await openCanvas.generate({ canvas: 'report.canvas.tsx', formats: ['html', 'png'
 const { text, errors } = await openCanvas.check({ canvas: 'report.canvas.tsx', fast: true })
 ```
 
-Same handlers as the CLI (`generate`, `check`, `outline`, `skill`, `vendorPath`): return values on success, throw on failure (`check` resolves to `{ text, errors, warnings }`; `fast: true` skips the render). Types ship in `dist/index.d.ts`.
+Same handlers as the CLI (`generate`, `check`, `fix`, `outline`, `skill`, `vendorPath`): return values on success, throw on failure (`check` resolves to `{ text, errors, warnings }`; `fast: true` skips the render). Types ship in `dist/index.d.ts`.
 
 ### Agent skill
 

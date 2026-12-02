@@ -1,6 +1,7 @@
 import { createCli, t } from 'trpc-cli'
 import { formatCanvasSdkContractLine } from './canvas/sdkContract.js'
 import checkCommand from './commands/check.js'
+import fixCommand from './commands/fix.js'
 import generateCommand from './commands/generate.js'
 import outlineCommand from './commands/outline.js'
 import skillCommand from './commands/skill.js'
@@ -52,6 +53,18 @@ const cliRouter = t.router({
         process.exit(1)
       }
     }),
+  fix: t.procedure
+    .meta(fixCommand.meta)
+    .input(fixCommand.input)
+    .handler(async ({ input }) => {
+      const result = await fixCommand.run(input)
+      await new Promise<void>((resolve) => {
+        process.stdout.write(`${result.text}\n`, () => resolve())
+      })
+      if (result.errors) {
+        process.exit(1)
+      }
+    }),
   outline: t.procedure
     .meta(outlineCommand.meta)
     .input(outlineCommand.input)
@@ -78,6 +91,7 @@ const commandInputs = {
   skill: skillCommand.input,
   source: sourceCommand.input,
   check: checkCommand.input,
+  fix: fixCommand.input,
   outline: outlineCommand.input,
   generate: generateCommand.input,
 }
