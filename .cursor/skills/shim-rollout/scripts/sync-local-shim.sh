@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Build @flesler/cursor-canvas-web and copy dist into open-canvas node_modules (local dev).
+# Build @flesler/cursor-canvas-web and copy dist plus its shipped src/ dirs into open-canvas node_modules (local dev).
 set -euo pipefail
 
 OPEN_CANVAS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 SHIM_ROOT="${CURSOR_CANVAS_WEB_ROOT:-$OPEN_CANVAS_ROOT/../cursor-canvas-web}"
 SHIM_PKG="$OPEN_CANVAS_ROOT/node_modules/@flesler/cursor-canvas-web"
 TARGET="$SHIM_PKG/dist"
-VENDOR_SRC="$SHIM_ROOT/src/vendor"
-VENDOR_DST="$SHIM_PKG/src/vendor"
 DRY_RUN=0
 
 usage() {
@@ -56,9 +54,12 @@ fi
 mkdir -p "$TARGET"
 cp -a "$SHIM_ROOT/dist/." "$TARGET/"
 cp "$SHIM_ROOT/package.json" "$SHIM_PKG/package.json"
-if [[ -d "$VENDOR_SRC" ]]; then
-  rm -rf "$VENDOR_DST"
-  cp -a "$VENDOR_SRC" "$VENDOR_DST"
-  echo "synced src/vendor -> $VENDOR_DST"
-fi
+for dir in $(cd "$SHIM_ROOT" && node -p "require('./package.json').files.filter(f => f.startsWith('src/')).join(' ')"); do
+  if [[ -d "$SHIM_ROOT/$dir" ]]; then
+    rm -rf "${SHIM_PKG:?}/$dir"
+    mkdir -p "$(dirname "$SHIM_PKG/$dir")"
+    cp -a "$SHIM_ROOT/$dir" "$SHIM_PKG/$dir"
+    echo "synced $dir -> $SHIM_PKG/$dir"
+  fi
+done
 echo "synced shim dist -> $TARGET"
