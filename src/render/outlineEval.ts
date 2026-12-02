@@ -36,7 +36,9 @@ export type SeriesStats = {
   undefs: number;
   /** Values that are not numbers at all, e.g. numeric strings. */
   others: number;
-  otherSample?: string
+  otherSample?: string;
+  /** Value axis other than the default one (library charts with a second Y axis). */
+  axis?: string
 }
 
 export type ChartData = {
@@ -428,7 +430,7 @@ export function outlineEval(opts: {
     type Rec = {
       type: string;
       categories?: unknown[];
-      series?: Array<{ name?: unknown; data?: unknown[] }>;
+      series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
       data?: Array<{ label?: unknown; value?: unknown }>;
       flags: { fill: boolean; donut: boolean; horizontal: boolean }
     }
@@ -446,6 +448,10 @@ export function outlineEval(opts: {
           s.nulls += 1
         } else if (v === undefined) {
           s.undefs += 1
+        } else if (Array.isArray(v) && v.length && v.every(x => typeof x === 'number' && Number.isFinite(x))) {
+          // A range value such as an uncertainty band's [low, high].
+          s.min = Math.min(s.min ?? Infinity, ...v)
+          s.max = Math.max(s.max ?? -Infinity, ...v)
         } else if (typeof v !== 'number') {
           s.others += 1
           s.otherSample ??= clean(JSON.stringify(v), 16)
@@ -463,9 +469,11 @@ export function outlineEval(opts: {
       .map(el => (el.classList.contains('mantine-Card-root') ? (el.children.length > 1 ? el.firstElementChild : null) : el))
       .filter((el): el is Element => el !== null && visible(el))
     const out: ChartData[] = []
+    const recorded = (el: Element | null | undefined) => (el ? store[el.getAttribute(probe.attr) ?? ''] : undefined)
     for (const el of host.querySelectorAll(`[${probe.attr}]`)) {
-      const rec = store[el.getAttribute(probe.attr) ?? '']
-      if (!rec || !visible(el)) {
+      const rec = recorded(el)
+      // One visible chart is often probed at several layers (SDK → Mantine → recharts); keep the outermost.
+      if (!rec || !visible(el) || recorded(el.parentElement?.closest(`[${probe.attr}]`))) {
         continue
       }
       const before = labels.filter(l => !l.contains(el) && l.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -475,15 +483,22 @@ export function outlineEval(opts: {
         ? (flags.donut ? 'donut chart' : 'pie chart')
         : type === 'line'
           ? (flags.fill ? 'area chart' : 'line chart')
-          : (flags.horizontal ? 'horizontal bar chart' : 'bar chart')
+          : type === 'bar'
+            ? (flags.horizontal ? 'horizontal bar chart' : 'bar chart')
+            : `${type} chart`
       const series = type === 'pie'
         ? [stats('', Array.isArray(rec.data) ? rec.data.map(d => d?.value) : [])]
-        : (Array.isArray(rec.series) ? rec.series : []).map((s, i) => stats(clean(String(s?.name ?? `series ${i + 1}`), 32), Array.isArray(s?.data) ? s.data : []))
+        : (Array.isArray(rec.series) ? rec.series : []).map((s, i) => ({
+          ...stats(clean(String(s?.name ?? `series ${i + 1}`), 32), Array.isArray(s?.data) ? s.data : []),
+          ...(typeof s?.axis === 'string' ? { axis: s.axis } : {}),
+        }))
       out.push({
         ...place(el.getBoundingClientRect()),
         kind,
         label: head ? clean(textOf(head)) : '',
-        categories: type === 'pie' ? series[0].count : Array.isArray(rec.categories) ? rec.categories.length : 0,
+        categories: type === 'pie' || type === 'scatter'
+          ? series.reduce((sum, s) => sum + s.count, 0)
+          : Array.isArray(rec.categories) ? rec.categories.length : 0,
         series,
       })
     }

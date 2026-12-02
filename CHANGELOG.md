@@ -23,6 +23,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
 - Agent skill: `LINT`, `DATA`, `SIZE`, and `outline --text` in the verify loop and data-heavy notes; JSON rows without casts; links `recipes.md`, `/extend`, and `--eject`.
 - Agent skill: the verify loop starts with `check` (with `--pre` for data scripts); per-page PNG review stays the visual step.
+- `outline` `DATA` also reads ejected wrappers and direct `@mantine/charts` (Line, Bar, Area, Composite, Pie, Donut, Scatter, Sparkline) and `recharts` (Line, Bar, Area, Composed, Pie, Scatter) charts, listing each visible chart once; range values such as `[low, high]` count as numbers, and the mixed-scale warning compares series per Y axis. Outline build only; `generate` output is unchanged.
 - `--formats cursor` error for library imports now says they are web-only and to export html/png/pdf/jpg instead.
 
 ## [2.5.2]

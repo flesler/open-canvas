@@ -58,7 +58,7 @@ Data-driven canvases (`./data/*` built by a script): pass the script as `check -
 ## Data-heavy reports
 
 - Import `./data/*.json` directly and index rows without casts: uniform rows (same length, same primitive per column) are typed as tuples, recursively. Cast only what JSON cannot prove (flat arrays, nullable or mixed columns, narrowing a string to a union).
-- Read `outline` `DATA` after every data rebuild before trusting a chart. A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
+- Read `outline` `DATA` after every data rebuild before trusting a chart (SDK, ejected, `@mantine/charts` and `recharts` charts, each once). A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
 - `outline --text` prints all visible text per page and starts with `TEXT CHANGES` against the previous run (no snapshot under `--page`/`--selector`). Proofread numbers and claims with it instead of screenshots: run once for a baseline, then after each data rebuild, and check every changed line against prose that quotes it.
 - `outline` `SIZE`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
 - Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only.

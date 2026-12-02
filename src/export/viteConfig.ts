@@ -45,7 +45,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       canvasStateSeedPlugin(absCanvas, input.canvasState),
       react(),
       dataImportsPlugin(),
-      ...(input.chartProbe ? [chartProbePlugin(shimEntry)] : []),
+      ...(input.chartProbe ? [chartProbePlugin(shimEntry, canvasAlias)] : []),
       htmlTitlePlugin(input.title),
       exportShellThemePlugin(input.theme),
       ...(input.onDataImports ? [dataImportSizesPlugin(input.onDataImports)] : []),
@@ -58,10 +58,13 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       ...(input.reactDev ? { 'process.env.NODE_ENV': JSON.stringify('development') } : {}),
     },
     resolve: {
-      alias: viteResolveAliases(
-        input.chartProbe ? { ...canvasAlias, 'cursor/canvas': CHART_PROBE_ID } : canvasAlias,
-        input.reactDev,
-      ),
+      alias: [
+        ...(input.chartProbe ? LIBRARY_CHART_PROBE_ALIASES : []),
+        ...viteResolveAliases(
+          input.chartProbe ? { ...canvasAlias, 'cursor/canvas': CHART_PROBE_ID } : canvasAlias,
+          input.reactDev,
+        ),
+      ],
       modules: canvasResolve.modules,
     } as UserConfig['resolve'],
     server: {
@@ -201,14 +204,35 @@ function dataImportSizesPlugin(report: (sizes: DataImportSize[]) => void): Plugi
 
 const CHART_PROBE_ID = 'virtual:open-canvas/chart-probe'
 const CHART_PROBE_RESOLVED = `\0${CHART_PROBE_ID}`
+/** Probed library entry per bare import, and the `src/shell/chartProbe.ts` export that wraps it. */
+const LIBRARY_CHART_PROBES = [
+  { spec: '@mantine/charts', find: /^@mantine\/charts$/, wrap: 'probeMantineCharts', names: ['LineChart', 'BarChart', 'AreaChart', 'CompositeChart', 'PieChart', 'DonutChart', 'ScatterChart', 'Sparkline'] },
+  { spec: 'recharts', find: /^recharts$/, wrap: 'probeRecharts', names: ['LineChart', 'BarChart', 'AreaChart', 'ComposedChart', 'PieChart', 'ScatterChart'], reads: ['Line', 'Bar', 'Area', 'Scatter', 'Pie', 'XAxis', 'YAxis'] },
+].map(p => ({ reads: [], ...p, id: `${CHART_PROBE_ID}/${p.spec}` }))
+/** Exact matches only, ahead of the package aliases, so `@mantine/charts/styles.css` still resolves. */
+const LIBRARY_CHART_PROBE_ALIASES = LIBRARY_CHART_PROBES.map(p => ({ find: p.find, replacement: p.id }))
 
 /**
  * `cursor/canvas` with BarChart/LineChart/PieChart wrapped to record their data props under a
  * `useId` key and tag their host div with it (the shim forwards `data-*` props to that div).
+ * Bare `@mantine/charts` and `recharts` imports (canvas, ejected wrappers, and the shim itself) get
+ * the same probe from `src/shell/chartProbe.ts`; `outlineEval` keeps only the outermost chart.
  */
-function chartProbePlugin(shimEntry: string): Plugin {
+function chartProbePlugin(shimEntry: string, canvasAlias: Record<string, string>): Plugin {
   const shim = JSON.stringify(shimEntry)
   const { global, attr } = CHART_PROBE
+  const probeModule = JSON.stringify(pathInPkg('src', 'shell', 'chartProbe.ts'))
+  const libraries = new Map(LIBRARY_CHART_PROBES.map((p) => {
+    const real = JSON.stringify(canvasAlias[p.spec])
+    // Static member reads only: indexing the namespace by name would keep the whole library in the bundle.
+    const used = [...p.names, ...p.reads].map(n => `${n}: lib.${n}`).join(', ')
+    return [`\0${p.id}`, [
+      `import * as lib from ${real}`,
+      `import { ${p.wrap} } from ${probeModule}`,
+      `export * from ${real}`,
+      `export const { ${p.names.join(', ')} } = ${p.wrap}({ ${used} }, ${JSON.stringify(CHART_PROBE)})`,
+    ].join('\n')] as [string, string]
+  }))
   const code = [
     'import { createElement, useId } from \'react\'',
     `import * as shim from ${shim}`,
@@ -230,10 +254,13 @@ function chartProbePlugin(shimEntry: string): Plugin {
   return {
     name: 'canvas-chart-probe',
     resolveId(id) {
-      return id === CHART_PROBE_ID ? CHART_PROBE_RESOLVED : undefined
+      if (id === CHART_PROBE_ID) {
+        return CHART_PROBE_RESOLVED
+      }
+      return libraries.has(`\0${id}`) ? `\0${id}` : undefined
     },
     load(id) {
-      return id === CHART_PROBE_RESOLVED ? code : undefined
+      return id === CHART_PROBE_RESOLVED ? code : libraries.get(id)
     },
   }
 }

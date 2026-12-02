@@ -510,6 +510,55 @@ describe('outlineEval charts', () => {
     await page.close()
   })
 
+  it('keeps only the outermost probed chart and reads range values, scatter points, and axes', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body style="margin:0">
+        <div id="root">
+          <h2>Band</h2>
+          <div data-oc-chart="sdk" style="height:100px"><div data-oc-chart="mantine"><div data-oc-chart="recharts" style="height:90px"></div></div></div>
+          <div data-oc-chart="scatter" style="height:50px"></div>
+        </div>
+      </body>
+    `)
+    await page.evaluate(() => {
+      const flags = { fill: false, donut: false, horizontal: false }
+      Object.assign(window, {
+        __ocCharts: {
+          sdk: { type: 'composed', categories: ['a', 'b'], series: [{ name: 'range', data: [[1, 4], [2, 9]] }, { name: 'n', data: [3, 5], axis: 'right' }], flags },
+          mantine: { type: 'line', categories: [], series: [], flags },
+          recharts: { type: 'line', categories: [], series: [], flags },
+          scatter: { type: 'scatter', series: [{ name: 'S', data: [1, 2, 3] }, { name: 'T', data: [4] }], flags },
+        },
+      })
+    })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const { charts } = await page.evaluate(outlineEval, { bounds: [0, height], pageTopPadPx: 0, maxNodes: 100, slackPx: 80, smallTextPx: 9, chartProbe: CHART_PROBE })
+    const clean = { nulls: 0, nans: 0, undefs: 0, others: 0 }
+    expect(charts).toEqual([
+      {
+        page: 1,
+        y: expect.any(Number),
+        kind: 'composed chart',
+        label: 'Band',
+        categories: 2,
+        series: [
+          { name: 'range', count: 2, min: 1, max: 9, ...clean },
+          { name: 'n', count: 2, min: 3, max: 5, ...clean, axis: 'right' },
+        ],
+      },
+      {
+        page: 1,
+        y: expect.any(Number),
+        kind: 'scatter chart',
+        label: 'Band',
+        categories: 4,
+        series: [{ name: 'S', count: 3, min: 1, max: 3, ...clean }, { name: 'T', count: 1, min: 4, max: 4, ...clean }],
+      },
+    ])
+    await page.close()
+  })
+
   it('returns no chart data without the probe', async () => {
     const page = await browser.newPage()
     await page.setContent('<body><div id="root"><p>x</p></div></body>')

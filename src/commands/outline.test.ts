@@ -192,6 +192,18 @@ describe('outline', () => {
     expect(text).not.toContain('⚠')
   })
 
+  it('compares scales per value axis and counts scatter points without category alignment', () => {
+    const text = formatOutline(outline({
+      charts: [
+        chart({ kind: 'line chart', series: [series({ name: 'Latency', max: 300 }), series({ name: 'Deploys', max: 12, axis: 'right' })] }),
+        chart({ kind: 'scatter chart', categories: 5, series: [series({ name: 'S', count: 3 }), series({ name: 'T', count: 2 })] }),
+      ],
+    }), opts)
+    expect(text).toContain('line chart "Deploys" · 3 categories · Latency 1–300 · Deploys 1–12 (right axis)')
+    expect(text).toContain('scatter chart "Deploys" · 5 points · S 1–9 · T 1–9')
+    expect(text).not.toContain('⚠')
+  })
+
   const textLines = [
     { page: 1, text: 'Report' },
     { page: 1, text: 'Signups rose to 4.6 per 1,000 visits.' },

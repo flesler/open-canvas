@@ -242,6 +242,25 @@ describe('buildExportViteConfig', () => {
     expect(code).toContain('"data-oc-chart": id')
   })
 
+  it('chartProbe routes bare @mantine/charts and recharts imports through probe modules', () => {
+    const plainAlias = buildExportViteConfig(defaultInput()).resolve?.alias as Array<{ find: string | RegExp; replacement: string }>
+    const config = buildExportViteConfig(defaultInput({ chartProbe: true }))
+    const alias = config.resolve?.alias as Array<{ find: string | RegExp; replacement: string }>
+    const plugin = pluginNamed(config, 'canvas-chart-probe')
+    for (const [spec, wrap] of [['@mantine/charts', 'probeMantineCharts'], ['recharts', 'probeRecharts']] as const) {
+      const real = plainAlias.find(a => a.find === spec)?.replacement ?? ''
+      const probe = alias.find(a => a.find instanceof RegExp && a.find.test(spec))
+      expect(probe?.find instanceof RegExp && probe.find.test(`${spec}/styles.css`)).toBe(false)
+      expect(alias.indexOf(probe!)).toBeLessThan(alias.findIndex(a => a.find === spec))
+      const resolved = (plugin.resolveId as (id: string) => string | undefined)(probe!.replacement)
+      const code = (plugin.load as (id: string) => string | undefined)(resolved ?? '') ?? ''
+      expect(code).toContain(`export * from ${JSON.stringify(real)}`)
+      expect(code).toContain(`} = ${wrap}({ LineChart: lib.LineChart, BarChart: lib.BarChart`)
+      expect(code).toContain(JSON.stringify(pathInPkg('src', 'shell', 'chartProbe.ts')))
+    }
+    expect(plainAlias.some(a => a.find instanceof RegExp)).toBe(false)
+  })
+
   it('reports bundled data import sizes only when asked', () => {
     expect(flattenPlugins(buildExportViteConfig(defaultInput()).plugins).map(p => p.name)).not.toContain('canvas-data-import-sizes')
     let sizes: Array<{ file: string; bytes: number }> = []

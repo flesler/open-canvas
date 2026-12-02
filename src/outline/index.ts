@@ -419,10 +419,9 @@ function formatData(charts: ChartData[], pageNum: (p: number) => number): NonNul
   const flagged: string[] = []
   let warnings = 0
   for (const c of charts) {
-    const count = isPie(c)
-      ? `${c.categories} slice${c.categories === 1 ? '' : 's'}`
-      : `${c.categories} categor${c.categories === 1 ? 'y' : 'ies'}`
-    const shown = c.series.slice(0, DATA_SERIES_SHOWN).map(s => [s.name, range(s)].filter(Boolean).join(' '))
+    const [one, many] = itemNames(c)
+    const count = `${c.categories} ${c.categories === 1 ? one : many}`
+    const shown = c.series.slice(0, DATA_SERIES_SHOWN).map(s => [s.name, range(s), s.axis && `(${s.axis} axis)`].filter(Boolean).join(' '))
     if (c.series.length > DATA_SERIES_SHOWN) {
       shown.push(`+${c.series.length - DATA_SERIES_SHOWN} more series`)
     }
@@ -456,14 +455,20 @@ function isPie(c: ChartData): boolean {
   return c.kind === 'pie chart' || c.kind === 'donut chart'
 }
 
+/** What a chart's `categories` count: pie slices, scatter points, or category-axis values. */
+function itemNames(c: ChartData): [string, string] {
+  return isPie(c) ? ['slice', 'slices'] : c.kind === 'scatter chart' ? ['point', 'points'] : ['category', 'categories']
+}
+
 function chartWarnings(c: ChartData): string[] {
   const out: string[] = []
   const pie = isPie(c)
+  const [one, many] = itemNames(c)
   const named = (s: SeriesStats) => (s.name ? `"${s.name}"` : 'data')
   if (!c.categories) {
-    out.push(`no ${pie ? 'slices' : 'categories'}: the chart draws empty (check the data import or filter)`)
+    out.push(`no ${many}: the chart draws empty (check the data import or filter)`)
   } else if (c.categories === 1) {
-    out.push(`one ${pie ? 'slice' : 'category'} only: a single value reads better as a Stat, or the data is filtered too hard`)
+    out.push(`one ${one} only: a single value reads better as a Stat, or the data is filtered too hard`)
   }
   for (const s of c.series) {
     const bad = [
@@ -477,23 +482,26 @@ function chartWarnings(c: ChartData): string[] {
     if (s.others) {
       out.push(`${named(s)} has ${s.others} non-number value${s.others === 1 ? '' : 's'} like ${s.otherSample}: chart data must be numbers`)
     }
-    if (!pie && c.categories && s.count !== c.categories) {
+    if (many === 'categories' && c.categories && s.count !== c.categories) {
       out.push(`${named(s)} has ${s.count} values for ${c.categories} categories: data aligns by index with categories`)
     }
     if (s.min === 0 && s.max === 0) {
       out.push(`${named(s)} is all zeros: empty filter, wrong field, or wrong unit?`)
     }
   }
-  const scaled = c.series
-    .map(s => ({ s, mag: Math.max(Math.abs(s.min ?? 0), Math.abs(s.max ?? 0)) }))
-    .filter(x => x.mag > 0)
-    .sort((a, b) => b.mag - a.mag)
-  if (!pie && scaled.length > 1) {
-    const big = scaled[0]
-    const small = scaled[scaled.length - 1]
-    const ratio = big.mag / small.mag
-    if (ratio > MIXED_SCALE_RATIO) {
-      out.push(`series differ ${Math.round(ratio)}× in scale (${named(big.s)} up to ${num(big.mag)}, ${named(small.s)} up to ${num(small.mag)}): two units on one axis? split the chart or normalize`)
+  for (const axis of new Set(c.series.map(s => s.axis))) {
+    const scaled = c.series
+      .filter(s => s.axis === axis)
+      .map(s => ({ s, mag: Math.max(Math.abs(s.min ?? 0), Math.abs(s.max ?? 0)) }))
+      .filter(x => x.mag > 0)
+      .sort((a, b) => b.mag - a.mag)
+    if (!pie && scaled.length > 1) {
+      const big = scaled[0]
+      const small = scaled[scaled.length - 1]
+      const ratio = big.mag / small.mag
+      if (ratio > MIXED_SCALE_RATIO) {
+        out.push(`series differ ${Math.round(ratio)}× in scale (${named(big.s)} up to ${num(big.mag)}, ${named(small.s)} up to ${num(small.mag)}): two units on one axis? split the chart or normalize`)
+      }
     }
   }
   return out
