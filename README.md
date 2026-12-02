@@ -106,6 +106,13 @@ Additional CLI commands:
 
 Theme in canvas code: `useHostTheme()` — same hook in Cursor and in export. Use `generate --theme` / `--brand` for a fixed light/dark or Cursor/Grok look in png/html/pdf.
 
+**Live example:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html)
+
+<p>
+  <img src="docs/showcase-light.png" alt="Showcase (light)" width="49%" />
+  <img src="docs/showcase-dark.png" alt="Showcase (dark)" width="49%" />
+</p>
+
 ## License
 
 MIT — [LICENSE](LICENSE).
