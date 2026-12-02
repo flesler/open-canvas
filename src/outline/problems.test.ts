@@ -173,7 +173,7 @@ describe('renderProblems', () => {
     const { data } = renderProblems(measured({
       charts: [
         chart({ label: 'Roomy', barPx: 12, dotGapPx: 14 }),
-        chart({ label: 'Dense', barPx: 0.9 }),
+        chart({ label: 'Dense', barPx: 0.9, src: 'x.canvas.tsx:12' }),
         chart({ kind: 'line chart', label: 'Dots', dotGapPx: 2.8 }),
         chart({ kind: 'line chart', label: 'Ref', covered: [{ label: 'old rule, 184', on: 'the "Rate" line' }] }),
       ],
@@ -181,6 +181,7 @@ describe('renderProblems', () => {
     const out = data.lines.join('\n')
     expect(data.warnings).toBe(3)
     expect(out).not.toContain('Roomy')
+    expect(out).toContain('bar chart "Dense" (x.canvas.tsx:12) · 3 categories')
     expect(out).toContain('⚠ bars are 0.9px thick: aggregate, split, or use a LineChart')
     expect(out).toContain('⚠ dots 2.8px apart smear together')
     expect(out).toContain('⚠ reference label "old rule, 184" is crossed by the "Rate" line')

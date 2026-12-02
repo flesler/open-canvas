@@ -14,7 +14,9 @@ type ChartRecord = {
   /** `axis`: a value axis other than the default one. */
   series?: Array<{ name?: unknown; data?: unknown[]; axis?: string }>;
   data?: Array<{ label?: unknown; value?: unknown }>;
-  flags: { fill: boolean; donut: boolean; horizontal: boolean }
+  flags: { fill: boolean; donut: boolean; horizontal: boolean };
+  /** `file:line` of the chart's JSX, tagged by `chartSourcePlugin`. */
+  src?: string
 }
 
 type Row = Record<string, unknown>
@@ -41,7 +43,8 @@ function probe(Chart: unknown, target: ChartProbeTarget, read: Read): unknown {
   function Probed(props: Props) {
     const id = useId()
     const store = ((globalThis as Record<string, unknown>)[target.global] ??= {}) as Record<string, ChartRecord>
-    store[id] = read(props)
+    const src = props['data-oc-src']
+    store[id] = { ...read(props), ...(typeof src === 'string' ? { src } : {}) }
     const userRef = props.ref
     // Keeps an id already on the element: the outer probe (e.g. a `cursor/canvas` host) wins.
     const ref = useCallback((el: Element | null) => {

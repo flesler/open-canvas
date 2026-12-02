@@ -75,7 +75,9 @@ export type ChartData = {
   /** Bare reference-line labels (no chip behind them) that a series line or a bar runs through. */
   covered?: Array<{ label: string; on: string }>;
   /** Hash of the probed categories and series values, so `check` can tell the data changed. */
-  digest?: string
+  digest?: string;
+  /** `file:line` of the chart's JSX in the canvas's own files. */
+  src?: string
 }
 
 /** One line of visible text in reading order (`outline --text`). */
@@ -575,9 +577,37 @@ export function outlineEval(opts: {
         ...(gaps.length && { dotGapPx: Math.round(Math.min(...gaps) * 10) / 10 }),
         ...(covers.length && { covered: covers }),
         digest: digest([rec.categories, rec.series, rec.data]),
+        ...withSrc(chartSource(el)),
       })
     }
     return out
+  }
+
+  function withSrc(src: string | undefined) {
+    return src ? { src } : {}
+  }
+
+  /** The nearest probed chart around (or else inside) `el` that knows its JSX line. */
+  function chartSource(el: Element): string | undefined {
+    const probe = opts.chartProbe
+    const store = probe && (window as unknown as Record<string, Record<string, { src?: string }> | undefined>)[probe.global]
+    if (!probe || !store) {
+      return undefined
+    }
+    const srcOf = (e: Element) => store[e.getAttribute(probe.attr) ?? '']?.src
+    for (let e = el.closest(`[${probe.attr}]`); e; e = e.parentElement?.closest(`[${probe.attr}]`) ?? null) {
+      const src = srcOf(e)
+      if (src) {
+        return src
+      }
+    }
+    for (const e of el.querySelectorAll(`[${probe.attr}]`)) {
+      const src = srcOf(e)
+      if (src) {
+        return src
+      }
+    }
+    return undefined
   }
 
   /**
@@ -702,9 +732,7 @@ export function outlineEval(opts: {
           continue
         }
         if (axis) {
-          const host = axis.closest('[class*="recharts-responsive-container"]')
-          const d = host instanceof HTMLElement ? chart(host) : undefined
-          const entry = { ...place(rect), text, px: Math.round(out), chart: d ? `${d.kind}${d.label ? ` "${d.label}"` : ''}` : 'chart', ticks: 1, fitPx: Math.round(rect.width - out) }
+          const entry = { ...place(rect), text, px: Math.round(out), chart: chartName(axis) ?? 'chart', ticks: 1, fitPx: Math.round(rect.width - out) }
           tickAxes.set(axis, entry)
           clippedTotal += 1
           if (clipped.length < LIST_MAX) {
@@ -714,7 +742,8 @@ export function outlineEval(opts: {
         }
         clippedTotal += 1
         if (clipped.length < LIST_MAX) {
-          clipped.push({ ...place(rect), text, px: Math.round(out) })
+          const inChart = chartName(t)
+          clipped.push({ ...place(rect), text, px: Math.round(out), ...(inChart ? { chart: inChart } : {}) })
         }
       }
     }
@@ -781,13 +810,28 @@ export function outlineEval(opts: {
     return { overlaps, overlapsTotal, clipped, clippedTotal, overflow }
   }
 
-  function chartOverlap(a: { t: number; b: number; owner: Element }, b: { t: number; b: number; owner: Element }) {
-    const box = (o: Element) => o.closest('[class*="recharts-responsive-container"]')
-    const host = box(a.owner)
-    if (!(host instanceof HTMLElement) || host !== box(b.owner)) {
-      return {}
+  function chartBox(el: Element): HTMLElement | undefined {
+    const host = el.closest('[class*="recharts-responsive-container"]')
+    return host instanceof HTMLElement ? host : undefined
+  }
+
+  /** `line chart "A, B" (x.canvas.tsx:42)` for text inside a chart. */
+  function chartName(el: Element): string | undefined {
+    const host = chartBox(el)
+    if (!host) {
+      return undefined
     }
     const d = chart(host)
+    const src = chartSource(host)
+    return `${d.kind}${d.label ? ` "${d.label}"` : ''}${src ? ` (${src})` : ''}`
+  }
+
+  function chartOverlap(a: { t: number; b: number; owner: Element }, b: { t: number; b: number; owner: Element }) {
+    const host = chartBox(a.owner)
+    const name = chartName(a.owner)
+    if (!host || !name || host !== chartBox(b.owner)) {
+      return {}
+    }
     const values = Boolean(a.owner.closest('.recharts-label-list') && b.owner.closest('.recharts-label-list'))
     // Label gaps grow with the plot area, not the axes and legend; side-by-side labels (no vertical gap) need width, not height.
     const dy = Math.abs((a.t + a.b) / 2 - (b.t + b.b) / 2)
@@ -795,6 +839,6 @@ export function outlineEval(opts: {
     const height = host.getBoundingClientRect().height
     const plot = host.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect().height || height
     const needPx = values && dy >= 2 && dy < labelH ? Math.ceil((height + plot * (labelH / dy - 1)) / 10) * 10 : undefined
-    return { chart: `${d.kind}${d.label ? ` "${d.label}"` : ''}`, ...(values ? { values } : {}), ...(needPx ? { needPx } : {}) }
+    return { chart: name, ...(values ? { values } : {}), ...(needPx ? { needPx } : {}) }
   }
 }

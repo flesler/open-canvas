@@ -42,6 +42,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   return {
     base: input.basePath ?? './',
     plugins: [
+      ...(input.chartProbe ? [chartSourcePlugin()] : []),
       canvasStateSeedPlugin(absCanvas, input.canvasState),
       react(),
       dataImportsPlugin(),
@@ -244,7 +245,7 @@ function chartProbePlugin(shimEntry: string, canvasAlias: Record<string, string>
     'function probe(type, Chart) {',
     '  function Probed(props) {',
     '    const id = useId()',
-    '    store[id] = { type, categories: props.categories, series: props.series, data: props.data, flags: { fill: !!props.fill, donut: !!props.donut, horizontal: !!props.horizontal } }',
+    '    store[id] = { type, categories: props.categories, series: props.series, data: props.data, src: props[\'data-oc-src\'], flags: { fill: !!props.fill, donut: !!props.donut, horizontal: !!props.horizontal } }',
     `    return createElement(Chart, { ...props, ${JSON.stringify(attr)}: id })`,
     '  }',
     '  Probed.displayName = Chart.displayName || Chart.name',
@@ -264,6 +265,32 @@ function chartProbePlugin(shimEntry: string, canvasAlias: Record<string, string>
     },
     load(id) {
       return id === CHART_PROBE_RESOLVED ? code : libraries.get(id)
+    },
+  }
+}
+
+const CHART_TAG = new RegExp(`<(${[...new Set(['BarChart', 'LineChart', 'PieChart', ...LIBRARY_CHART_PROBES.flatMap(p => p.names)])].join('|')})(?=[\\s/>])`, 'g')
+
+/**
+ * Outline build only: tags chart JSX in the canvas's own files with `data-oc-src="file:line"` (cwd-relative, else absolute),
+ * which the probes record so `check` can point at the source line.
+ */
+function chartSourcePlugin(): Plugin {
+  return {
+    name: 'canvas-chart-source',
+    enforce: 'pre',
+    transform(src, id) {
+      const file = id.split('?')[0] ?? id
+      if (!/\.[jt]sx$/.test(file) || file.includes('/node_modules/') || !CHART_TAG.test(src)) {
+        return
+      }
+      const rel = path.relative(process.cwd(), file).startsWith('..') ? file : path.relative(process.cwd(), file)
+      CHART_TAG.lastIndex = 0
+      const code = src.replace(CHART_TAG, (tag, _name, at: number) => {
+        const line = src.slice(0, at).split('\n').length
+        return `${tag} data-oc-src=${JSON.stringify(`${rel}:${line}`)}`
+      })
+      return { code, map: null }
     },
   }
 }

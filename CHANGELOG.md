@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file. Dates are d
   - `check --no-warns` prints only errors and counts the hidden warnings in the verdict (`OK · N warnings hidden`). Any boolean flag now accepts `--no-<flag>`.
   - Section headers and messages are shorter (`TEXT · N errors`, `LINT · N warnings`, `DATA · N warnings`), since agents read them on every run; rows are tab-separated instead of space-aligned.
   - Small SVG text names the exact fix: the `fontSize` to use, scaled for a viewBox drawn narrower than it is wide. The old chart hint (`showValues={false}` or more room) is gone.
+  - Chart lines in TEXT and DATA name the chart's JSX line (`line chart (x.canvas.tsx:47)`), for SDK and library charts in the canvas's own files, so the fix needs no search.
   - Overlapping text inside a chart names the chart, and colliding value labels get the fix: `showValues={false}` or the chart height that parts them.
   - Cut-off y-axis ticks print one line per chart with the fix (move the unit from `valueSuffix` to the caption). With shim 2.1 the axis matches Cursor's fixed 48px gutter, so ticks that Cursor clips are now caught.
   - Tick labels of two different axes meeting at a chart's corner no longer count as overlapping text, and neither do text boxes overlapping by under 4px (glyph side bearings).

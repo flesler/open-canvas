@@ -47,9 +47,9 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
     lines.push(`\t… ${overlapsTotal - overlaps.length} more overlaps`)
   }
   for (const c of clipped) {
-    lines.push(c.chart
+    lines.push(c.ticks
       ? `\t${at(c.page, c.y)}\t${c.chart}: ${c.ticks === 1 ? 'y-axis tick' : `${c.ticks} y-axis ticks`} cut off up to ${c.px}px ("${c.text}"; ${c.fitPx}px fit): move the unit from valueSuffix to the caption`
-      : `\t${at(c.page, c.y)}\t"${c.text}" cut off by ${c.px}px`)
+      : `\t${at(c.page, c.y)}\t${c.chart ? `${c.chart}: ` : ''}"${c.text}" cut off by ${c.px}px`)
   }
   if (clippedTotal > clipped.length) {
     lines.push(`\t… ${clippedTotal - clipped.length} more cut off`)
@@ -104,7 +104,7 @@ function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number):
     const warnings = chartWarnings(c)
     if (warnings.length) {
       body.push(
-        `\tpage ${pageNum(c.page)} +${c.y}\t${c.kind}${c.label ? ` "${c.label}"` : ''} · ${chartSummary(c)}`,
+        `\tpage ${pageNum(c.page)} +${c.y}\t${c.kind}${c.label ? ` "${c.label}"` : ''}${c.src ? ` (${c.src})` : ''} · ${chartSummary(c)}`,
         ...warnings.map(w => `\t\t⚠ ${w}`),
       )
     }

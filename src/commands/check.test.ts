@@ -127,6 +127,7 @@ export default function Report() {
     const first = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(first.errors).toBe(0)
     expect(first.text).toContain('⚠ "Zero" is all zeros')
+    expect(first.text).toMatch(/bar chart "Report" \(\S*report\.canvas\.tsx:3\) · 2 categories/)
     expect(first.text).toContain('TEXT CHANGES · baseline saved (')
     expect(fs.readFileSync(snapshot, 'utf8')).toContain('Signups: 4')
     fs.writeFileSync(canvas, source(5))
