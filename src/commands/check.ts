@@ -1,11 +1,13 @@
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { z } from 'zod'
 import { runOutline } from '../outline/index.js'
 import { renderProblems } from '../outline/problems.js'
 import { diffTextLines, formatTextChanges, replaceTextSnapshot, textSnapshotPath } from '../outline/textSnapshot.js'
+import type { TextSnapshot } from '../outline/textSnapshot.js'
 import { isNarrowed } from '../render/index.js'
-import type { TextLine } from '../render/index.js'
+import type { ChartData } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { parseSelectors } from '../util/index.js'
 import { formatCheck } from '../typecheck/report.js'
@@ -45,10 +47,11 @@ async function executeCheck(opts: CheckInput): Promise<CheckResult> {
     const { measure, format, size } = await runOutline({ ...opts, text: true })
     const narrowed = isNarrowed({ selectors: parseSelectors(opts.selector), page: opts.page })
     const snapshot = narrowed ? undefined : textSnapshotPath(opts.canvas, opts.out)
-    const previous = snapshot && measure.textLines ? replaceTextSnapshot(snapshot, measure.textLines) : undefined
+    const current: TextSnapshot = { lines: measure.textLines ?? [], data: chartDataDigest(measure.charts) }
+    const previous = snapshot && measure.textLines ? replaceTextSnapshot(snapshot, current) : undefined
     render = {
       problems: renderProblems(measure, { page: format.page, size }),
-      textChanges: textChangeLines(measure.textLines ?? [], snapshot && shortestPath(snapshot), previous),
+      textChanges: textChangeLines(current, snapshot && shortestPath(snapshot), previous),
     }
   } catch (e) {
     render = { failed: e instanceof Error ? e.message : String(e) }
@@ -57,15 +60,27 @@ async function executeCheck(opts: CheckInput): Promise<CheckResult> {
 }
 
 /** Nothing when the text is unchanged; `snapshot` is undefined under `--page`/`--selector`. */
-function textChangeLines(current: TextLine[], snapshot: string | undefined, previous: TextLine[] | undefined): string[] | undefined {
+function textChangeLines(current: TextSnapshot, snapshot: string | undefined, previous: TextSnapshot | undefined): string[] | undefined {
   if (!snapshot) {
     return ['TEXT CHANGES · skipped under --page/--selector (the snapshot holds the full canvas)']
   }
   if (!previous) {
     return [`TEXT CHANGES · baseline saved to ${snapshot}; the next check lists changed lines`]
   }
-  const changes = diffTextLines(previous, current)
-  return changes.length ? formatTextChanges(changes, snapshot) : undefined
+  const changes = diffTextLines(previous.lines, current.lines)
+  if (changes.length) {
+    return formatTextChanges(changes, snapshot)
+  }
+  if (previous.data && current.data && previous.data !== current.data) {
+    return ['TEXT CHANGES · chart data changed since the last check but no visible text did: re-read the prose that describes the data']
+  }
+  return undefined
+}
+
+/** One fingerprint for every chart's data; undefined when nothing was probed. */
+function chartDataDigest(charts: ChartData[] | undefined): string | undefined {
+  const digests = charts?.map(c => c.digest ?? '') ?? []
+  return digests.length ? createHash('sha1').update(digests.join('\n')).digest('hex').slice(0, 12) : undefined
 }
 
 function shortestPath(file: string): string {

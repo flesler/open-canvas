@@ -74,11 +74,15 @@ describe('check', () => {
   })
 
   it('shows TEXT CHANGES as information only, and nothing when the text is unchanged', () => {
-    const lines = [{ page: 1, text: 'a' }]
+    const lines = { lines: [{ page: 1, text: 'a' }] }
     expect(textChangeLines(lines, 'out/x.text.txt', lines)).toBeUndefined()
     expect(textChangeLines(lines, 'out/x.text.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved to out/x.text.txt; the next check lists changed lines'])
     expect(textChangeLines(lines, undefined, undefined)).toEqual(['TEXT CHANGES · skipped under --page/--selector (the snapshot holds the full canvas)'])
-    const changes = textChangeLines([{ page: 1, text: 'b' }], 'out/x.text.txt', lines) ?? []
+    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.text.txt', { ...lines, data: 'a1' })).toEqual([
+      'TEXT CHANGES · chart data changed since the last check but no visible text did: re-read the prose that describes the data',
+    ])
+    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.text.txt', lines)).toBeUndefined()
+    const changes = textChangeLines({ lines: [{ page: 1, text: 'b' }] }, 'out/x.text.txt', lines) ?? []
     expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean, textChanges: changes } }).text)
       .toBe('TEXT CHANGES since last check · -1 +1 lines (vs out/x.text.txt); check numbers the prose quotes\n  page 1   - a\n  page 1   + b\n\nOK')
   })
@@ -95,9 +99,9 @@ describe('check', () => {
   })
 
   it('renders, saves <out>/<stem>.text.txt, and lists text changes on the next run', async () => {
-    const source = (n: number) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
+    const source = (n: number, extra = 0) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
 export default function Report() {
-  return <Stack><H1>Report</H1><Text>Signups: ${n}</Text><BarChart categories={['a', 'b']} series={[{ name: 'Zero', data: [0, 0] }]} /></Stack>
+  return <Stack><H1>Report</H1><Text>Signups: ${n}</Text><BarChart categories={['a', 'b']} series={[{ name: 'Zero', data: [0, 0] }, { name: 'More', data: [1, ${1 + extra}] }]} showValues={false} /></Stack>
 }
 `
     const canvas = tmpCanvas('open-canvas-check-', 'report.canvas.tsx', source(4))
@@ -109,8 +113,11 @@ export default function Report() {
     expect(fs.readFileSync(snapshot, 'utf8')).toContain('Signups: 4')
     fs.writeFileSync(canvas, source(5))
     const second = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(second.text).toMatch(/TEXT CHANGES since last check · -1 \+1 lines[^\n]*\n {2}page 1 {3}- Signups: 4\n {2}page 1 {3}\+ Signups: 5/)
+    expect(second.text).toMatch(/TEXT CHANGES since last check · -0 \+0 ~1 lines[^\n]*\n {2}page 1 {3}~ Signups: \[4 → 5\]\n/)
     expect(second.text.endsWith('1 problem (0 errors, 1 warning)')).toBe(true)
+    fs.writeFileSync(canvas, source(5, 1))
+    const third = await checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect(third.text).toContain('TEXT CHANGES · chart data changed since the last check but no visible text did')
   }, 60_000)
 
   describe('--fast', () => {
