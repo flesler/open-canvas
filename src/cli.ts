@@ -7,6 +7,7 @@ import skillCommand from './commands/skill.js'
 import sourceCommand from './commands/source.js'
 import vendorPathCommand from './commands/vendor-path.js'
 import pkg from './pkg.js'
+import { tolerateAgentArgv } from './util/agentTolerance.js'
 import { bindBooleanFlags } from './util/booleanFlags.js'
 
 const cliRouter = t.router({
@@ -96,7 +97,7 @@ function cliFail(e: unknown): never {
 async function run(): Promise<void> {
   try {
     await cli.run({
-      argv: bindBooleanFlags(process.argv.slice(2), commandInputs),
+      argv: bindBooleanFlags(tolerateAgentArgv(process.argv.slice(2), commandInputs), commandInputs),
       prompts: false,
       logger: console,
       formatError: (err: unknown) => (err instanceof Error ? err.message : String(err)),

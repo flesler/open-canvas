@@ -28,7 +28,7 @@ export function bindBooleanFlags(argv: string[], inputs: Record<string, z.ZodTyp
   })
 }
 
-function unwrap(field: z.ZodTypeAny): z.ZodTypeAny {
+export function unwrap(field: z.ZodTypeAny): z.ZodTypeAny {
   let inner = field
   while (inner instanceof z.ZodDefault || inner instanceof z.ZodOptional) {
     inner = inner.unwrap() as z.ZodTypeAny
