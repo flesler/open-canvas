@@ -1,5 +1,10 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import generateCommand from './generate.js'
 import sourceCommand, { forTests } from './source.js'
+import verifyCommand from './verify.js'
 
 describe('source', () => {
   it('lists names when none are given and resolves several names in one call', () => {
@@ -57,6 +62,45 @@ export const kept = 1`
 export const kept = 1`
     expect(forTests.stripModuleSpecifiers(local)).toBe(local)
   })
+
+  it('ejects BarChart, LineChart and PieChart as local files a canvas can verify and render', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-eject-'))
+    const out = await sourceCommand.run(sourceCommand.input.parse({ eject: ['BarChart', 'LineChart'], pkg: 'PieChart', out: dir }))
+    expect(out.split('\n')).toEqual(['BarChart', 'LineChart', 'PieChart'].map(n => `wrote ${path.join(dir, `${n}.tsx`)}`))
+    for (const name of ['BarChart', 'LineChart', 'PieChart']) {
+      const text = fs.readFileSync(path.join(dir, `${name}.tsx`), 'utf8')
+      expect(text).toContain(`export function ${name}(`)
+      expect(text).toContain('from \'@flesler/cursor-canvas-web/extend\'')
+      expect(text).not.toMatch(/from '\.|import\('\./)
+      expect(text).not.toMatch(/^import [^\n]*;$/m)
+    }
+    const canvas = path.join(dir, 'ejected.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { Stack } from 'cursor/canvas'
+import { BarChart } from './BarChart'
+import { LineChart } from './LineChart'
+import { PieChart } from './PieChart'
+
+export default function Ejected() {
+  return (
+    <Stack>
+      <BarChart categories={['a', 'b']} series={[{ name: 'n', data: [1, 2] }]} />
+      <LineChart categories={['a', 'b']} series={[{ name: 'n', data: [1, 2], tone: 'success' }]} />
+      <PieChart data={[{ label: 'a', value: 1 }, { label: 'b', value: 2 }]} donut />
+    </Stack>
+  )
+}
+`,
+    )
+    expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
+    await generateCommand.run(generateCommand.input.parse({ canvas, formats: ['html'], quiet: true }))
+    expect(fs.existsSync(path.join(dir, 'out', 'ejected.html'))).toBe(true)
+
+    expect(() => sourceCommand.run(sourceCommand.input.parse({ eject: ['BarChart'], out: dir }))).toThrow(/exists \(pass --force/)
+    expect(sourceCommand.run(sourceCommand.input.parse({ eject: ['BarChart'], out: dir, force: true }))).toContain('BarChart.tsx')
+    expect(() => sourceCommand.run(sourceCommand.input.parse({ eject: ['NoSuch'], out: dir }))).toThrow(/no cursor\/canvas wrapper/)
+  }, 60_000)
 
   it('prints wrapper source without import lines by default', () => {
     const line = sourceCommand.run(sourceCommand.input.parse({ pkg: 'LineChart' }))
