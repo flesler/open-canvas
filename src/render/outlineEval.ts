@@ -559,7 +559,8 @@ export function outlineEval(opts: {
       }
       const c = clip.getBoundingClientRect()
       const out = Math.max(c.left - rect.left, rect.right - c.right, c.top - rect.top, rect.bottom - c.bottom)
-      if (out > 3) {
+      // Short labels ("8") lose a quarter of their glyphs well before 3px.
+      if (out > Math.max(1.5, Math.min(3, rect.width / 4))) {
         clippedTotal += 1
         if (clipped.length < LIST_MAX) {
           clipped.push({ ...place(rect), text, px: Math.round(out) })
@@ -601,8 +602,13 @@ export function outlineEval(opts: {
         continue
       }
       const px = el.scrollWidth - el.clientWidth
-      const ox = px > 3 ? getComputedStyle(el).overflowX : 'visible'
-      if (ox === 'visible' || overflowEls.some(o => o.contains(el))) {
+      const style = px > 3 ? getComputedStyle(el) : undefined
+      const ox = style?.overflowX ?? 'visible'
+      // `text-overflow: ellipsis` is a deliberate, visible truncation, not lost content. Browsers
+      // only draw the ellipsis for inline content; a block child is still cut with no marker.
+      const ellipsis = style?.textOverflow === 'ellipsis' && ox !== 'auto' && ox !== 'scroll'
+        && [...el.children].every(c => getComputedStyle(c).display.startsWith('inline'))
+      if (ox === 'visible' || ellipsis || overflowEls.some(o => o.contains(el))) {
         continue
       }
       overflowEls.push(el)

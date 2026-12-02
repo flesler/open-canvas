@@ -99,6 +99,19 @@ describe('renderProblems', () => {
     expect(out).toContain('A no numbers')
   })
 
+  it('treats NaN in a line chart as a skipped point, not a data warning', () => {
+    const { data } = renderProblems(measured({
+      charts: [
+        chart({ kind: 'line chart', series: [series({ nans: 2 })] }),
+        chart({ kind: 'line chart', label: 'Mixed', series: [series({ nans: 1, nulls: 1 })] }),
+      ],
+    }), { size })
+    const out = data.lines.join('\n')
+    expect(data.warnings).toBe(1)
+    expect(out).toContain('A 1–9 (1 NaN skipped, 0 in Cursor)')
+    expect(out).toMatch(/⚠ "A" has 1 null of 3 values/)
+  })
+
   it('does not compare scales or category counts for pie slices, per-axis scales, or scatter points', () => {
     const { data } = renderProblems(measured({
       charts: [

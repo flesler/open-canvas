@@ -30,6 +30,11 @@ export function LineChart({
   const data = reshapeLineChartData(categories, series)
   const mantineSeries = toMantineSeries(series, seriesColor)
     .map(s => rightSeries.includes(s.name) ? { ...s, yAxisId: 'right' } : s)
+  const format = valueFormatter(valueSuffix, valuePrefix)
+  const pointProps = showValues === true && categories.length <= 20
+    ? { label: <PointLabel format={format} color={chartColors.textColor} /> }
+    : undefined
+  const labelRoom = pointProps && { margin: { top: 22, right: 16 } }
   const axis = valueAxisChartProps({
     beginAtZero,
     yMin,
@@ -45,8 +50,7 @@ export function LineChart({
     curveType: 'linear' as LineChartCurveType,
     withLegend: series.length > 1,
     legendProps: CHART_LEGEND_PROPS,
-    valueFormatter: valueFormatter(valueSuffix, valuePrefix),
-    withPointLabels: showValues ?? categories.length <= 20,
+    valueFormatter: format,
     tooltipProps: {
       ...CHART_TOOLTIP_PROPS,
       ...(!showHoverGuide && { cursor: false }),
@@ -68,10 +72,28 @@ export function LineChart({
   return (
     <div {...rest} style={{ width: '100%' }}>
       {fill ? (
-        <AreaChart {...common} style={style} />
+        <AreaChart {...common} areaProps={pointProps} areaChartProps={labelRoom} style={style} />
       ) : (
-        <MantineLineChart {...common} style={style} />
+        <MantineLineChart {...common} lineProps={pointProps} lineChartProps={labelRoom} style={style} />
       )}
     </div>
+  )
+}
+
+/** The IDE's point label: 12px, centered 7px above the point (Mantine's is 8px and offset). */
+function PointLabel({ x, y, value, format, color }: {
+  x?: number | string;
+  y?: number | string;
+  value?: unknown;
+  format: (value: number) => string;
+  color: string;
+}) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null
+  }
+  return (
+    <text x={Number(x)} y={Number(y) - 7} textAnchor="middle" fill={color} fontSize={12} fontWeight={500}>
+      {format(value)}
+    </text>
   )
 }

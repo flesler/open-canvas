@@ -25,8 +25,8 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |---|---|
 |`⚠ Npx empty at the bottom`|Distance from the last child's bottom to the container's bottom, at least `--slack` px (default 80). Charts and SVGs are leaves, so their internal padding never counts.|
 |Overlapping text|Two painted text boxes (HTML text or SVG `<text>`) intersect by at least 2px wide and a quarter of the shorter one's height.|
-|SVG label cut off|SVG `<text>` extends more than 3px past the nearest ancestor that clips (`overflow` not `visible`), starting at its `<svg>`.|
-|Content wider than its box|`scrollWidth` exceeds `clientWidth` by more than 3px on an element that clips horizontally. Only the outermost such box is listed.|
+|SVG label cut off|SVG `<text>` extends past the nearest ancestor that clips (`overflow` not `visible`), starting at its `<svg>`, by more than 3px or a quarter of its width (at least 1.5px), so a short label like `8` counts.|
+|Content wider than its box|`scrollWidth` exceeds `clientWidth` by more than 3px on an element that clips horizontally. Only the outermost such box is listed. `text-overflow: ellipsis` on inline content is skipped (the `…` shows the cut); a block child under it is still listed, since browsers draw no `…` there.|
 |Small text|Smallest SVG `<text>` after viewBox scaling, under 9px.|
 |`x=`|Px from the parent block's left edge; under 24px (8px at the top level) counts as padding and is omitted.|
 |`CONSOLE`|`console.error`/`console.warn` and React warnings (NaN attributes, missing `key`), deduplicated with counts. Outline builds React in development mode to surface them; exports use production React.|

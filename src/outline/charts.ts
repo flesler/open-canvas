@@ -7,7 +7,12 @@ const DATA_SERIES_SHOWN = 6
 /** `3 categories · A 1–9 · B flat 2`: item count and per-series range from the chart's props. */
 export function chartSummary(c: ChartData): string {
   const [one, many] = itemNames(c)
-  const shown = c.series.slice(0, DATA_SERIES_SHOWN).map(s => [s.name, range(s), s.axis && `(${s.axis} axis)`].filter(Boolean).join(' '))
+  const shown = c.series.slice(0, DATA_SERIES_SHOWN).map(s => [
+    s.name,
+    range(s),
+    isLine(c) && s.nans && `(${s.nans} NaN skipped, 0 in Cursor)`,
+    s.axis && `(${s.axis} axis)`,
+  ].filter(Boolean).join(' '))
   if (c.series.length > DATA_SERIES_SHOWN) {
     shown.push(`+${c.series.length - DATA_SERIES_SHOWN} more series`)
   }
@@ -26,7 +31,7 @@ export function chartWarnings(c: ChartData): string[] {
   }
   for (const s of c.series) {
     const bad = [
-      s.nans && `${s.nans} NaN`,
+      !isLine(c) && s.nans && `${s.nans} NaN`,
       s.nulls && `${s.nulls} null`,
       s.undefs && `${s.undefs} undefined`,
     ].filter(Boolean)
@@ -70,6 +75,11 @@ function range(s: SeriesStats): string {
 
 function num(v: number): string {
   return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Number(v.toPrecision(3)))
+}
+
+/** NaN in a line or area series marks a missing point: the web skips it (no dot, line bridged), Cursor draws 0. The SDK's `data` is `number[]`, so it is the only marker. */
+function isLine(c: ChartData): boolean {
+  return /\b(line|area)\b/.test(c.kind)
 }
 
 function isPie(c: ChartData): boolean {
