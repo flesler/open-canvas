@@ -16,6 +16,7 @@ export default defineConfig([
       'src/**/*.ts',
       'src/**/*.tsx',
       'example/*.canvas.tsx',
+      'example/recipes/*.tsx',
     ],
     languageOptions: {
       parser: tsParser,
