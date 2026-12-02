@@ -31,7 +31,8 @@ export type MinFont = {
 }
 
 export type TextChecks = {
-  overlaps: Array<{ page: number; y: number; a: string; b: string; w: number; h: number }>;
+  /** `chart`: the chart both texts sit in; `values`: both are value labels; `needPx`: chart height that separates them vertically. */
+  overlaps: Array<{ page: number; y: number; a: string; b: string; w: number; h: number; chart?: string; values?: boolean; needPx?: number }>;
   overlapsTotal: number;
   clipped: Array<{ page: number; y: number; text: string; px: number }>;
   clippedTotal: number;
@@ -726,7 +727,7 @@ export function outlineEval(opts: {
         overlapsTotal += 1
         if (overlaps.length < LIST_MAX) {
           const at = place(new DOMRect(a.l, a.t - window.scrollY, a.r - a.l, a.b - a.t))
-          overlaps.push({ ...at, a: a.text, b: b.text, w: Math.round(w), h: Math.round(h) })
+          overlaps.push({ ...at, a: a.text, b: b.text, w: Math.round(w), h: Math.round(h), ...chartOverlap(a, b) })
         }
       }
     }
@@ -756,5 +757,22 @@ export function outlineEval(opts: {
       })
     }
     return { overlaps, overlapsTotal, clipped, clippedTotal, overflow }
+  }
+
+  function chartOverlap(a: { t: number; b: number; owner: Element }, b: { t: number; b: number; owner: Element }) {
+    const box = (o: Element) => o.closest('[class*="recharts-responsive-container"]')
+    const host = box(a.owner)
+    if (!(host instanceof HTMLElement) || host !== box(b.owner)) {
+      return {}
+    }
+    const d = chart(host)
+    const values = Boolean(a.owner.closest('.recharts-label-list') && b.owner.closest('.recharts-label-list'))
+    // Label gaps grow with the plot area, not the axes and legend; side-by-side labels (no vertical gap) need width, not height.
+    const dy = Math.abs((a.t + a.b) / 2 - (b.t + b.b) / 2)
+    const labelH = Math.max(a.b - a.t, b.b - b.t) + 2
+    const height = host.getBoundingClientRect().height
+    const plot = host.querySelector('.recharts-cartesian-grid')?.getBoundingClientRect().height || height
+    const needPx = values && dy >= 2 && dy < labelH ? Math.ceil((height + plot * (labelH / dy - 1)) / 10) * 10 : undefined
+    return { chart: `${d.kind}${d.label ? ` "${d.label}"` : ''}`, ...(values ? { values } : {}), ...(needPx ? { needPx } : {}) }
   }
 }

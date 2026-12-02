@@ -70,6 +70,27 @@ describe('renderProblems', () => {
     })
   })
 
+  it('names the chart an overlap sits in and how to part colliding value labels', () => {
+    const { text } = renderProblems(measured({
+      text: {
+        overlaps: [
+          { page: 1, y: 497, a: '250 MiB', b: '119.4 MiB', w: 10, h: 8, chart: 'line chart' },
+          { page: 1, y: 515, a: '119.4 MiB', b: '81.7 MiB', w: 49, h: 8, chart: 'line chart "v1, v2"', values: true, needPx: 690 },
+          { page: 1, y: 600, a: '12', b: '14', w: 6, h: 12, chart: 'bar chart', values: true },
+        ],
+        overlapsTotal: 3,
+        clipped: [],
+        clippedTotal: 0,
+        overflow: [],
+      },
+    }), { size })
+    expect(text.lines.slice(1)).toEqual([
+      '\tpage 1 +497\tline chart: "250 MiB" overlaps "119.4 MiB" (10×8px)',
+      '\tpage 1 +515\tline chart "v1, v2": "119.4 MiB" overlaps "81.7 MiB" (49×8px): showValues={false} or height ≥ 690',
+      '\tpage 1 +600\tbar chart: "12" overlaps "14" (6×12px): showValues={false} or a wider chart',
+    ])
+  })
+
   it('labels a --page subset with the real page number', () => {
     const { text } = renderProblems(measured({
       text: { overlaps: [{ page: 1, y: 5, a: 'A', b: 'B', w: 1, h: 1 }], overlapsTotal: 1, clipped: [], clippedTotal: 0, overflow: [] },

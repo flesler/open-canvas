@@ -41,7 +41,7 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
   const total = overlapsTotal + clippedTotal + overflow.length
   const lines = [`TEXT · ${plural(total, 'error')}`]
   for (const o of overlaps) {
-    lines.push(`\t${at(o.page, o.y)}\t"${o.a}" overlaps "${o.b}" (${o.w}×${o.h}px)`)
+    lines.push(`\t${at(o.page, o.y)}\t${o.chart ? `${o.chart}: ` : ''}"${o.a}" overlaps "${o.b}" (${o.w}×${o.h}px)${overlapFix(o)}`)
   }
   if (overlapsTotal > overlaps.length) {
     lines.push(`\t… ${overlapsTotal - overlaps.length} more overlaps`)
@@ -82,6 +82,14 @@ function smallText(f: MinFont): string {
   const scaled = f.scale && f.viewBoxWidth && f.drawnWidth
   const need = scaled ? Math.ceil((SMALL_TEXT_PX / (f.scale ?? 1)) * 2) / 2 : SMALL_TEXT_PX
   return `${labels}${f.px}px ("${f.sample}")${scaled ? `, viewBox drawn ×${f.scale}` : ''} → fontSize ≥ ${need}`
+}
+
+/** Value labels can only part by dropping them or giving the plot room; other text moves in the layout. */
+function overlapFix(o: CanvasOutline['text']['overlaps'][number]): string {
+  if (!o.values) {
+    return ''
+  }
+  return o.needPx ? `: showValues={false} or height ≥ ${o.needPx}` : ': showValues={false} or a wider chart'
 }
 
 function atPage(pageNum: (p: number) => number) {
