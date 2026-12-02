@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file. Dates are d
   - Section headers and messages are shorter (`TEXT · N errors`, `LINT · N warnings`, `DATA · N warnings`), since agents read them on every run; rows are tab-separated instead of space-aligned.
   - Small SVG text names the exact fix: the `fontSize` to use, scaled for a viewBox drawn narrower than it is wide. The old chart hint (`showValues={false}` or more room) is gone.
   - Overlapping text inside a chart names the chart, and colliding value labels get the fix: `showValues={false}` or the chart height that parts them.
+  - Cut-off y-axis ticks print one line per chart with the fix (move the unit from `valueSuffix` to the caption). With shim 2.1 the axis matches Cursor's fixed 48px gutter, so ticks that Cursor clips are now caught.
   - Tick labels of two different axes meeting at a chart's corner no longer count as overlapping text, and neither do text boxes overlapping by under 4px (glyph side bearings).
   - Small SVG text is a `SMALL TEXT` warning instead of a `TEXT` error, with an 8px floor (was 9px). The message counts every small label in the SVG and names the `fontSize` they all need, so one edit clears it; identical side-by-side SVGs print once with `(×N)`.
   - PDF and image exports wrap `<pre>` code instead of cutting it at the box edge, so scrolling code blocks are no longer reported.

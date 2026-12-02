@@ -34,7 +34,8 @@ export type TextChecks = {
   /** `chart`: the chart both texts sit in; `values`: both are value labels; `needPx`: chart height that separates them vertically. */
   overlaps: Array<{ page: number; y: number; a: string; b: string; w: number; h: number; chart?: string; values?: boolean; needPx?: number }>;
   overlapsTotal: number;
-  clipped: Array<{ page: number; y: number; text: string; px: number }>;
+  /** Cut-off y-axis ticks of one chart merge into one entry: `ticks` counts them, `text`/`px` are the worst, `fitPx` is the room they had. */
+  clipped: Array<{ page: number; y: number; text: string; px: number; chart?: string; ticks?: number; fitPx?: number }>;
   clippedTotal: number;
   overflow: Array<{ page: number; y: number; label: string; px: number; scrolls: boolean }>
 }
@@ -667,6 +668,7 @@ export function outlineEval(opts: {
       }
     }
     const clipped: TextChecks['clipped'] = []
+    const tickAxes = new Map<Element, TextChecks['clipped'][number]>()
     let clippedTotal = 0
     for (const t of host.querySelectorAll('svg text')) {
       const text = clean(svgTextOf(t), 40)
@@ -690,6 +692,26 @@ export function outlineEval(opts: {
       const out = Math.max(c.left - rect.left, rect.right - c.right, c.top - rect.top, rect.bottom - c.bottom)
       // Short labels ("8") lose a quarter of their glyphs well before 3px.
       if (out > Math.max(1.5, Math.min(3, rect.width / 4))) {
+        const axis = t.closest('.recharts-yAxis-tick-labels')
+        const merged = axis && tickAxes.get(axis)
+        if (merged) {
+          merged.ticks = (merged.ticks ?? 1) + 1
+          if (out > merged.px) {
+            Object.assign(merged, { text, px: Math.round(out) })
+          }
+          continue
+        }
+        if (axis) {
+          const host = axis.closest('[class*="recharts-responsive-container"]')
+          const d = host instanceof HTMLElement ? chart(host) : undefined
+          const entry = { ...place(rect), text, px: Math.round(out), chart: d ? `${d.kind}${d.label ? ` "${d.label}"` : ''}` : 'chart', ticks: 1, fitPx: Math.round(rect.width - out) }
+          tickAxes.set(axis, entry)
+          clippedTotal += 1
+          if (clipped.length < LIST_MAX) {
+            clipped.push(entry)
+          }
+          continue
+        }
         clippedTotal += 1
         if (clipped.length < LIST_MAX) {
           clipped.push({ ...place(rect), text, px: Math.round(out) })

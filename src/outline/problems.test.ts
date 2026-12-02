@@ -91,6 +91,26 @@ describe('renderProblems', () => {
     ])
   })
 
+  it('merges cut-off y-axis ticks into one line per chart with the fix', () => {
+    const { text } = renderProblems(measured({
+      text: {
+        overlaps: [],
+        overlapsTotal: 0,
+        clipped: [
+          { page: 1, y: 502, text: '500 MiB', px: 7, chart: 'line chart', ticks: 3, fitPx: 40 },
+          { page: 1, y: 443, text: '511.3 MiB', px: 11 },
+        ],
+        clippedTotal: 2,
+        overflow: [],
+      },
+    }), { size })
+    expect(text.lines).toEqual([
+      'TEXT · 2 errors',
+      '\tpage 1 +502\tline chart: 3 y-axis ticks cut off up to 7px ("500 MiB"; 40px fit): move the unit from valueSuffix to the caption',
+      '\tpage 1 +443\t"511.3 MiB" cut off by 11px',
+    ])
+  })
+
   it('labels a --page subset with the real page number', () => {
     const { text } = renderProblems(measured({
       text: { overlaps: [{ page: 1, y: 5, a: 'A', b: 'B', w: 1, h: 1 }], overlapsTotal: 1, clipped: [], clippedTotal: 0, overflow: [] },

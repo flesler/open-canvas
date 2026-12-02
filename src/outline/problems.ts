@@ -47,7 +47,9 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
     lines.push(`\t… ${overlapsTotal - overlaps.length} more overlaps`)
   }
   for (const c of clipped) {
-    lines.push(`\t${at(c.page, c.y)}\t"${c.text}" cut off by ${c.px}px`)
+    lines.push(c.chart
+      ? `\t${at(c.page, c.y)}\t${c.chart}: ${c.ticks === 1 ? 'y-axis tick' : `${c.ticks} y-axis ticks`} cut off up to ${c.px}px ("${c.text}"; ${c.fitPx}px fit): move the unit from valueSuffix to the caption`
+      : `\t${at(c.page, c.y)}\t"${c.text}" cut off by ${c.px}px`)
   }
   if (clippedTotal > clipped.length) {
     lines.push(`\t… ${clippedTotal - clipped.length} more cut off`)
