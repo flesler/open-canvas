@@ -29,6 +29,7 @@ optional_ok=0
 
 for canvas in \
   "$ROOT/example/showcase.canvas.tsx" \
+  "$ROOT/example/agent-report.canvas.tsx" \
   "$SHIM_ROOT/.cursor/canvases/demo.canvas.tsx"; do
   if [[ -f "$canvas" ]]; then
     verify_one "$canvas" || required_fail=$((required_fail + 1))
