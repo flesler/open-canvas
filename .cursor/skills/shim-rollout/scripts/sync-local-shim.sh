@@ -62,4 +62,6 @@ for dir in $(cd "$SHIM_ROOT" && node -p "require('./package.json').files.filter(
     echo "synced $dir -> $SHIM_PKG/$dir"
   fi
 done
+# pre-push sees this and re-checks against the published shim (npm ci removes it).
+touch "$SHIM_PKG/.local-sync"
 echo "synced shim dist -> $TARGET"

@@ -16,6 +16,8 @@ description: Read when the shim is updated and how to roll it out.
 
 **Charts:** Bar/Line `height`; Pie `size` (shim maps to Recharts). Visual gaps vs the IDE: [shim-visual](../shim-visual/SKILL.md).
 
+While synced, open-canvas types and tests pass against the unreleased shim but CI installs the published one; pre-push rechecks with the published shim (`npm ci`, `lint:full`, `npm test`, then resyncs). `SKIP_PUBLISHED_SHIM=1` when the push intentionally needs the unreleased shim.
+
 **Scripts:** `sync-local-shim.sh`, `verify-showcase-visual.sh` (`.cache/showcase-charts-verify.jpg`).
 
 **npm release (this repo):** `/release` (generic npm flow). **Before** the version commit: user publishes `@flesler/cursor-canvas-web` when this rollout applies; agent `npm update @flesler/cursor-canvas-web` in the same commit (a shim major needs `npm i @flesler/cursor-canvas-web@^<major>`, since `^` never crosses one). `npm run check:lock` must pass — never install a local `.tgz` or `file:` path.
