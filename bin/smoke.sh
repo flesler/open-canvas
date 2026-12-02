@@ -103,7 +103,7 @@ if (heights.length < 2) {
   process.exit(1);
 }
 const rounded = heights.map((h) => Math.round(h));
-const expected = [1912, 1563, 1483];
+const expected = [1913, 1568, 1484];
 const mismatch =
   rounded.length !== expected.length
   || rounded.some((h, i) => Math.abs(h - expected[i]) > 4);

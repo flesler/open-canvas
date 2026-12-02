@@ -251,11 +251,10 @@ function DagDiagram() {
       <svg
         viewBox={`0 0 ${DAG.width} ${DAG.height}`}
         width="100%"
-        height="auto"
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label="Agent loop graph"
-        style={{ display: 'block', minHeight: 88, maxHeight: 140 }}
+        style={{ display: 'block', height: 'auto', minHeight: 88, maxHeight: 140 }}
       >
         <defs>
           <marker
