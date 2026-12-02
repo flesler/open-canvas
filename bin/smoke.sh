@@ -128,11 +128,30 @@ console.error('smoke: showcase.pdf', n, 'pages; page heights (pt):', rounded.joi
   rm -rf "$external"
 }
 
+# references/recipes.md examples: ejected wrapper + direct library and /extend imports (web formats only).
+run_recipes_smoke() {
+  local label="$1"
+  shift
+  local -a OC=("$@")
+
+  echo "== smoke ($label): recipes verify + generate (canvas in /tmp) =="
+  local external
+  external="$(mktemp -d /tmp/open-canvas-smoke-recipes-XXXXXX)"
+  cp "$ROOT/example/recipes.canvas.tsx" "$external/"
+  cp -r "$ROOT/example/recipes" "$external/recipes"
+  "${OC[@]}" verify "$external/recipes.canvas.tsx"
+  "${OC[@]}" generate "$external/recipes.canvas.tsx" --formats html,png --theme light
+  test -f "$external/out/recipes.html"
+  test -f "$external/out/recipes.png"
+  rm -rf "$external"
+}
+
 run_local_dist() {
   if [[ ! -f "$ROOT/dist/cli.js" ]]; then
     echo "smoke: missing dist/cli.js — run npm run build:cli first" >&2
     exit 1
   fi
+  run_recipes_smoke "local dist" node "$ROOT/dist/cli.js"
   run_with_open_canvas "local dist" node "$ROOT/dist/cli.js"
 }
 
