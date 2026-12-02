@@ -189,6 +189,11 @@ function attrOf(el: JsxTag, names: string[]): ts.JsxAttribute | undefined {
   return el.attributes.properties.find((p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && names.includes(p.name.getText()))
 }
 
+/** A spread may already set the prop and would override an inserted one. */
+function hasSpread(el: JsxTag): boolean {
+  return el.attributes.properties.some(ts.isJsxSpreadAttribute)
+}
+
 /** `{280}` or `"280"`; undefined for anything computed. */
 function literalNumber(init: ts.JsxAttributeValue | undefined): number | undefined {
   const e = init && ts.isJsxExpression(init) ? init.expression : init
@@ -199,7 +204,7 @@ function literalNumber(init: ts.JsxAttributeValue | undefined): number | undefin
 function numberAttr(s: Source, el: JsxTag, names: string[], value: number, insert: string | undefined): Edit[] {
   const attr = attrOf(el, names)
   if (!attr) {
-    return insert ? [edit(s, el.tagName.end, el.tagName.end, ` ${insert}={${value}}`)] : []
+    return insert && !hasSpread(el) ? [edit(s, el.tagName.end, el.tagName.end, ` ${insert}={${value}}`)] : []
   }
   const current = literalNumber(attr.initializer)
   return attr.initializer && current !== undefined && current < value ? [edit(s, attr.initializer.getStart(s.sf), attr.initializer.end, `{${value}}`)] : []
@@ -208,7 +213,7 @@ function numberAttr(s: Source, el: JsxTag, names: string[], value: number, inser
 function falseAttr(s: Source, el: JsxTag, name: string): Edit[] {
   const attr = attrOf(el, [name])
   if (!attr) {
-    return [edit(s, el.tagName.end, el.tagName.end, ` ${name}={false}`)]
+    return hasSpread(el) ? [] : [edit(s, el.tagName.end, el.tagName.end, ` ${name}={false}`)]
   }
   if (!attr.initializer) {
     return [edit(s, attr.getStart(s.sf), attr.end, `${name}={false}`)]
