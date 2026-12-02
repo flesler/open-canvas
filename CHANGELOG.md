@@ -4,7 +4,13 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
-- `check` warns in DATA when a bar chart skips category labels to fit (`only 10 of 20 bar labels drawn`) or cuts them short with `…`, since each label names a bar. An SDK horizontal `BarChart` gets the exact `height` that draws them all, and `fix` applies it. Line charts and bars over dates, weeks or numbers thin their labels as a time axis does, so they stay quiet. With shim 2.2 the labels skip and cut like the IDE's.
+## [3.2.0]
+#### 2026-12-03
+
+##### Changed
+- `@flesler/cursor-canvas-web@^2.2.0` (category labels thin and truncate like the IDE; 12px right plot margin; `/extend` helpers for ejected wrappers).
+- Ejected recipe `LineChart` and `BarChart` match shim 2.2 label measurement and axis thinning (`useMeasuredWidth`, `categoryAxisProps`, `VERTICAL_RIGHT_MARGIN`, horizontal `categories`/`height`).
+- `check` warns in DATA when a bar chart skips category labels to fit (`only 10 of 20 bar labels drawn`) or cuts them short with `…`, since each label names a bar. An SDK horizontal `BarChart` gets the exact `height` that draws them all, and `fix` applies it. Line charts and bars over dates, weeks or numbers thin their labels as a time axis does, so they stay quiet.
 - Text problems inside a hand-drawn `<svg>` name it and its JSX line, like chart problems: `svg (x.canvas.tsx:80:7): "Nov 29" cut off by 8px`.
 - The merged-dots hint on SDK charts suggests a wider chart or fewer categories; `withDots={false}` is only offered for library charts, where it is a prop.
 - The last x label of an SDK line or bar chart overhanging the right edge is no longer a `TEXT` error: the IDE centers it on the last point 12px from the edge, so it overhangs there too and no SDK prop moves it.
