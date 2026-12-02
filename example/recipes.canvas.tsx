@@ -2,13 +2,15 @@
  * Recipes beyond the SDK — one section per recipe in src/vendor/skill-bundle/references/recipes.md.
  *
  * `./recipes/LineChart.tsx` is `open-canvas source --eject LineChart` plus the marker and right-axis lines.
+ * `./recipes/BarChart.tsx` is `open-canvas source --eject BarChart` plus `labelWidth` and staggered reference labels.
  * Web-only (imports @mantine/charts, recharts and @flesler/cursor-canvas-web/extend); smoke verifies and renders it.
  */
 import { BarChart as MantineBarChart, ChartLegend } from '@mantine/charts'
 import '@mantine/charts/styles.css'
-import { CHART_LEGEND_STYLES, CHART_TOOLTIP_PROPS, toMantineSeries, useSeriesColor } from '@flesler/cursor-canvas-web/extend'
+import { CHART_LEGEND_STYLES, CHART_TOOLTIP_PROPS, compactNumber, dayKey, duration, formatIsoDate, pct, pctDelta, toMantineSeries, useSeriesColor } from '@flesler/cursor-canvas-web/extend'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import { Card, CardBody, CardHeader, Grid, H1, H2, Stack, Table, Text, useHostTheme } from 'cursor/canvas'
+import { Card, CardBody, CardHeader, Grid, H1, H2, Pill, Row, Stack, Table, Text, useHostTheme } from 'cursor/canvas'
+import { BarChart } from './recipes/BarChart'
 import { LineChart } from './recipes/LineChart'
 
 function random(seed: number) {
@@ -32,6 +34,25 @@ const EVENTS = Array.from({ length: 240 }, (_, i) => ({
   test: Math.round(5 + 10 * rand()),
   rollout: Math.round(2 + (i % 37 === 0 ? 30 : 6) * rand()),
 }))
+
+const FORMATS: [string, string][] = [
+  ['pct(0.1234)', pct(0.1234)],
+  ['pctDelta(-0.018)', pctDelta(-0.018)],
+  ['compactNumber(48_200)', compactNumber(48_200)],
+  ['duration(0.65, \'h\')', duration(0.65, 'h')],
+  ['formatIsoDate(\'2026-11-30\')', formatIsoDate('2026-11-30')],
+]
+const EVENT_TIMES = ['2026-11-30T14:00:00Z', '2026-11-30T23:30:00Z', '2026-12-01T02:00:00Z', '2026-12-01T15:00:00Z']
+const EVENTS_PER_DAY = new Map<string, number>()
+for (const t of EVENT_TIMES) {
+  const day = dayKey(t, 'America/New_York')
+  EVENTS_PER_DAY.set(day, (EVENTS_PER_DAY.get(day) ?? 0) + 1)
+}
+const OPTIONS = [
+  { name: 'Canary 10%', p50: 182, cost: 0.12 },
+  { name: 'Blue/green', p50: 176, cost: 0.31 },
+  { name: 'Big bang', p50: 240, cost: 0.05 },
+]
 
 function SeriesLegend({ items }: { items: { name: string; color: string }[] }) {
   const theme = useHostTheme()
@@ -164,6 +185,68 @@ export default function Recipes() {
           </CardBody>
         </Card>
       </Grid>
+
+      <Grid columns={2} gap={16}>
+        <Card>
+          <CardHeader>Formatting helpers</CardHeader>
+          <CardBody>
+            <Table headers={['Call', 'Output']} columnAlign={['left', 'right']} rows={FORMATS} />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader trailing="America/New_York">Timestamps grouped by local day</CardHeader>
+          <CardBody>
+            <Table
+              headers={['Day', 'Events']}
+              columnAlign={['left', 'right']}
+              rows={[...EVENTS_PER_DAY].map(([day, n]) => [formatIsoDate(day), String(n)])}
+            />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader>Long labels on a horizontal bar</CardHeader>
+          <CardBody>
+            <BarChart
+              horizontal
+              labelWidth={180}
+              categories={['checkout-service canary', 'search-indexer rollout', 'payments-api blue/green', 'notifications backfill']}
+              series={[{ name: 'minutes', data: [42, 35, 28, 12] }]}
+              valueSuffix=" min"
+            />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader>Close reference lines</CardHeader>
+          <CardBody>
+            <BarChart
+              categories={['W1', 'W2', 'W3', 'W4', 'W5', 'W6']}
+              series={[{ name: 'p50', data: [96, 104, 99, 108, 101, 97], tone: 'info' }]}
+              valueSuffix=" ms"
+              showValues={false}
+              referenceLines={[{ value: 100, label: 'SLO' }, { value: 103, label: 'Target', tone: 'success' }]}
+            />
+          </CardBody>
+        </Card>
+      </Grid>
+
+      <Card>
+        <CardHeader trailing="SDK only, works in Cursor">Recommended row</CardHeader>
+        <CardBody>
+          <Table
+            headers={['Strategy', 'p50', 'Cost']}
+            columnAlign={['left', 'right', 'right']}
+            rowTone={OPTIONS.map((_, i) => i === 0 ? 'success' : undefined)}
+            rows={OPTIONS.map((o, i) => [
+              <Row key={o.name} gap={8} align="center">
+                <Text as="span">{o.name}</Text>
+                {i === 0 && <Pill active size="sm">Recommended</Pill>}
+              </Row>,
+              `${o.p50} ms`,
+              pct(o.cost, 0),
+            ])}
+          />
+        </CardBody>
+      </Card>
 
       <H2>Dense per-event stacked bars</H2>
       <Card>

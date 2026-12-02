@@ -104,9 +104,58 @@ For pie-style shares, `PieChartLegend` from `/extend` adds each item's percent.
 </span>
 ```
 
+## Formatting numbers and dates
+
+`/extend` has the formatters reports keep rewriting. Output is `en-US`, and non-finite values print `—`. `formatIsoDate` keeps the written date in every time zone (`new Date('2026-11-30')` shows Nov 29 west of UTC). `dayKey` groups timestamps by local day; pass the time zone so the export does not depend on the machine.
+
+```tsx
+import { compactNumber, dayKey, duration, formatIsoDate, pct, pctDelta } from '@flesler/cursor-canvas-web/extend'
+pct(0.1234)                  // '12.3%'      pct(0.5, 0) → '50%'
+pctDelta(-0.018)             // '-1.8 pp'
+compactNumber(48_200)        // '48.2k'
+duration(0.65, 'h')          // '39 min'     default unit is ms
+formatIsoDate('2026-11-30')  // 'Nov 30, 2026'
+const perDay = new Map<string, number>()
+for (const t of timestamps) {
+  const day = dayKey(t, 'America/New_York')  // '2026-11-30'
+  perDay.set(day, (perDay.get(day) ?? 0) + 1)
+}
+```
+
+## Long labels on a horizontal bar
+
+The SDK `BarChart` truncates horizontal category labels at about 75px. Eject `BarChart`, add a `labelWidth` prop, and pass it to `horizontalBarProps`:
+
+```tsx
+// props: labelWidth?: number
+{...(horizontal ? horizontalBarProps(withBarValueLabel, { labelWidth }) : …)}
+<BarChart horizontal labelWidth={180} categories={['checkout-service canary', …]} series={…} />
+```
+
+## Close reference lines
+
+Two reference lines with close values print their labels on top of each other. In an ejected chart, pass the lines through `staggerReferenceLines` after `{...axis}`. Lines within 5% of the largest value (or `minGap` data units) get different label corners; the rest keep the default.
+
+```tsx
+{...axis}
+referenceLines={staggerReferenceLines(axis.referenceLines)}
+```
+
+## Recommended row in a table
+
+To mark the pick in an SDK `Table`, tint its row with `rowTone` and put an active `Pill` in its first cell. These are SDK features only, so it also works in Cursor (`--formats cursor`).
+
+```tsx
+<Table headers={['Strategy', 'p50']} rowTone={rows.map((_, i) => i === pick ? 'success' : undefined)}
+  rows={rows.map((r, i) => [
+    <Row key={r.name} gap={8} align="center"><Text as="span">{r.name}</Text>{i === pick && <Pill active size="sm">Recommended</Pill>}</Row>,
+    `${r.p50} ms`,
+  ])} />
+```
+
 ## Gotchas
 
 - `PieChart` already appends each slice's percent to its legend, so a label that includes the percent prints it twice (verify LINT flags it).
 - Keep one unit per chart. Split minutes and counts into separate charts; use a second Y axis only when they must share the time axis. `outline` DATA warns when series on one axis differ by more than 20x in scale (a Mantine `yAxisId: 'right'` or recharts `yAxisId` series is compared only with its own axis).
-- Category labels on a horizontal `BarChart` are narrow. Keep them short and explain abbreviations in a caption; `outline` flags labels that get cut off.
+- Category labels on a horizontal `BarChart` are narrow. Keep them short and explain abbreviations in a caption, or eject and set `labelWidth` (above); `outline` flags labels that get cut off.
 - `verify` types JSON tuple rows as tuples: `[["2026-11-01", 3, 5]]` is `[string, number, number][]`. Index rows directly with no `as unknown as` casts. Cast only what JSON cannot prove, such as flat mixed arrays, nullable columns, or a string narrowed to a union.

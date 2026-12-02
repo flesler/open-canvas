@@ -9,7 +9,7 @@ description: Read when generating canvas visuals from .canvas.tsx files.
 VENDOR=$(open-canvas vendor-path)
 ```
 
-Types: [typing](references/typing.md) when authoring props. Beyond the SDK, import the library directly or eject a wrapper (`open-canvas source --eject LineChart`): [libraries](references/libraries.md), [recipes](references/recipes.md) for markers, bands, dual axes, dense bars, legends, and interval cells.
+Types: [typing](references/typing.md) when authoring props. Beyond the SDK, import the library directly or eject a wrapper (`open-canvas source --eject LineChart`): [libraries](references/libraries.md), [recipes](references/recipes.md) for markers, bands, dual axes, dense bars, legends, interval cells, number and date formatting, long bar labels, close reference lines, and a recommended table row.
 
 ## Where open-canvas differs from the vendor reference
 
@@ -61,4 +61,4 @@ Data-driven canvases (`./data/*` built by a script): pass the script as `check -
 - Read `outline` `DATA` after every data rebuild before trusting a chart (SDK, ejected, `@mantine/charts` and `recharts` charts, each once). A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
 - `outline --text` prints all visible text per page and starts with `TEXT CHANGES` against the previous run (no snapshot under `--page`/`--selector`). Proofread numbers and claims with it instead of screenshots: run once for a baseline, then after each data rebuild, and check every changed line against prose that quotes it.
 - `outline` `SIZE`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
-- Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only.
+- Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, `pct`/`duration`/date formatters, long bar labels, close reference lines, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only; the recommended table row uses only the SDK.
