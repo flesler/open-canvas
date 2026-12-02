@@ -57,6 +57,28 @@ export default function Bundled() {
     expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
   })
 
+  it('accepts the shim /extend subpath', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-extend-'))
+    const canvas = path.join(dir, 'extend.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { toneHex, useHostTheme, type ChartTone } from '@flesler/cursor-canvas-web/extend'
+import { Text } from 'cursor/canvas'
+
+const tone: ChartTone = 'success'
+
+export default function Extend() {
+  const theme = useHostTheme()
+  return <Text>{toneHex[tone]}{theme.text.primary}</Text>
+}
+`,
+    )
+    expect(verifyCommand.run(verifyCommand.input.parse({ canvas }))).toMatch(/^canvas-sdk contract:/)
+
+    fs.writeFileSync(canvas, 'import { toneHex } from \'@flesler/cursor-canvas-web/extend\'\nexport const bad: number = toneHex.success\nexport default function T() { return null }\n')
+    expect(() => verifyCommand.run(verifyCommand.input.parse({ canvas }))).toThrow(/'string' is not assignable to type 'number'/)
+  })
+
   it('types tuple-shaped JSON data as tuples without touching the data dir', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-verify-json-'))
     fs.mkdirSync(path.join(dir, 'data'))

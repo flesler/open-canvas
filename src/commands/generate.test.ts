@@ -68,6 +68,24 @@ export default function Label() {
     expect(html).toContain('from-sidecar')
   }, 30_000)
 
+  it('bundles the shim /extend subpath into html', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-extend-'))
+    const canvas = path.join(dir, 'extend.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { toneHex } from '@flesler/cursor-canvas-web/extend'
+import { Text } from 'cursor/canvas'
+export default function Extend() {
+  return <Text>tone-{toneHex.success}</Text>
+}
+`,
+    )
+    await generateCommand.run(
+      generateCommand.input.parse({ canvas, formats: ['html'], quiet: true }),
+    )
+    expect(fs.readFileSync(path.join(dir, 'out', 'extend.html'), 'utf8')).toContain('tone-')
+  }, 30_000)
+
   it('paginates fractional-height text without a blank page, and --page reproduces each page', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-pages-'))

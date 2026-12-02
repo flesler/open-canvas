@@ -16,7 +16,7 @@ const verifyInput = z.object({
 
 export default defineCommand({
   meta: {
-    description: 'Typecheck a .canvas.tsx (cursor/canvas, data imports, bundled @mantine/* and recharts); LINT warnings do not fail',
+    description: 'Typecheck a .canvas.tsx (cursor/canvas, data imports, bundled @mantine/*, recharts and @flesler/cursor-canvas-web/extend); LINT warnings do not fail',
   },
   input: verifyInput,
   run: executeVerify,

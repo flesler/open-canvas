@@ -112,6 +112,16 @@ describe('emitCursorCanvas', () => {
     )
   })
 
+  it('rejects web-only library imports such as the shim /extend subpath', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      'import { toneHex } from \'@flesler/cursor-canvas-web/extend\'\nexport default function Mini() { return toneHex.success }\n',
+    )
+    expect(() => emitCursorCanvas(canvas, path.join(dir, 'out.canvas.tsx'))).toThrow(/got @flesler\/cursor-canvas-web\/extend, a web-only library import/)
+  })
+
   it('prepends state seed when inlineState is set', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
     const canvas = path.join(dir, 'mini.canvas.tsx')

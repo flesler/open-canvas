@@ -65,6 +65,19 @@ function typeRootsUpward(start: string): string[] {
   return roots
 }
 
+/** Web-only shim subpath exposing the chart wrapper internals (not part of the IDE SDK). */
+export const SHIM_EXTEND_SPEC = '@flesler/cursor-canvas-web/extend'
+
+/** `@flesler/cursor-canvas-web/extend` typings for open-canvas verify (built `.d.ts`, else shim source). */
+export function shimExtendTypesPath(): string {
+  const root = shimRoot()
+  return existingOr(path.join(root, 'dist', 'extend', 'index.d.ts'), path.join(root, 'src', 'extend', 'index.ts'))
+}
+
+function existingOr(preferred: string, fallback: string): string {
+  return fs.existsSync(preferred) ? preferred : fallback
+}
+
 /** TypeScript `paths` / `typeRoots` for verify (canvas file may be anywhere). */
 export function verifyTypeScriptPaths(_canvasPath: string): {
   baseUrl: string;
@@ -77,6 +90,7 @@ export function verifyTypeScriptPaths(_canvasPath: string): {
     typeRoots: typeRootsUpward(pkgRoot),
     paths: {
       'cursor/canvas': [shimVerifyTypesPath()],
+      [SHIM_EXTEND_SPEC]: [shimExtendTypesPath()],
       react: [path.join(reactTypes, 'index.d.ts')],
       'react/jsx-runtime': [path.join(reactTypes, 'jsx-runtime.d.ts')],
       ...bundledImportMaps().verify,
@@ -93,12 +107,13 @@ function shimUsesSource(root: string): boolean {
   return fs.existsSync(shimSourceEntry(root))
 }
 
-function shimModulePaths(): { canvas: string; runtime: string; root: string } {
+function shimModulePaths(): { canvas: string; runtime: string; extend: string; root: string } {
   const root = shimRoot()
   if (shimUsesSource(root)) {
     return {
       canvas: shimSourceEntry(root),
       runtime: path.join(root, 'src', 'runtime', 'index.tsx'),
+      extend: existingOr(path.join(root, 'src', 'extend', 'index.ts'), path.join(root, 'dist', 'extend.js')),
       root,
     }
   }
@@ -106,6 +121,7 @@ function shimModulePaths(): { canvas: string; runtime: string; root: string } {
   return {
     canvas: path.join(cc, 'dist', 'cursor-canvas.js'),
     runtime: path.join(cc, 'dist', 'runtime.js'),
+    extend: path.join(cc, 'dist', 'extend.js'),
     root: cc,
   }
 }
@@ -127,6 +143,7 @@ export function viteResolveForCanvas(canvasPath: string) {
       ...bundledImportMaps().vite,
       'cursor/canvas': shim.canvas,
       '@flesler/cursor-canvas-web/runtime': shim.runtime,
+      [SHIM_EXTEND_SPEC]: shim.extend,
       '@open-canvas/user-canvas': abs,
     },
     fsAllow: [

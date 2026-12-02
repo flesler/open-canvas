@@ -159,7 +159,7 @@ export function emitCursorCanvas(
       continue
     }
     if (!spec.startsWith('.')) {
-      throw new Error(`cursor emit: only relative data imports allowed (got ${spec})`)
+      throw new Error(`cursor emit: only cursor/canvas and relative data imports allowed (got ${spec}, a web-only library import; export html/png/pdf/jpg instead)`)
     }
     const resolved = path.resolve(canvasDir, spec)
     if (!DATA_FILE_EXT.test(resolved)) {
