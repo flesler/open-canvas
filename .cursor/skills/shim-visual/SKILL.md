@@ -7,6 +7,8 @@ description: Read when matching IDE canvas to open-canvas export visuals.
 
 Same `.canvas.tsx` in the IDE and in `open-canvas generate`. Classify the diff before coding.
 
+How the IDE draws a component (margins, label thinning, number format) is only in its runtime bundle: the shim's `cursor-runtime` skill (`../cursor-canvas-web/.cursor/skills/cursor-runtime/`) finds it and greps it by symbol.
+
 |Symptom|Where|
 |---|---|
 |Chart, card, todo, DAG look wrong|`cursor-canvas-web` `src/shim/`|
