@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+## [Unreleased]
+
+##### Added
+- `generate --page all` writes one `<name>-p<n>` file per PDF page in each requested format.
+
+##### Fixed
+- `--page` / `--selector` no longer report Recharts "width(0) and height(0)" warnings from charts they hid.
+
+##### Changed
+- Agent skill: lists `jsonl` data imports, `--page all`, and authoring notes for data-heavy canvases.
+
 ## [2.5.2]
 #### 2026-11-30
 

@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { forTests } from './index.js'
 
-const { isolateSelectors, narrow, writePdf } = forTests
+const { isolatePageEval, isolateSelectors, narrow, watchPage, writePdf } = forTests
 
 const HEADROOM_PX = 1
 
@@ -407,6 +407,30 @@ describe('narrow', () => {
     const page = await browser.newPage()
     await page.setContent(threePages)
     await expect(narrow(page, { page: 1, selectors: ['#only2'] })).rejects.toThrow(/selector not matched/)
+    await page.close()
+  })
+
+  it('mutes hidden-chart warnings only once narrowing starts', async () => {
+    const page = await browser.newPage()
+    const watch = watchPage(page)
+    await page.setContent(threePages)
+    const warn = 'The width(0) and height(0) of chart should be greater than 0'
+    await page.evaluate(w => console.warn(w), warn)
+    await narrow(page, { page: 2 }, watch)
+    await page.evaluate(w => console.warn(w), warn)
+    await page.evaluate(() => console.warn('unrelated'))
+    expect(await watch.console()).toEqual([
+      { type: 'warning', text: warn, count: 1 },
+      { type: 'warning', text: 'unrelated', count: 1 },
+    ])
+    await page.close()
+  })
+
+  it('counts pages without hiding anything', async () => {
+    const page = await browser.newPage()
+    await page.setContent(threePages)
+    expect(await isolatePageEval(page, 0)).toBe(3)
+    expect(await visibleText(page)).toEqual(['one', 'two', 'deep', 'three'])
     await page.close()
   })
 

@@ -56,7 +56,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
     const page = await browser.newPage(input.options.page)
     const watch = watchPage(page)
     await loadCanvas(page, input.htmlPath, watch)
-    await narrow(page, input)
+    await narrow(page, input, watch)
     await page.emulateMedia({ media: 'print' })
     const widthPx = input.options.page.viewport.width
     const layout = await page.evaluate(canvasPrintEval, {
@@ -118,7 +118,7 @@ export async function render(
     const page = await browser.newPage(ctx.options.page)
     const watch = watchPage(page)
     await loadCanvas(page, html, watch)
-    await narrow(page, ctx)
+    await narrow(page, ctx, watch)
     if (formats.png || formats.jpg) {
       await fitViewportToContent(
         page,
@@ -152,6 +152,20 @@ export async function render(
       await writePdf(page, ctx, path.join(ctx.outDir, `${ctx.stem}.pdf`))
     }
     return await watch.console()
+  } finally {
+    await browser.close()
+  }
+}
+
+/** PDF page count of a staged export (same breaks as `--page`). */
+export async function countPages(ctx: RenderContext): Promise<number> {
+  ensureChromium()
+  const { chromium } = await import('playwright')
+  const browser = await chromium.launch(ctx.options.launch ?? {})
+  try {
+    const page = await browser.newPage(ctx.options.page)
+    await loadCanvas(page, htmlPath(ctx), watchPage(page))
+    return await isolatePageEval(page, 0)
   } finally {
     await browser.close()
   }
@@ -352,24 +366,37 @@ function htmlPath(ctx: RenderContext): string {
 
 type PageWatch = {
   errors: string[];
-  console: () => Promise<ConsoleEntry[]>
+  console: () => Promise<ConsoleEntry[]>;
+  /** Drops later messages matching `re`, e.g. warnings caused by hiding nodes on purpose. */
+  mute: (re: RegExp) => void
 }
+
+/** Recharts `ResponsiveContainer` warns when a chart is hidden with `display: none`. */
+const HIDDEN_CHART_WARNING = /of chart should be greater than 0/
 
 function watchPage(page: Page): PageWatch {
   const errors: string[] = []
-  const pending: Promise<{ type: ConsoleEntry['type']; text: string }>[] = []
+  const pending: Promise<{ type: ConsoleEntry['type']; text: string; muted: boolean }>[] = []
+  let muted: RegExp | undefined
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', (msg) => {
     const type = msg.type()
     if (type === 'error' || type === 'warning') {
-      pending.push(consoleText(msg).then(text => ({ type, text })))
+      const re = muted
+      pending.push(consoleText(msg).then(text => ({ type, text, muted: Boolean(re?.test(text)) })))
     }
   })
   return {
     errors,
+    mute: (re) => {
+      muted = re
+    },
     console: async () => {
       const counts = new Map<string, ConsoleEntry>()
-      for (const { type, text } of await Promise.all(pending)) {
+      for (const { type, text, muted } of await Promise.all(pending)) {
+        if (muted) {
+          continue
+        }
         const key = `${type}\n${text}`
         const entry = counts.get(key)
         if (entry) {
@@ -415,7 +442,10 @@ export function isNarrowed(n: Narrowing): boolean {
 }
 
 /** Single entry point for `--page` and `--selector`, shared by outline and every export format. */
-async function narrow(page: Page, n: Narrowing): Promise<void> {
+async function narrow(page: Page, n: Narrowing, watch?: PageWatch): Promise<void> {
+  if (isNarrowed(n)) {
+    watch?.mute(HIDDEN_CHART_WARNING)
+  }
   if (n.page) {
     await isolatePage(page, n.page)
   }
@@ -428,6 +458,14 @@ const OFF_PAGE_ATTR = 'data-oc-off-page'
 
 /** Hides everything outside PDF page `n` (1-based, same breaks as the PDF) and drops the breaks. */
 async function isolatePage(page: Page, n: number): Promise<void> {
+  const pageCount = await isolatePageEval(page, n)
+  if (n > pageCount) {
+    throw new Error(`--page ${n} out of range: canvas has ${pageCount} page${pageCount === 1 ? '' : 's'}`)
+  }
+}
+
+/** Returns the page count; hides everything outside page `n` only when `n` is in range. */
+async function isolatePageEval(page: Page, n: number): Promise<number> {
   await page.emulateMedia({ media: 'print' })
   const pageCount = await page.evaluate(({ n, attr }) => {
     const isBreak = (el: HTMLElement) => {
@@ -442,7 +480,7 @@ async function isolatePage(page: Page, n: number): Promise<void> {
       .filter((el): el is HTMLElement => el instanceof HTMLElement && isBreak(el))
     const breakTops = breakEls.map(topOf)
     const total = breakEls.length + 1
-    if (n > total) {
+    if (n < 1 || n > total) {
       return total
     }
     const segmentOf = (el: Element) => breakTops.filter(top => top <= topOf(el)).length
@@ -480,9 +518,7 @@ async function isolatePage(page: Page, n: number): Promise<void> {
     return total
   }, { n, attr: OFF_PAGE_ATTR })
   await page.emulateMedia({ media: null })
-  if (n > pageCount) {
-    throw new Error(`--page ${n} out of range: canvas has ${pageCount} page${pageCount === 1 ? '' : 's'}`)
-  }
+  return pageCount
 }
 
 async function isolateSelectors(
@@ -537,7 +573,9 @@ async function isolateSelectors(
 
 export const forTests = {
   ensureChromium,
+  isolatePageEval,
   isolateSelectors,
   narrow,
+  watchPage,
   writePdf,
 }

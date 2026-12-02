@@ -76,7 +76,7 @@ open-canvas verify path/to/report.canvas.tsx
 |`-w`, `--width`|Playwright viewport width (default `1280`)|
 |`--min-height`|Optional minimum page height: px, width ratio up to 10 (`1.5`), `a4`, or `max` (every PDF page matches the tallest). Without it, each PDF page fits its content|
 |`--selector`|Isolate matched nodes (`outline` or `generate`; repeatable)|
-|`--page`|Keep only PDF page `n` (`outline` or `generate`, every format); `--selector` then matches within it|
+|`--page`|Keep only PDF page `n` (`outline` or `generate`, every format); `--selector` then matches within it. `generate --page all` writes one `<name>-p<n>` file per page|
 |`--inline-state`|With `cursor`: embed `.canvas.data.json` in the emitted file|
 |`-q`, `--quiet`|No stdout on success (outputs at `{--out}/{--name or stem}.{ext}`)|
 |`--verify`|Typecheck before export (stderr: `canvas-sdk contract:` on success)|

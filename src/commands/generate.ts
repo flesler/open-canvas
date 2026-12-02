@@ -7,7 +7,7 @@ import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge
 import { buildExportViteConfig } from '../export/viteConfig.js'
 import { DEFAULT_FORMATS, DEFAULT_OUTPUT_FORMATS, exportBrandSchema, exportThemeSchema, normalizeFormatInput, OutputFormat, outputFormatListSchema } from '../export/enums.js'
 import { resolveRenderOptions } from '../render/options.js'
-import { isNarrowed, render } from '../render/index.js'
+import { countPages, isNarrowed, render } from '../render/index.js'
 import type { ConsoleEntry } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { canvasStem, emitCursorCanvas, outputSlug, parseSelectors, titleCaseFromStem } from '../util/index.js'
@@ -40,6 +40,11 @@ export const sharedRuntimeExportFields = {
 
 const generateInput = sharedCliExportOptionsSchema.extend({
   canvas: z.string().describe('path to *.canvas.tsx').meta({ positional: true }),
+  page: z.coerce
+    .string()
+    .regex(/^(all|[1-9]\d*)$/, 'expected a page number or all')
+    .optional()
+    .describe('only PDF page n (1-based, same breaks as the PDF), or all for one <name>-p<n> file per page; --selector then applies within it'),
   name: z.string().optional().describe('output basename without extension').meta({ alias: 'n' }),
   formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
   inlineState: z.boolean().default(false).describe('with --formats cursor: inline .canvas.data.json and seed localStorage'),
@@ -86,8 +91,12 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   const needsRender = formats.some(
     f => f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg,
   )
-  const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
-  const narrowed = isNarrowed(narrowing)
+  const allPages = opts.page === 'all'
+  const narrowing = {
+    selectors: parseSelectors(opts.selector),
+    page: opts.page === undefined || allPages ? undefined : Number(opts.page),
+  }
+  const narrowed = allPages || isNarrowed(narrowing)
   const needsBrowser =
     needsRender || (narrowed && formats.includes(OutputFormat.Html))
 
@@ -102,6 +111,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
     renderOptions: opts.renderOptions,
   })
   const renderCtx = { outDir, stem, options, ...narrowing }
+  let stems = [stem]
   const artifacts: string[] = []
   const noteArtifact = (p: string) => {
     artifacts.push(p)
@@ -149,12 +159,20 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
 
     if (!viteFailed) {
       if (needsBrowser) {
-        reportConsole(await render(renderCtx, {
-          png: formats.includes(OutputFormat.Png),
-          pdf: formats.includes(OutputFormat.Pdf),
-          jpg: formats.includes(OutputFormat.Jpg),
-          html: narrowed && formats.includes(OutputFormat.Html),
-        }))
+        const pages = allPages
+          ? Array.from({ length: await countPages(renderCtx) }, (_, i) => i + 1)
+          : [narrowing.page]
+        if (allPages) {
+          stems = pages.map(n => `${stem}-p${n}`)
+        }
+        for (const [i, page] of pages.entries()) {
+          reportConsole(await render({ ...renderCtx, page, stem: stems[i] }, {
+            png: formats.includes(OutputFormat.Png),
+            pdf: formats.includes(OutputFormat.Pdf),
+            jpg: formats.includes(OutputFormat.Jpg),
+            html: narrowed && formats.includes(OutputFormat.Html),
+          }))
+        }
       }
       if (formats.includes(OutputFormat.Html) && !narrowed && fs.existsSync(stagedHtml)) {
         fs.renameSync(stagedHtml, deliveredHtml)
@@ -168,18 +186,20 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
     throw new Error('vite build failed')
   }
 
-  for (const f of formats) {
-    if (f === OutputFormat.Html) {
-      noteArtifact(path.join(outDir, `${stem}.html`))
-    }
-    if (f === OutputFormat.Png) {
-      noteArtifact(path.join(outDir, `${stem}.png`))
-    }
-    if (f === OutputFormat.Pdf) {
-      noteArtifact(path.join(outDir, `${stem}.pdf`))
-    }
-    if (f === OutputFormat.Jpg) {
-      noteArtifact(path.join(outDir, `${stem}.jpg`))
+  for (const s of stems) {
+    for (const f of formats) {
+      if (f === OutputFormat.Html) {
+        noteArtifact(path.join(outDir, `${s}.html`))
+      }
+      if (f === OutputFormat.Png) {
+        noteArtifact(path.join(outDir, `${s}.png`))
+      }
+      if (f === OutputFormat.Pdf) {
+        noteArtifact(path.join(outDir, `${s}.pdf`))
+      }
+      if (f === OutputFormat.Jpg) {
+        noteArtifact(path.join(outDir, `${s}.jpg`))
+      }
     }
   }
 

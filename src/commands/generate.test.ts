@@ -92,7 +92,7 @@ export default function Pages() {
     const pdfHeights = (file: string) =>
       [...fs.readFileSync(file).toString('latin1').matchAll(/\/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s*\]/g)]
         .map(m => Number(m[1]))
-    const run = (name: string, page?: number) => generateCommand.run(
+    const run = (name: string, page?: number | 'all') => generateCommand.run(
       generateCommand.input.parse({ canvas, formats: ['pdf'], name, page, quiet: true }),
     )
     try {
@@ -103,6 +103,9 @@ export default function Pages() {
         await run(`p${page}`, page)
         expect(pdfHeights(path.join(dir, 'out', `p${page}.pdf`))).toEqual([full[page - 1]])
       }
+      const each = await run('each', 'all')
+      expect(each.map(p => path.basename(p))).toEqual(['each-p1.pdf', 'each-p2.pdf'])
+      expect(each.flatMap(pdfHeights)).toEqual(full)
     } finally {
       vi.unstubAllEnvs()
     }
