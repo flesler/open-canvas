@@ -34,8 +34,7 @@ export function renderProblems(m: StagedOutline, opts: { page?: number; size: Si
 function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderProblems['text'] {
   const { overlaps, overlapsTotal, clipped, clippedTotal, overflow } = m.text
   const small = m.nodes.filter(n => n.minFont && n.minFont.px < SMALL_TEXT_PX)
-  const total = overlapsTotal + clippedTotal + overflow.length + small.length
-  const lines = [`TEXT · ${total} problem${total === 1 ? '' : 's'} to fix before exporting (outline shows the blocks at these positions)`]
+  const lines: string[] = []
   const at = (page: number, y: number) => `page ${pageNum(page)} +${y}`.padEnd(14)
   for (const o of overlaps) {
     lines.push(`  ${at(o.page, o.y)} "${o.a}" overlaps "${o.b}" by ${o.w}×${o.h}px`)
@@ -53,23 +52,32 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
     const why = o.scrolls ? 'scrolls, so print shows only the visible part' : 'the rest is clipped'
     lines.push(`  ${at(o.page, o.y)} content ${o.px}px wider than its box (${why}): ${o.label}`)
   }
+  // Side-by-side copies of one drawing repeat the same message; print it once with a count.
+  const smallLines = new Map<string, number>()
   for (const s of small) {
     const f = s.minFont
     if (f) {
-      lines.push(`  ${at(s.page, s.y)} ${f.px}px text like "${f.sample}" in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read: ${smallTextFix(f)}`)
+      const many = (f.smallCount ?? 1) > 1 ? ` (${f.smallCount} labels, fontSize up to ${f.smallMaxFontSize})` : ''
+      const line = `  ${at(s.page, s.y)} ${f.px}px text like "${f.sample}"${many} in ${s.kind} ${s.w}×${s.h}, under ${SMALL_TEXT_PX}px is hard to read: ${smallTextFix(f)}`
+      smallLines.set(line, (smallLines.get(line) ?? 0) + 1)
     }
   }
+  for (const [line, n] of smallLines) {
+    lines.push(n > 1 ? `${line} (×${n})` : line)
+  }
+  const total = overlapsTotal + clippedTotal + overflow.length + smallLines.size
+  lines.unshift(`TEXT · ${total} problem${total === 1 ? '' : 's'} to fix before exporting (outline shows the blocks at these positions)`)
   return { lines, errors: total }
 }
 
 /** The exact edit that lifts the text to the minimum at this render width. */
 function smallTextFix(f: MinFont): string {
+  const every = (f.smallCount ?? 1) > 1 ? 'set each of them to' : 'use'
   if (!f.scale || !f.viewBoxWidth || !f.drawnWidth) {
-    return `fontSize ${f.fontSize}, use fontSize ≥ ${SMALL_TEXT_PX}`
+    return `fontSize ${f.fontSize}; ${every} fontSize ≥ ${SMALL_TEXT_PX}`
   }
   const need = Math.ceil((SMALL_TEXT_PX / f.scale) * 2) / 2
-  const maxViewBox = Math.floor((f.fontSize * f.drawnWidth) / SMALL_TEXT_PX)
-  return `fontSize ${f.fontSize} in a viewBox ${f.viewBoxWidth} wide drawn at ${f.drawnWidth}px (×${f.scale}); use fontSize ≥ ${need}, or a viewBox ≤ ${maxViewBox} wide`
+  return `fontSize ${f.fontSize} in a viewBox ${f.viewBoxWidth} wide drawn at ${f.drawnWidth}px (×${f.scale}); ${every} fontSize ≥ ${need}`
 }
 
 function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number): RenderProblems['data'] {

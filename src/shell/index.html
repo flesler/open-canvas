@@ -177,6 +177,13 @@
           overflow-x: visible !important;
         }
 
+        /* Paper cannot scroll: wrap code instead of cutting it at the box edge. */
+        pre {
+          white-space: pre-wrap !important;
+          overflow-wrap: anywhere;
+          overflow-x: visible !important;
+        }
+
         * {
           -webkit-print-color-adjust: exact !important;
           print-color-adjust: exact !important;

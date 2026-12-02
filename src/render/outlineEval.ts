@@ -24,7 +24,10 @@ export type MinFont = {
   fontSize: number;
   scale?: number;
   viewBoxWidth?: number;
-  drawnWidth?: number
+  drawnWidth?: number;
+  /** Texts in this SVG painted under the minimum, and the largest authored fontSize among them. */
+  smallCount?: number;
+  smallMaxFontSize?: number
 }
 
 export type TextChecks = {
@@ -92,7 +95,7 @@ export type CanvasOutline = {
 }
 
 /** SVG text painted smaller than this is reported as hard to read. */
-export const SMALL_TEXT_PX = 9
+export const SMALL_TEXT_PX = 8
 
 /** Window global and host attribute the outline build's chart probe writes (see `chartProbePlugin`). */
 export const CHART_PROBE = { global: '__ocCharts', attr: 'data-oc-chart' }
@@ -170,15 +173,24 @@ export function outlineEval(opts: {
       ? { scale: Math.round(scale * 100) / 100, viewBoxWidth: Math.round(vb.width), drawnWidth: Math.round(r.width) }
       : {}
     let min: MinFont | undefined
+    let smallCount = 0
+    let smallMaxFontSize = 0
     for (const t of svg.querySelectorAll('text')) {
       const text = svgTextOf(t).trim()
       const fontSize = parseFloat(getComputedStyle(t).fontSize)
       const size = fontSize * scale
-      if (text && !hidden(t) && !Number.isNaN(size) && (!min || size < min.px)) {
+      if (!text || hidden(t) || Number.isNaN(size)) {
+        continue
+      }
+      if (size < smallTextPx) {
+        smallCount += 1
+        smallMaxFontSize = Math.max(smallMaxFontSize, fontSize)
+      }
+      if (!min || size < min.px) {
         min = { px: Math.round(size * 10) / 10, sample: clean(text, 24), fontSize: Math.round(fontSize * 10) / 10, ...scaled }
       }
     }
-    return min
+    return min && smallCount ? { ...min, smallCount, smallMaxFontSize: Math.round(smallMaxFontSize * 10) / 10 } : min
   }
 
   type Desc = { kind: string; label: string; note?: string; leaf?: boolean; minFont?: MinFont }
@@ -702,7 +714,8 @@ export function outlineEval(opts: {
         }
         const w = Math.min(a.r, b.r) - Math.max(a.l, b.l)
         const h = Math.min(a.b, b.b) - Math.max(a.t, b.t)
-        if (w < 2 || h < 0.25 * Math.min(a.b - a.t, b.b - b.t)) {
+        // Glyph boxes carry side bearings: a few px of box overlap still leaves the glyphs apart.
+        if (w < 4 || h < 0.25 * Math.min(a.b - a.t, b.b - b.t)) {
           continue
         }
         const key = `${a.text}\u0000${b.text}`
