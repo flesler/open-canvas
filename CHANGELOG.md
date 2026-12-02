@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file. Dates are d
   - Text cut with `text-overflow: ellipsis` is no longer reported as content wider than its box; a block child under the ellipsis, which browsers cut without a `…`, still is.
   - `NaN` in a line or area chart counts as a missing point (listed as skipped in DATA, drawn as 0 in Cursor) instead of a warning that could never be cleared.
   - An SVG label counts as cut off when it loses a quarter of its width, so short labels like `8` at a chart edge are caught.
-- `LineChart` recipe: point labels follow the shim (off by default, 12px).
+- `LineChart` recipe: point labels follow the shim (off by default, 12px, once per point on filled charts), and `rightSeries` matches the series label.
 
 ## [3.0.0]
 #### 2026-12-02
