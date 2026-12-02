@@ -35,13 +35,23 @@ type Overlap = StagedOutline['text']['overlaps'][number]
 type Chart = NonNullable<StagedOutline['charts']>[number]
 type MinFont = NonNullable<StagedOutline['nodes'][number]['minFont']>
 
-function outline({ overlaps = [], charts = [], fonts = [] }: { overlaps?: Partial<Overlap>[]; charts?: Partial<Chart>[]; fonts?: Partial<MinFont>[] }): StagedOutline {
+type Clipped = StagedOutline['text']['clipped'][number]
+
+function outline({ overlaps = [], clipped = [], charts = [], fonts = [] }: { overlaps?: Partial<Overlap>[]; clipped?: Partial<Clipped>[]; charts?: Partial<Chart>[]; fonts?: Partial<MinFont>[] }): StagedOutline {
   return {
-    text: { overlaps, clipped: [] },
+    text: { overlaps, clipped, overlapsTotal: overlaps.length, clippedTotal: clipped.length, overflow: [] },
     charts,
     nodes: fonts.map(minFont => ({ minFont })),
   } as unknown as StagedOutline
 }
+
+const tickClip = (file: string, needle: string, tick: string): Partial<Clipped> => ({
+  ticks: 1,
+  text: tick,
+  px: 7,
+  fitPx: 40,
+  src: src(file, needle),
+})
 
 const overlap = (at: string, needPx: number): Partial<Overlap> => ({ src: at, values: true, needPx })
 
@@ -296,6 +306,91 @@ export default function C() {
 }
 `)
     expect(planFixes({ lint: [], measure: outline({ fonts: [{ src: src(file, '<svg'), px: 8, fontSize: 8, sample: 'a' }] }) })).toEqual([])
+  })
+})
+
+describe('planFixes valueSuffix on clipped y-axis ticks', () => {
+  const CLIP = '500 MiB'
+
+  it('drops a literal valueSuffix when a sibling caption already names the unit', () => {
+    const file = writeCanvas(`import { LineChart, Stack, Text } from 'cursor/canvas'
+
+export default function C() {
+  return (
+    <Stack gap={8}>
+      <Text tone="secondary" size="small">Y-axis: peak RSS (GiB)</Text>
+      <LineChart categories={['a', 'b']} series={[{ name: 'A', data: [8, 9.25] }]} valueSuffix=" GiB" height={240} />
+    </Stack>
+  )
+}
+`)
+    const { text, edits } = fixed(file, outline({ clipped: [{ ...tickClip(file, '<LineChart', '9.25 GiB'), text: '9.25 GiB' }] }))
+    expect(edits).toHaveLength(1)
+    expect(text).not.toContain('valueSuffix')
+    expect(text).toContain('peak RSS (GiB)')
+  })
+
+  it('inserts a caption and drops valueSuffix when Text is imported', () => {
+    const file = writeCanvas(`import { LineChart, Stack, Text } from 'cursor/canvas'
+
+export default function C() {
+  return (
+    <Stack gap={8}>
+      <LineChart categories={['a']} series={[{ name: 'A', data: [500] }]} valueSuffix=" MiB" height={240} />
+    </Stack>
+  )
+}
+`)
+    const { text, edits } = fixed(file, outline({ clipped: [tickClip(file, '<LineChart', CLIP)] }))
+    expect(edits).toHaveLength(2)
+    expect(text).toContain('Y-axis: values in MiB')
+    expect(text).not.toContain('valueSuffix')
+  })
+
+  it('reads the unit from CardHeader on the parent card', () => {
+    const file = writeCanvas(`import { Card, CardBody, CardHeader, LineChart } from 'cursor/canvas'
+
+export default function C() {
+  return (
+    <Card>
+      <CardHeader>Drop from peak (GB)</CardHeader>
+      <CardBody>
+        <LineChart categories={['a']} series={[{ name: 'A', data: [2.1] }]} valueSuffix=" GB" height={240} />
+      </CardBody>
+    </Card>
+  )
+}
+`)
+    const { text, edits } = fixed(file, outline({ clipped: [{ ...tickClip(file, '<LineChart', '2.1 GB'), text: '2.1 GB' }] }))
+    expect(edits).toHaveLength(1)
+    expect(text).not.toContain('valueSuffix')
+  })
+
+  it('leaves dynamic suffixes, spreads, unrelated ticks, and missing Text import', () => {
+    const suffixVar = writeCanvas(`import { LineChart } from 'cursor/canvas'
+
+const unit = ' MiB'
+export default function C() {
+  return <LineChart categories={['a']} series={[{ name: 'A', data: [1] }]} valueSuffix={unit} height={200} />
+}
+`)
+    const spread = writeCanvas(`import { LineChart } from 'cursor/canvas'
+
+const props = { valueSuffix: ' MiB' as const }
+export default function C() {
+  return <LineChart categories={['a']} series={[{ name: 'A', data: [1] }]} {...props} height={200} />
+}
+`)
+    const noText = writeCanvas(`import { LineChart } from 'cursor/canvas'
+
+export default function C() {
+  return <LineChart categories={['a']} series={[{ name: 'A', data: [1] }]} valueSuffix=" MiB" height={200} />
+}
+`)
+    const clip = tickClip(suffixVar, '<LineChart', CLIP)
+    expect(planFixes({ lint: [], measure: outline({ clipped: [clip] }) })).toEqual([])
+    expect(planFixes({ lint: [], measure: outline({ clipped: [tickClip(spread, '<LineChart', CLIP)] }) })).toEqual([])
+    expect(planFixes({ lint: [], measure: outline({ clipped: [{ ...tickClip(noText, '<LineChart', CLIP), text: 'ticks only' }] }) })).toEqual([])
   })
 })
 

@@ -17,6 +17,8 @@ const CASES: { name: string; problems: RegExp[]; edits: number; fixed: string[] 
   { name: 'bar-labels', problems: [/only 10 of 20 bar labels drawn, the rest skipped to fit: height ≥ 396/], edits: 1, fixed: ['height={396}'] },
   { name: 'dots', problems: [/dots .* apart smear together/], edits: 1, fixed: ['<Trend withDots={false}'] },
   { name: 'small-svg', problems: [/SMALL TEXT · 1 warning/, /fontSize ≥ 16/], edits: 2, fixed: ['fontSize={16}', 'fontSize: 16'] },
+  { name: 'value-suffix-caption', problems: [/y-axis ticks cut off/, /valueSuffix to the caption/], edits: 1, fixed: ['median growth (MiB)'] },
+  { name: 'value-suffix-insert', problems: [/y-axis ticks cut off/], edits: 2, fixed: ['Y-axis: values in MiB'] },
 ]
 
 function copyFixture(name: string): string {

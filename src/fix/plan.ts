@@ -92,6 +92,34 @@ export function planFixes({ lint, measure }: { lint: LintWarning[]; measure?: St
     }
   }
 
+  for (const c of measure?.text.clipped ?? []) {
+    if (!c.ticks || !c.src) {
+      continue
+    }
+    const hit = at(c.src)
+    if (!hit || importOf(hit.s.sf, hit.el.tagName.getText(hit.s.sf)) !== 'cursor/canvas') {
+      continue
+    }
+    if (hasSpread(hit.el)) {
+      continue
+    }
+    const suffixAttr = attrOf(hit.el, ['valueSuffix'])
+    const suffix = suffixAttr && literalString(suffixAttr.initializer)
+    if (!suffixAttr || suffix === undefined || !tickShowsSuffix(c.text, suffix)) {
+      continue
+    }
+    const unit = suffix.trim()
+    if (!unit) {
+      continue
+    }
+    if (captionDocumentsUnit(hit.s.sf, hit.el, unit, suffix)) {
+      edits.push(removeAttr(hit.s, suffixAttr))
+    } else if (importsCanvas(hit.s.sf, 'Text')) {
+      edits.push(...insertCaptionBefore(hit.s, hit.el, unit))
+      edits.push(removeAttr(hit.s, suffixAttr))
+    }
+  }
+
   const seen = new Set<string>()
   return edits.filter((e) => {
     const key = `${e.file}:${e.start}:${e.end}`
@@ -205,6 +233,123 @@ function hasSpread(el: JsxTag): boolean {
 function literalNumber(init: ts.JsxAttributeValue | undefined): number | undefined {
   const e = init && ts.isJsxExpression(init) ? init.expression : init
   return e && (ts.isNumericLiteral(e) || ts.isStringLiteral(e)) && /^\d+(\.\d+)?$/.test(e.text) ? Number(e.text) : undefined
+}
+
+/** `" MiB"` etc.; undefined for templates, variables or `{expr}`. */
+function literalString(init: ts.JsxAttributeValue | undefined): string | undefined {
+  if (init && ts.isStringLiteral(init)) {
+    return init.text
+  }
+  const e = init && ts.isJsxExpression(init) ? init.expression : undefined
+  return e && (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) ? e.text : undefined
+}
+
+function removeAttr(s: Source, attr: ts.JsxAttribute): Edit {
+  let start = attr.getStart(s.sf)
+  const ws = s.text.slice(0, start).match(/[\t ]*$/)
+  if (ws) {
+    start -= ws[0].length
+  }
+  return edit(s, start, attr.end, '')
+}
+
+/** Clip sample should carry the suffix token on the tick, not unrelated cut-off. */
+function tickShowsSuffix(tick: string, suffix: string): boolean {
+  const unit = suffix.trim()
+  return unit.length > 0 && (tick.includes(suffix) || tick.includes(unit))
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function documentUnit(text: string, unit: string, suffix: string): boolean {
+  if (suffix.trim() && text.includes(suffix.trim())) {
+    return true
+  }
+  if (/\([^)]*\)/.test(text) && new RegExp(`\\(\\s*${escapeRegExp(unit)}\\s*\\)`, 'i').test(text)) {
+    return true
+  }
+  return new RegExp(`\\b${escapeRegExp(unit)}\\b`, 'i').test(text)
+}
+
+const CAPTION_TAGS = new Set(['Text', 'H2', 'H3', 'CardHeader', 'CardTitle'])
+
+function jsxPlainText(node: ts.JsxElement | ts.JsxSelfClosingElement, sf: ts.SourceFile): string {
+  const parts: string[] = []
+  const walk = (kids: ts.NodeArray<ts.JsxChild>) => {
+    for (const kid of kids) {
+      if (ts.isJsxText(kid)) {
+        parts.push(kid.getText(sf))
+      } else if (ts.isJsxExpression(kid) && kid.expression) {
+        if (ts.isStringLiteral(kid.expression) || ts.isNoSubstitutionTemplateLiteral(kid.expression)) {
+          parts.push(kid.expression.text)
+        }
+      } else if (ts.isJsxElement(kid)) {
+        walk(kid.children)
+      }
+    }
+  }
+  if (ts.isJsxElement(node)) {
+    walk(node.children)
+  }
+  return parts.join(' ').replace(/\s+/g, ' ')
+}
+
+function sectionMentionsUnit(section: ts.JsxElement | ts.JsxFragment, sf: ts.SourceFile, unit: string, suffix: string): boolean {
+  const kids = section.children
+  for (const kid of kids) {
+    if (!ts.isJsxElement(kid) && !ts.isJsxSelfClosingElement(kid)) {
+      continue
+    }
+    const tag = (ts.isJsxElement(kid) ? kid.openingElement.tagName : kid.tagName).getText(sf)
+    if (!CAPTION_TAGS.has(tag)) {
+      continue
+    }
+    const text = jsxPlainText(kid, sf)
+    if (text && documentUnit(text, unit, suffix)) {
+      return true
+    }
+  }
+  return false
+}
+
+function captionDocumentsUnit(sf: ts.SourceFile, el: JsxTag, unit: string, suffix: string): boolean {
+  let node: ts.Node | undefined = el
+  for (let depth = 0; depth < 5 && node; depth++) {
+    const parent: ts.Node | undefined = node.parent
+    if (parent && (ts.isJsxElement(parent) || ts.isJsxFragment(parent)) && sectionMentionsUnit(parent, sf, unit, suffix)) {
+      return true
+    }
+    node = parent
+  }
+  return false
+}
+
+function importsCanvas(sf: ts.SourceFile, name: string): boolean {
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt)) {
+      continue
+    }
+    const mod = stmt.moduleSpecifier
+    if (!ts.isStringLiteral(mod) || mod.text !== 'cursor/canvas') {
+      continue
+    }
+    const bindings = stmt.importClause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings) && bindings.elements.some(el => el.name.text === name)) {
+      return true
+    }
+  }
+  return false
+}
+
+function insertCaptionBefore(s: Source, el: JsxTag, unit: string): Edit[] {
+  const start = el.getStart(s.sf)
+  const { line } = s.sf.getLineAndCharacterOfPosition(start)
+  const linePrefix = s.text.split('\n')[line]?.match(/^\s*/)?.[0] ?? ''
+  const inner = `${linePrefix}  `
+  const block = `${linePrefix}<Text tone="secondary" size="small">\n${inner}Y-axis: values in ${unit}\n${linePrefix}</Text>\n`
+  return [edit(s, start, start, block)]
 }
 
 /** Raises a literal numeric attribute to `value`, or adds `insert={value}` when no listed attribute exists. */

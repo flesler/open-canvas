@@ -17,7 +17,7 @@ export type FixInput = z.infer<typeof fixInput>
 
 export default defineCommand({
   meta: {
-    description: 'Apply the fixes check can determine on its own (value-label height, horizontal bar height, withDots, small SVG fontSize, JSON casts, % in pie labels), then print the edits and a fresh check. Leaves everything else to you; reverts if the edits break types',
+    description: 'Apply the fixes check can determine on its own (value-label height, literal valueSuffix when y-axis ticks clip, horizontal bar height, withDots, small SVG fontSize, JSON casts, % in pie labels), then print the edits and a fresh check. Leaves everything else to you; reverts if the edits break types',
   },
   input: fixInput,
   run: executeFix,

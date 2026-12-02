@@ -37,7 +37,7 @@ export type TextChecks = {
   overlaps: Array<{ page: number; y: number; a: string; b: string; w: number; h: number; chart?: string; values?: boolean; needPx?: number; src?: string }>;
   overlapsTotal: number;
   /** Cut-off y-axis ticks of one chart merge into one entry: `ticks` counts them, `text`/`px` are the worst, `fitPx` is the room they had. */
-  clipped: Array<{ page: number; y: number; text: string; px: number; chart?: string; ticks?: number; fitPx?: number }>;
+  clipped: Array<{ page: number; y: number; text: string; px: number; chart?: string; ticks?: number; fitPx?: number; src?: string }>;
   clippedTotal: number;
   overflow: Array<{ page: number; y: number; label: string; px: number; scrolls: boolean }>
 }
@@ -770,7 +770,16 @@ export function outlineEval(opts: {
           continue
         }
         if (axis) {
-          const entry = { ...place(rect), text, px: Math.round(out), chart: chartName(axis) ?? 'chart', ticks: 1, fitPx: Math.round(rect.width - out) }
+          const chartSrc = chartSource(axis)
+          const entry = {
+            ...place(rect),
+            text,
+            px: Math.round(out),
+            chart: chartName(axis) ?? 'chart',
+            ticks: 1,
+            fitPx: Math.round(rect.width - out),
+            ...(chartSrc ? { src: chartSrc } : {}),
+          }
           tickAxes.set(axis, entry)
           clippedTotal += 1
           if (clipped.length < LIST_MAX) {
