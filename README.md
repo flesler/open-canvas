@@ -43,7 +43,7 @@ Exports read `.canvas.data.json` when present. Run `open-canvas generate … --f
 
 ### Public demo (synthetic metrics)
 
-[`example/agent-report.canvas.tsx`](example/agent-report.canvas.tsx) loads fake deploy stats from [`example/data/`](example/data/) (JSON, TSV, CSV, YAML, JSONL) — same shapes as production agent reports, no private customer data.
+[`example/agent-report.canvas.tsx`](example/agent-report.canvas.tsx) loads entirely fictional deploy stats from [`example/data/`](example/data/) (JSON, TSV, CSV, YAML, JSONL).
 
 <p>
   <img src="docs/report-p1.png" alt="Agent report — summary KPIs (synthetic)" width="32%" />
