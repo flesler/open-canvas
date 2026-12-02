@@ -1,6 +1,9 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { outlineReferenceDocPath } from '../util/paths.js'
-import { forTests } from './outline.js'
+import outlineCommand, { forTests } from './outline.js'
 import type { CanvasOutline, ChartData, OutlineNode, SeriesStats } from '../render/index.js'
 
 const { formatOutline } = forTests
@@ -273,4 +276,19 @@ describe('outline', () => {
   it('reports a clean console', () => {
     expect(formatOutline({ ...outline({}), console: [] }, opts)).toContain('CONSOLE · no errors or warnings')
   })
+
+  it('outlines a canvas in a folder without React installed', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-outline-'))
+    const canvas = path.join(dir, 'bare.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { H1, Stack } from 'cursor/canvas'
+export default function Bare() {
+  return <Stack><H1>Outside the repo</H1></Stack>
+}
+`,
+    )
+    const text = await outlineCommand.run(outlineCommand.input.parse({ canvas }))
+    expect(text).toContain('h1 "Outside the repo"')
+  }, 30_000)
 })

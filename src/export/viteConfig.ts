@@ -113,6 +113,9 @@ function reactDevResolveAliases(): Array<{ find: string | RegExp; replacement: s
   const nm = path.join(pkgRoot, 'node_modules')
   return [
     { find: /^react$/, replacement: path.join(nm, 'react/cjs/react.development.js') },
+    { find: /^react\/jsx-runtime$/, replacement: path.join(nm, 'react/cjs/react-jsx-runtime.development.js') },
+    { find: /^react\/jsx-dev-runtime$/, replacement: path.join(nm, 'react/cjs/react-jsx-dev-runtime.development.js') },
+    { find: /^react-dom$/, replacement: path.join(nm, 'react-dom/cjs/react-dom.development.js') },
     { find: /^react-dom\/client$/, replacement: path.join(nm, 'react-dom/cjs/react-dom-client.development.js') },
   ]
 }

@@ -217,6 +217,9 @@ describe('buildExportViteConfig', () => {
     const alias = config.resolve?.alias as Array<{ find: string | RegExp; replacement: string }>
     expect(alias.some(a => a.find === 'react')).toBe(false)
     expect(alias.some(a => a.find instanceof RegExp && String(a.find) === '/^react$/')).toBe(true)
+    for (const spec of ['react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client']) {
+      expect(alias.find(a => a.find instanceof RegExp && a.find.test(spec))?.replacement).toMatch(/\.development\.js$/)
+    }
     expect(config.define).toEqual(expect.objectContaining({
       'process.env.NODE_ENV': '"development"',
     }))
