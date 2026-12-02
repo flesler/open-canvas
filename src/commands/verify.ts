@@ -6,6 +6,7 @@ import { formatCanvasSdkContractLine } from '../canvas/sdkContract.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { pathInPkg, verifyTypeScriptPaths } from '../util/paths.js'
 import { createTupleJsonHost } from '../verify/jsonTypes.js'
+import { formatLint, lintCanvas } from '../verify/lint.js'
 
 const ambientTypes = pathInPkg('src', 'types', 'ambient.d.ts')
 
@@ -15,7 +16,7 @@ const verifyInput = z.object({
 
 export default defineCommand({
   meta: {
-    description: 'Typecheck a .canvas.tsx (cursor/canvas, data imports, bundled @mantine/* and recharts)',
+    description: 'Typecheck a .canvas.tsx (cursor/canvas, data imports, bundled @mantine/* and recharts); LINT warnings do not fail',
   },
   input: verifyInput,
   run: executeVerify,
@@ -48,9 +49,11 @@ function executeVerify(input: z.infer<typeof verifyInput>): string {
 
   const program = ts.createProgram([ambientTypes, abs], options, createTupleJsonHost(options))
   const diagnostics = ts.getPreEmitDiagnostics(program).filter(d => d.category === ts.DiagnosticCategory.Error)
+  const lint = formatLint(lintCanvas(program, abs))
+  const withLint = (text: string) => lint ? `${text}\n${lint}` : text
 
   if (diagnostics.length === 0) {
-    return formatCanvasSdkContractLine()
+    return withLint(formatCanvasSdkContractLine())
   }
 
   const lines = diagnostics.map((d) => {
@@ -63,6 +66,6 @@ function executeVerify(input: z.infer<typeof verifyInput>): string {
     return msg
   })
   throw new Error(
-    `verify failed (${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'})\n${lines.join('\n')}`,
+    withLint(`verify failed (${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'})\n${lines.join('\n')}`),
   )
 }
