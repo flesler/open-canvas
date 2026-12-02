@@ -198,10 +198,10 @@ describe('buildExportViteConfig', () => {
     expect(config.root).toBe(pathInPkg('src', 'shell'))
   })
 
-  it('writes staged html under outDir/_build', () => {
+  it('writes staged html under outDir/_build/<canvas>', () => {
     const outDir = path.join(os.tmpdir(), 'oc-vite-build-out')
     const config = buildExportViteConfig(defaultInput({ outDir }))
-    expect(config.build?.outDir).toBe(path.join(outDir, '_build'))
+    expect(config.build?.outDir).toBe(path.join(outDir, '_build', 'showcase'))
   })
 
   it('aliases the user canvas module', () => {

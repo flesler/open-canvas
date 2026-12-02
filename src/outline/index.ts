@@ -3,7 +3,7 @@ import path from 'node:path'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import type { OutlineInput } from '../commands/outline.js'
-import { buildExportViteConfig } from '../export/viteConfig.js'
+import { buildExportViteConfig, viteBuildDir } from '../export/viteConfig.js'
 import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, Narrowing, OutlineNode, StagedOutline } from '../render/index.js'
@@ -43,7 +43,8 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
   })
   const minHeight = options.page.minHeight
   fs.mkdirSync(outDir, { recursive: true })
-  const stagedHtml = path.join(outDir, '_build', 'index.html')
+  const buildDir = viteBuildDir(outDir, canvasPath)
+  const stagedHtml = path.join(buildDir, 'index.html')
   const debug = process.env.OPEN_CANVAS_DEBUG === '1' || process.env.OPEN_CANVAS_DEBUG === 'true'
   let dataImports: DataImportSize[] = []
   await build({
@@ -94,7 +95,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
       },
     }
   } finally {
-    fs.rmSync(path.join(outDir, '_build'), { recursive: true, force: true })
+    fs.rmSync(buildDir, { recursive: true, force: true })
   }
 }
 

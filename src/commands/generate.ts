@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge.js'
-import { buildExportViteConfig } from '../export/viteConfig.js'
+import { buildExportViteConfig, viteBuildDir } from '../export/viteConfig.js'
 import { DEFAULT_FORMATS, DEFAULT_OUTPUT_FORMATS, exportBrandSchema, exportThemeSchema, normalizeFormatInput, OutputFormat, outputFormatListSchema } from '../export/enums.js'
 import { resolveRenderOptions } from '../render/options.js'
 import { countPages, isNarrowed, render } from '../render/index.js'
@@ -118,7 +118,8 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
     minHeight: opts.minHeight,
     renderOptions: opts.renderOptions,
   })
-  const renderCtx = { outDir, stem, options, ...narrowing }
+  const buildDir = viteBuildDir(outDir, canvasPath)
+  const renderCtx = { outDir, buildDir, stem, options, ...narrowing }
   let stems = [stem]
   const artifacts: string[] = []
   const noteArtifact = (p: string) => {
@@ -133,8 +134,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
     noteArtifact(cursorPath)
   }
 
-  const viteBuildDir = path.join(outDir, '_build')
-  const stagedHtml = path.join(viteBuildDir, 'index.html')
+  const stagedHtml = path.join(buildDir, 'index.html')
   const deliveredHtml = path.join(outDir, `${stem}.html`)
   let viteFailed = false
 
@@ -187,7 +187,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
       }
     }
   } finally {
-    fs.rmSync(viteBuildDir, { recursive: true, force: true })
+    fs.rmSync(buildDir, { recursive: true, force: true })
   }
 
   if (viteFailed) {

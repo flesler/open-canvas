@@ -14,6 +14,7 @@ export type Narrowing = {
 
 export type RenderContext = Narrowing & {
   outDir: string;
+  buildDir: string;
   stem: string;
   options: RenderOptions
 }
@@ -365,7 +366,7 @@ async function writePdf(
 }
 
 function htmlPath(ctx: RenderContext): string {
-  return path.join(ctx.outDir, '_build', 'index.html')
+  return path.join(ctx.buildDir, 'index.html')
 }
 
 type PageWatch = {

@@ -9,7 +9,7 @@ import { pkgRoot } from '../pkg.js'
 import { CHART_PROBE } from '../render/outlineEval.js'
 import { pathInPkg, viteResolveForCanvas } from '../util/paths.js'
 import { escapeInlinedScriptClosers } from './singleFileScriptEscape.js'
-import { DATA_FILE_EXT, viteDataModule } from '../util/index.js'
+import { canvasStem, DATA_FILE_EXT, viteDataModule } from '../util/index.js'
 
 export type ExportViteBuildInput = {
   canvasPath: string;
@@ -29,13 +29,18 @@ export type ExportViteBuildInput = {
 
 export type DataImportSize = { file: string; bytes: number }
 
+/** Per-canvas staging dir, so canvases sharing an `out/` can build at the same time. */
+export function viteBuildDir(outDir: string, canvasPath: string): string {
+  return path.join(outDir, '_build', canvasStem(canvasPath))
+}
+
 /** Vite config for bundling `src/shell` + the user canvas (html/png/pdf/jpg export). */
 export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   const shellDir = pathInPkg('src', 'shell')
   const absCanvas = path.resolve(input.canvasPath)
-  const viteBuildDir = path.join(input.outDir, '_build')
+  const buildDir = viteBuildDir(input.outDir, absCanvas)
   const canvasResolve = viteResolveForCanvas(absCanvas)
-  const stagedHtml = path.join(viteBuildDir, 'index.html')
+  const stagedHtml = path.join(buildDir, 'index.html')
   const canvasAlias = canvasResolve.alias as Record<string, string>
   const shimEntry = canvasAlias['cursor/canvas']
 
@@ -75,7 +80,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
     },
     root: shellDir,
     build: {
-      outDir: viteBuildDir,
+      outDir: buildDir,
       emptyOutDir: true,
       assetsInlineLimit: 100_000_000,
       reportCompressedSize: false,
@@ -269,10 +274,10 @@ function chartProbePlugin(shimEntry: string, canvasAlias: Record<string, string>
   }
 }
 
-const CHART_TAG = new RegExp(`<(${[...new Set(['BarChart', 'LineChart', 'PieChart', ...LIBRARY_CHART_PROBES.flatMap(p => p.names)])].join('|')})(?=[\\s/>])`, 'g')
+const SOURCE_TAGS = [...new Set(['svg', 'BarChart', 'LineChart', 'PieChart', ...LIBRARY_CHART_PROBES.flatMap(p => p.names)])]
 
 /**
- * Outline build only: tags chart JSX in the canvas's own files with `data-oc-src="file:line"` (cwd-relative, else absolute),
+ * Outline build only: tags chart and `<svg>` JSX in the canvas's own files with `data-oc-src="file:line:col"` (cwd-relative, else absolute),
  * which the probes record so `check` can point at the source line.
  */
 function chartSourcePlugin(): Plugin {
@@ -281,14 +286,20 @@ function chartSourcePlugin(): Plugin {
     enforce: 'pre',
     transform(src, id) {
       const file = id.split('?')[0] ?? id
-      if (!/\.[jt]sx$/.test(file) || file.includes('/node_modules/') || !CHART_TAG.test(src)) {
+      if (!/\.[jt]sx$/.test(file) || file.includes('/node_modules/')) {
+        return
+      }
+      // `import { LineChart as Trend }` tags `<Trend`.
+      const aliases = [...src.matchAll(new RegExp(`\\b(?:${SOURCE_TAGS.join('|')})\\s+as\\s+(\\w+)`, 'g'))].map(m => m[1])
+      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases].join('|')})(?=[\\s/>])`, 'g')
+      if (!tags.test(src)) {
         return
       }
       const rel = path.relative(process.cwd(), file).startsWith('..') ? file : path.relative(process.cwd(), file)
-      CHART_TAG.lastIndex = 0
-      const code = src.replace(CHART_TAG, (tag, _name, at: number) => {
-        const line = src.slice(0, at).split('\n').length
-        return `${tag} data-oc-src=${JSON.stringify(`${rel}:${line}`)}`
+      tags.lastIndex = 0
+      const code = src.replace(tags, (tag, _name, at: number) => {
+        const before = src.slice(0, at).split('\n')
+        return `${tag} data-oc-src=${JSON.stringify(`${rel}:${before.length}:${before[before.length - 1].length + 1}`)}`
       })
       return { code, map: null }
     },

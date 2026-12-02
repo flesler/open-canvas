@@ -56,6 +56,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'out.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'out',
       options: {
         page: { viewport: { width: 800, height: 600 } },
@@ -87,6 +88,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'probe.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'probe',
       options: {
         page: { viewport: { width: widthPx, height: 600 } },
@@ -117,6 +119,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'min-h.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'min-h',
       options: {
         page: { viewport: { width: widthPx, height: 600 }, minHeight: minHeightPx },
@@ -149,6 +152,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'first-seg.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'first-seg',
       options: {
         page: { viewport: { width: widthPx, height: 600 } },
@@ -179,6 +183,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'p.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'p',
       options: {
         page: { viewport: { width: widthPx, height: 600 } },
@@ -207,6 +212,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'max.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'max',
       options: {
         page: { viewport: { width: widthPx, height: 600 }, minHeight: 'max' },
@@ -239,6 +245,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'svg.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'svg',
       options: {
         page: { viewport: { width: widthPx, height: 600 } },
@@ -265,6 +272,7 @@ describe('writePdf', () => {
     const out = path.join(dir, 'single.pdf')
     await writePdf(page, {
       outDir: dir,
+      buildDir: dir,
       stem: 'single',
       options: {
         page: { viewport: { width: widthPx, height: 600 } },
