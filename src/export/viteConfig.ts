@@ -59,6 +59,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
 
   return {
     base: input.basePath ?? './',
+    cacheDir: path.join(pkgRoot, 'node_modules', '.cache', 'open-canvas-vite'),
     plugins: [
       ...(input.chartProbe ? [chartSourcePlugin()] : []),
       canvasStateSeedPlugin(absCanvas, input.canvasState),

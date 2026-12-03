@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ConsoleMessage, Page } from 'playwright'
+import { withChromiumPage } from './chromiumSession.js'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
 import { CHART_PROBE, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
@@ -52,11 +53,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
   if (!fs.existsSync(input.htmlPath)) {
     throw new Error(`HTML artifact missing: ${input.htmlPath}`)
   }
-  ensureChromium()
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch(input.options.launch ?? {})
-  try {
-    const page = await browser.newPage(input.options.page)
+  return withChromiumPage(input.options.launch, input.options.page, async (page) => {
     const watch = watchPage(page)
     await loadCanvas(page, input.htmlPath, watch)
     await narrow(page, input, watch)
@@ -87,9 +84,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
       ...measured,
       console: await watch.console(),
     }
-  } finally {
-    await browser.close()
-  }
+  })
 }
 
 type PrintLayout = {
@@ -116,11 +111,7 @@ export async function render(
       `HTML artifact missing: ${html} (run generate with html, png, pdf, or jpg)`,
     )
   }
-  ensureChromium()
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch(ctx.options.launch ?? {})
-  try {
-    const page = await browser.newPage(ctx.options.page)
+  return withChromiumPage(ctx.options.launch, ctx.options.page, async (page) => {
     const watch = watchPage(page)
     await loadCanvas(page, html, watch)
     await narrow(page, ctx, watch)
@@ -157,23 +148,15 @@ export async function render(
       await writePdf(page, ctx, path.join(ctx.outDir, `${ctx.stem}.pdf`))
     }
     return await watch.console()
-  } finally {
-    await browser.close()
-  }
+  })
 }
 
 /** PDF page count of a staged export (same breaks as `--page`). */
 export async function countPages(ctx: RenderContext): Promise<number> {
-  ensureChromium()
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch(ctx.options.launch ?? {})
-  try {
-    const page = await browser.newPage(ctx.options.page)
+  return withChromiumPage(ctx.options.launch, ctx.options.page, async (page) => {
     await loadCanvas(page, htmlPath(ctx), watchPage(page))
     return await isolatePageEval(page, 0)
-  } finally {
-    await browser.close()
-  }
+  })
 }
 
 function minHeightPx(ctx: RenderContext): number | undefined {

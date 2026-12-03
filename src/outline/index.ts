@@ -12,6 +12,7 @@ import { measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
 import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
 import type { SizeReport } from './problems.js'
+import { cachedOutlineRun, outlineBuildFingerprint, rememberOutlineRun } from './outlineRunCache.js'
 
 export const DEFAULT_SLACK_PX = 80
 export const DEFAULT_MAX_LINES = 200
@@ -45,32 +46,56 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
   fs.mkdirSync(outDir, { recursive: true })
   const buildDir = viteBuildDir(outDir, canvasPath)
   const stagedHtml = path.join(buildDir, 'index.html')
+  const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
+  const formatOpts = {
+    file: path.basename(canvasPath),
+    maxLines,
+    minHeight: minHeight === undefined ? undefined : String(opts.minHeight),
+    ...narrowing,
+  }
+  const canvasState = resolveCanvasState(canvasPath, opts.state)
+  const fp = outlineBuildFingerprint(
+    canvasPath,
+    { theme, brand, title, state: opts.state, maxLines, slack: opts.slack, text: opts.text, selector: opts.selector, page: opts.page, width: opts.width, minHeight: opts.minHeight, renderOptions: opts.renderOptions },
+    canvasState,
+    process.env.BASE_PATH,
+  )
+  const hit = cachedOutlineRun(buildDir, fp)
+  if (hit) {
+    return {
+      measure: hit.measure,
+      format: formatOpts,
+      size: {
+        htmlBytes: hit.htmlBytes,
+        data: hit.dataImports.map(d => ({ file: path.relative(canvasDir, d.file), bytes: d.bytes })),
+      },
+    }
+  }
   const debug = process.env.OPEN_CANVAS_DEBUG === '1' || process.env.OPEN_CANVAS_DEBUG === 'true'
   let dataImports: DataImportSize[] = []
-  await build({
-    ...buildExportViteConfig({
-      canvasPath,
-      outDir,
-      theme,
-      brand,
-      title,
-      canvasState: resolveCanvasState(canvasPath, opts.state),
-      basePath: process.env.BASE_PATH,
-      reactDev: true,
-      chartProbe: true,
-      onDataImports: (sizes) => {
-        dataImports = sizes
-      },
-    }),
-    logLevel: debug ? 'info' : 'silent',
-  })
-  // `outline` uses a React dev bundle in a single HTML file; CSS purge rewrites `<style>` and
-  // corrupts inlined scripts when it scans them (generate keeps production React and still purges).
-  if (!fs.existsSync(stagedHtml)) {
-    throw new Error('vite build did not produce _build/index.html')
-  }
-  const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
   try {
+    await build({
+      ...buildExportViteConfig({
+        canvasPath,
+        outDir,
+        theme,
+        brand,
+        title,
+        canvasState,
+        basePath: process.env.BASE_PATH,
+        reactDev: true,
+        chartProbe: true,
+        onDataImports: (sizes) => {
+          dataImports = sizes
+        },
+      }),
+      logLevel: debug ? 'info' : 'silent',
+    })
+    // `outline` uses a React dev bundle in a single HTML file; CSS purge rewrites `<style>` and
+    // corrupts inlined scripts when it scans them (generate keeps production React and still purges).
+    if (!fs.existsSync(stagedHtml)) {
+      throw new Error('vite build did not produce _build/index.html')
+    }
     const measure = await measureStagedExport({
       htmlPath: stagedHtml,
       options,
@@ -81,16 +106,13 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
       slackPx: opts.slack ?? DEFAULT_SLACK_PX,
       withText: opts.text,
     })
+    const htmlBytes = fs.statSync(stagedHtml).size
+    rememberOutlineRun(buildDir, { fp, measure, dataImports, htmlBytes })
     return {
       measure,
-      format: {
-        file: path.basename(canvasPath),
-        maxLines,
-        minHeight: minHeight === undefined ? undefined : String(opts.minHeight),
-        ...narrowing,
-      },
+      format: formatOpts,
       size: {
-        htmlBytes: fs.statSync(stagedHtml).size,
+        htmlBytes,
         data: dataImports.map(d => ({ file: path.relative(canvasDir, d.file), bytes: d.bytes })),
       },
     }
