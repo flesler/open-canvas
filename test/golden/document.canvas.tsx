@@ -1,0 +1,122 @@
+import { BarChart, Callout, Grid, H1, H2, H3, Row, Stack, Stat, Table, Text } from 'cursor/canvas'
+import type { ReactNode } from 'react'
+
+// Document-shaped canvas whose md, --text and --links exports are pinned in this folder (golden.test.ts).
+// Each block is a pattern real specs use; keep it small and add a block when an export bug slips through.
+
+const PR = 'https://github.com/acme/app/pull'
+
+function Kicker({ children }: { children: ReactNode }) {
+  return <div style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>{children}</div>
+}
+
+function Quote({ url, who, children }: { url: string; who: string; children: ReactNode }) {
+  return (
+    <a href={url} style={{ textDecoration: 'none' }}>
+      <div style={{ padding: 8, borderLeft: '3px solid' }}>
+        <span>&ldquo;{children}&rdquo;</span>
+        <div>
+          {who} <span>↗</span>
+        </div>
+      </div>
+    </a>
+  )
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <div>
+      <Row gap={8} align="center">
+        <span>{n}</span>
+        <H3>{title}</H3>
+        <span>done</span>
+      </Row>
+      <Text>{children}</Text>
+    </div>
+  )
+}
+
+export default function Document() {
+  const pct = '81%'
+  return (
+    <Stack gap={16}>
+      <Kicker>Findings · Mar 9, 2026 · Ann Lee (Kitchen)</Kicker>
+      <H1>Half of the late orders start at the oven</H1>
+      <Row gap={6} wrap>
+        <a href="#plan">1 · Plan</a>
+        <span>·</span>
+        <a href="#method">2 · Method</a>
+        <span>·</span>
+        <a href="#missing">3 · Missing anchor</a>
+      </Row>
+      <Text>
+        A second count found {pct} on time against{' '}
+        {'80%'} here, in <a href={`${PR}/101`}>#101</a> and the{' '}
+        <a href="https://slack.example/archives/C1/p1">#feedback</a> thread.
+      </Text>
+      <Grid columns={3} gap={10}>
+        <Stat value="50%" label="Late orders from the oven" />
+        <Stat value="3.1% vs 4.8%" label="Complaints, morning vs evening" />
+        <Stat value="About 40" label="Saved by a second oven" tone="success" />
+      </Grid>
+      <Callout tone="success" title="Recommendation">
+        Bake the bread batch before the pastries.
+      </Callout>
+      <Grid columns={2} gap={10}>
+        <Quote url="https://slack.example/archives/C1/p2" who="Bo Chen">The oven queue is doing most of the damage.</Quote>
+        <Quote url="https://slack.example/archives/C1/p3" who="Cy Diaz">Fridays are the exception.</Quote>
+      </Grid>
+      <div>
+        Raised by Bo Chen <span>↗</span>
+      </div>
+
+      <div style={{ breakBefore: 'page' }} />
+      <div id="plan" />
+      <Kicker>Part 1 · For reviewers</Kicker>
+      <H2>Plan and open questions</H2>
+      <Step n={1} title="Write the new schedule">
+        One page for the morning shift. Draft PR <a href={`${PR}/102`}>#102</a>.
+      </Step>
+      <Step n={2} title="Try it for two weeks">
+        14 shifts, 2 stores.
+      </Step>
+      <Grid columns={2} gap={16}>
+        <Text>No cause logged (42). Late orders with no note from the driver; these need a call rather than a schedule change.</Text>
+        <Text>Traffic (27). Almost all on the bridge route; the new map already sends drivers around it.</Text>
+      </Grid>
+      <Table
+        headers={['PR', 'Why it was late', 'Under the plan']}
+        rows={[
+          [<a key="a" href={`${PR}/103`}>#103</a>, 'oven queue: bread and pastries together', 'On time'],
+          [<a key="b" href={`${PR}/104`}>#104</a>, 'driver sick', '-'],
+        ]}
+      />
+      <H3>Open questions</H3>
+      {['Start with one store?', 'Is the Friday menu right?'].map((q, i) => (
+        <Row key={q} gap={6}>
+          <span>{`${i + 1}.`}</span>
+          <Text>{q}</Text>
+        </Row>
+      ))}
+
+      <div style={{ breakBefore: 'page' }} />
+      <div id="method" />
+      <H2>How the numbers were made</H2>
+      <Text>Weeks start on Monday.</Text>
+      <BarChart
+        categories={['Aug 17', 'Aug 24', 'Aug 31']}
+        series={[{ name: 'On time', data: [16, 17, 15] }, { name: 'Late', data: [6, 3, 8] }]}
+        stacked
+        height={160}
+      />
+      <svg width={300} height={40} aria-label="Late share">
+        <text x={0} y={14} fontSize={12}>0%</text>
+        <text x={140} y={14} fontSize={12}>10%</text>
+        <text x={0} y={34} fontSize={12}>Late 9.2% of 130 orders</text>
+      </svg>
+      <Text>
+        Sources: <a href="">draft</a>, <a href="docs/method.md">method notes</a>.
+      </Text>
+    </Stack>
+  )
+}

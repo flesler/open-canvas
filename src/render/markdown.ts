@@ -262,8 +262,10 @@ export function markdownEval(opts: {
       return
     }
     const kids = [...el.children].filter(c => !hidden(c))
-    const statHost = kids.find(k => k.firstElementChild?.hasAttribute('data-canvas-stat-value') && k.children.length === 2)
-    if (statHost && kids.length <= 3 && kids.every(k => k === statHost || k.querySelector('table, h1, h2, [data-oc-chart]') === null)) {
+    const isStat = (k: Element) => Boolean(k.firstElementChild?.hasAttribute('data-canvas-stat-value')) && k.children.length === 2
+    const statHost = kids.find(isStat)
+    // A row of stats is not one stat with hints; each stat prints on its own and they join as a row.
+    if (statHost && kids.length <= 3 && kids.every(k => k === statHost || (!isStat(k) && k.querySelector('table, h1, h2, [data-oc-chart], [data-canvas-stat-value]') === null))) {
       const hints = kids.filter(k => k !== statHost).map(k => plain(k)).filter(Boolean)
       const line = [`**${plain(statHost.children[0])}** ${plain(statHost.children[1])}`, ...hints].join(' — ')
       push(el, line, 'stat')
