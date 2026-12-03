@@ -29,7 +29,7 @@ export const forTests = { textChangeLines }
 
 export default defineCommand({
   meta: {
-    description: 'Is it right? Run --pre, typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.text.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
+    description: 'Is it right? Run --pre, typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.check.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
   },
   input: checkInput,
   run: executeCheck,

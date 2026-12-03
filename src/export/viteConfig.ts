@@ -34,6 +34,19 @@ export function viteBuildDir(outDir: string, canvasPath: string): string {
   return path.join(outDir, '_build', canvasStem(canvasPath))
 }
 
+/** Remove the per-canvas staging tree after check or generate; drop `out/_build` when empty. */
+export function cleanupViteBuildDir(buildDir: string): void {
+  fs.rmSync(buildDir, { recursive: true, force: true })
+  const parent = path.dirname(buildDir)
+  if (path.basename(parent) === '_build') {
+    try {
+      fs.rmdirSync(parent)
+    } catch {
+      // Other canvases may still be building under `out/_build/<stem>`.
+    }
+  }
+}
+
 /** Vite config for bundling `src/shell` + the user canvas (html/png/pdf/jpg export). */
 export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   const shellDir = pathInPkg('src', 'shell')

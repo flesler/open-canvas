@@ -28,8 +28,8 @@ describe('textSnapshot', () => {
       { page: 2, text: 'Removed line' },
       { page: 2, text: 'Pro | 40 min' },
     ]
-    expect(formatTextChanges(diffTextLines(previous, textLines), 'out/demo.text.txt')).toEqual([
-      'TEXT CHANGES · -1 +0 ~1 lines vs out/demo.text.txt: recheck prose that quotes them',
+    expect(formatTextChanges(diffTextLines(previous, textLines), 'out/demo.check.txt')).toEqual([
+      'TEXT CHANGES · -1 +0 ~1 lines vs out/demo.check.txt: recheck prose that quotes them',
       '\tpage 1\t~ Signups rose to [6.4 → 4.6] per 1,000 visits.',
       '\tpage 2\t- Removed line',
     ])
@@ -38,17 +38,17 @@ describe('textSnapshot', () => {
   it('folds lines that changed only in spacing or separators', () => {
     const before = [{ page: 1, text: 'Pro | 40 min | 12' }, { page: 1, text: 'Team | 5 seats' }]
     const after = [{ page: 1, text: 'Pro · 40 min · 12' }, { page: 1, text: 'Team | 6 seats added' }]
-    expect(formatTextChanges(diffTextLines(before, after), 'out/demo.text.txt')).toEqual([
-      'TEXT CHANGES · -0 +0 ~1 lines vs out/demo.text.txt: recheck prose that quotes them',
+    expect(formatTextChanges(diffTextLines(before, after), 'out/demo.check.txt')).toEqual([
+      'TEXT CHANGES · -0 +0 ~1 lines vs out/demo.check.txt: recheck prose that quotes them',
       '\tpage 1\t~ Team | [5 → 6] seats [+added]',
       '\t… 1 more with only spacing or separator changes',
     ])
   })
 
-  it('saves <out>/<stem>.text.txt and returns the snapshot it replaced', () => {
+  it('saves <out>/<stem>.check.txt and returns the snapshot it replaced', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-snapshot-'))
     const file = textSnapshotPath(path.join(dir, 'demo.canvas.tsx'), 'out')
-    expect(file).toBe(path.join(dir, 'out', 'demo.text.txt'))
+    expect(file).toBe(path.join(dir, 'out', 'demo.check.txt'))
     expect(replaceTextSnapshot(file, { lines: textLines })).toBeUndefined()
     expect(replaceTextSnapshot(file, { lines: textLines.slice(1), data: 'ab12' })).toEqual({ lines: textLines })
     expect(parseTextSnapshot(fs.readFileSync(file, 'utf8'))).toEqual({ lines: textLines.slice(1), data: 'ab12' })

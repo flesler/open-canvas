@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { RenderProblems } from '../outline/problems.js'
+import { textSnapshotPath } from '../outline/textSnapshot.js'
 import { formatCheck } from '../typecheck/report.js'
 import { pathInPkg } from '../util/paths.js'
 import checkCommand, { forTests } from './check.js'
@@ -92,17 +93,17 @@ describe('check', () => {
 
   it('shows TEXT CHANGES as information only, and nothing when the text is unchanged', () => {
     const lines = { lines: [{ page: 1, text: 'a' }] }
-    expect(textChangeLines(lines, 'out/x.text.txt', lines)).toBeUndefined()
-    expect(textChangeLines(lines, 'out/x.text.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved (out/x.text.txt)'])
+    expect(textChangeLines(lines, 'out/x.check.txt', lines)).toBeUndefined()
+    expect(textChangeLines(lines, 'out/x.check.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved (out/x.check.txt)'])
     expect(textChangeLines(lines, undefined, undefined)).toEqual(['TEXT CHANGES · skipped under --page/--selector'])
-    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.text.txt', { ...lines, data: 'a1' })).toEqual([
+    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.check.txt', { ...lines, data: 'a1' })).toEqual([
       'TEXT CHANGES · none, but chart data changed: recheck prose that describes it',
     ])
-    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.text.txt', lines)).toBeUndefined()
-    const changes = textChangeLines({ lines: [{ page: 1, text: 'b' }] }, 'out/x.text.txt', lines) ?? []
+    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.check.txt', lines)).toBeUndefined()
+    const changes = textChangeLines({ lines: [{ page: 1, text: 'b' }] }, 'out/x.check.txt', lines) ?? []
     expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean, textChanges: changes } }).text)
       
-      .toBe('TEXT CHANGES · -1 +1 lines vs out/x.text.txt: recheck prose that quotes them\n\tpage 1\t- a\n\tpage 1\t+ b\n\nOK')
+      .toBe('TEXT CHANGES · -1 +1 lines vs out/x.check.txt: recheck prose that quotes them\n\tpage 1\t- a\n\tpage 1\t+ b\n\nOK')
   })
 
   it('reports a render failure as an error', () => {
@@ -151,14 +152,14 @@ export default function C() {
     expect(text).not.toMatch(/"Nov \d+" cut off/)
   }, 60_000)
 
-  it('renders, saves <out>/<stem>.text.txt, and lists text changes on the next run', async () => {
+  it('renders, saves <out>/<stem>.check.txt, and lists text changes on the next run', async () => {
     const source = (n: number, extra = 0) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
 export default function Report() {
   return <Stack><H1>Report</H1><Text>Signups: ${n}</Text><BarChart categories={['a', 'b']} series={[{ name: 'Zero', data: [0, 0] }, { name: 'More', data: [1, ${1 + extra}] }]} showValues={false} /></Stack>
 }
 `
     const canvas = tmpCanvas('open-canvas-check-', 'report.canvas.tsx', source(4))
-    const snapshot = path.join(path.dirname(canvas), 'out', 'report.text.txt')
+    const snapshot = textSnapshotPath(canvas, 'out')
     const first = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(first.errors).toBe(0)
     expect(first.text).toContain('⚠ "Zero" is all zeros')

@@ -21,9 +21,9 @@ export type TextSnapshot = {
   data?: string
 }
 
-/** `<out>/<stem>.text.txt`: the visible text `check` diffs against on its next run. */
+/** `<out>/<stem>.check.txt`: visible text `check` diffs against on its next run. */
 export function textSnapshotPath(canvasPath: string, out: string): string {
-  return path.join(path.resolve(path.dirname(canvasPath), out), `${canvasStem(canvasPath)}.text.txt`)
+  return path.join(path.resolve(path.dirname(canvasPath), out), `${canvasStem(canvasPath)}.check.txt`)
 }
 
 /** Reads the previous snapshot (if any), writes `next` in its place, and returns the previous one. */

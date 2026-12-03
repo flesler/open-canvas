@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+- `check` text baseline: `<out>/<stem>.check.txt`. `check` and `generate` remove an idle `out/_build/` after staging.
+
 ## [3.3.0]
 #### 2026-12-03
 
@@ -63,7 +65,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - `check` `SIZE` section: staged HTML size and bytes per inlined data import, with ⚠ when data is over half the HTML or over 1 MB.
 - `@flesler/cursor-canvas-web/extend` (chart wrapper internals such as `toneHex` and `useSeriesColor`) resolves in `check`, `generate`, and `outline`; like library imports, it is web-only and rejected by `--formats cursor`.
 - `source --eject <Name...> [-o <dir>] [--force]` writes a `cursor/canvas` wrapper as an editable `<Name>.tsx` (default: current directory) with its internal imports pointed at `/extend`.
-- `check <canvas> [--pre "<cmd>"]` is the full gate: the `--pre` command, `TYPES` and `LINT`, the render problems (`TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`), and `TEXT CHANGES` against the snapshot `<out>/<stem>.text.txt` (skipped under `--page`/`--selector`). It prints only problems and ends with `OK` or `N problems (E errors, W warnings)`; exits 1 on type errors, `TEXT` problems, console errors, or a failed `--pre`/render, while `LINT`, `DATA ⚠`, `SIZE ⚠`, and console warnings are warnings.
+- `check <canvas> [--pre "<cmd>"]` is the full gate: the `--pre` command, `TYPES` and `LINT`, the render problems (`TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`), and `TEXT CHANGES` against the snapshot `<out>/<stem>.check.txt` (skipped under `--page`/`--selector`). It prints only problems and ends with `OK` or `N problems (E errors, W warnings)`; exits 1 on type errors, `TEXT` problems, console errors, or a failed `--pre`/render, while `LINT`, `DATA ⚠`, `SIZE ⚠`, and console warnings are warnings.
 - `check --fast` runs only `TYPES` and `LINT`, with the same format and verdict; the library exposes it as `check({ canvas, fast: true })`.
 - Agent tolerance (CLI only, undocumented in `--help` and the skill): near-miss flags and commands (`--fromat`, `--minHeight`, `--output`, `generat`), habit flags a command lacks (`-q`, `--verbose`, `--no-color`, `--yes`), `verify` (as `check --fast`), enum casing (`--theme Dark`), and a canvas name without `.canvas.tsx` are rewritten with a one-line `note:` on stderr. Ambiguous input is left for the parser to reject.
 - Agent skill `references/recipes.md`: event markers, uncertainty bands, a second Y axis, dense per-event bars, a custom legend, interval table cells, and chart gotchas; `example/recipes.canvas.tsx` implements each and runs in `test:smoke`.

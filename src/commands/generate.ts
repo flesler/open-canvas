@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge.js'
-import { buildExportViteConfig, viteBuildDir } from '../export/viteConfig.js'
+import { buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
 import { DEFAULT_FORMATS, DEFAULT_OUTPUT_FORMATS, exportBrandSchema, exportThemeSchema, normalizeFormatInput, OutputFormat, outputFormatListSchema } from '../export/enums.js'
 import { resolveRenderOptions } from '../render/options.js'
 import { countPages, isNarrowed, render } from '../render/index.js'
@@ -187,7 +187,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
       }
     }
   } finally {
-    fs.rmSync(buildDir, { recursive: true, force: true })
+    cleanupViteBuildDir(buildDir)
   }
 
   if (viteFailed) {

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import type { OutlineInput } from '../commands/outline.js'
-import { buildExportViteConfig, viteBuildDir } from '../export/viteConfig.js'
+import { buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
 import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, Narrowing, OutlineNode, StagedOutline } from '../render/index.js'
@@ -95,7 +95,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
       },
     }
   } finally {
-    fs.rmSync(buildDir, { recursive: true, force: true })
+    cleanupViteBuildDir(buildDir)
   }
 }
 
