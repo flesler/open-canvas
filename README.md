@@ -42,7 +42,7 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 |`--check`|`generate` only: run `check --fast` first|
 |`--pre`|`check` and `generate`: shell command to run first (the data script); stops on failure|
 
-Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series).
+Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series, links).
 
 ### Public demo (synthetic metrics)
 

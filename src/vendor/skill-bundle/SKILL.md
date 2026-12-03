@@ -25,7 +25,7 @@ Types: [typing](references/typing.md) when authoring props. Beyond the SDK, impo
 open-canvas check path/to/x.canvas.tsx           # full gate: problems only, then OK or N errors
 open-canvas check --fast path/to/x.canvas.tsx    # types + LINT only
 open-canvas fix path/to/x.canvas.tsx             # apply check's mechanical fixes in place, then recheck
-open-canvas outline path/to/x.canvas.tsx         # blocks per page (--text: text per page; --grep <re>: matching lines)
+open-canvas outline path/to/x.canvas.tsx         # blocks per page (--text: text per page; --grep <re>: matching lines; --links: links)
 open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme light
 ```
 

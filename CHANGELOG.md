@@ -13,6 +13,9 @@ All notable changes to this project will be documented in this file. Dates are d
 - `generate --page n` without `--name` writes `<name>-p<n>` instead of overwriting the full export.
 - `outline --text` and `TEXT CHANGES` keep a space that React renders as its own text node (JSX `{" "}`), so `against{" "}{pct}` no longer reads `against80%`. `TEXT CHANGES` folds a space added between two words (`Lee↗` → `Lee ↗`) as a spacing change, even on short lines, and prints one line when nothing else changed.
 - Array flags (`--grep`, `--selector`, `--state`) take one value each, so a canvas path after them stays positional; repeat the flag for more.
+- `generate --formats md` writes Markdown of the page: headings, stats (each value bold), callouts with their tone, compact tables, charts as their series table, and external links as `[text](url)`, including a card that is one link. Kickers join the heading beside them, list numbers join their item, and side-by-side paragraphs stay apart.
+- `outline --text` skips separator-only elements in a row (`a · b`, not `a · · · b`), joins a list number to its item (`1. Ship it?`), and keeps a step number or status word on its heading's line.
+- `test/golden/` pins the whole md, `--text` and `--links` output of a document-shaped canvas.
 
 ## [3.3.0]
 #### 2026-12-03
