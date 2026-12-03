@@ -404,6 +404,11 @@ export function outlineEval(opts: {
     /** Blocks on one visual line join only inside a short container (a wrapped legend, not columns). */
     const ROW_LINES_MAX = 4
     const ROW_PX_MAX = 100
+    const HEADING_SIDE_MAX = 12
+    /** Row separators drawn as their own element (`a <span>·</span> b`); the join adds its own. */
+    const SEPARATOR_ONLY = /^[·•|]+$/
+    /** A list number drawn as its own element joins its item with a space (`1. Ship it?`). */
+    const LIST_MARK = /^\d+[.)]$/
     const out: TextLine[] = []
     type Cur = { page: number; text: string; block: Element; top: number; bottom: number; right: number }
     let cur: Cur | undefined
@@ -493,15 +498,23 @@ export function outlineEval(opts: {
       const block = blockOf(owner)
       if (cur && cur.block !== block) {
         const overlap = Math.min(cur.bottom, first.bottom) - Math.max(cur.top, first.top)
-        const heading = [cur.block, block].some(b => /^H[1-6]$/.test(b.tagName))
+        const isHeading = (b: Element) => /^H[1-6]$/.test(b.tagName)
+        const heading = isHeading(cur.block) || isHeading(block)
         let common: Element | null = block.parentElement
         while (common && !common.contains(cur.block)) {
           common = common.parentElement
         }
         const oneRow = !!common && common.getBoundingClientRect().height < Math.max(ROW_LINES_MAX * first.height, ROW_PX_MAX)
-        const sameLine = !heading && oneRow && first.left >= cur.right - 1 && overlap >= 0.5 * Math.min(cur.bottom - cur.top, first.height)
+        // A heading keeps its own line, except for a step number or a status word beside it.
+        const side = isHeading(block) ? (isHeading(cur.block) ? '' : cur.text) : raw
+        const besideHeading = heading && side.trim().length > 0 && side.trim().length <= HEADING_SIDE_MAX
+        const sameLine = (!heading || besideHeading) && oneRow && first.left >= cur.right - 1 && overlap >= 0.5 * Math.min(cur.bottom - cur.top, first.height)
+        if (sameLine && SEPARATOR_ONLY.test(raw.trim())) {
+          cur.right = last.right
+          continue
+        }
         if (sameLine) {
-          cur.text += ' · '
+          cur.text += LIST_MARK.test(cur.text.trim()) ? ' ' : ' · '
           cur.block = block
         } else {
           flush()
