@@ -30,6 +30,7 @@ export default defineConfig({
     // E2E=1 runs the slow render suites (`npm run test:e2e`) instead of the unit tests.
     include: process.env.E2E === '1' ? ['src/**/*.e2e.ts'] : ['src/**/*.test.ts', 'bin/**/*.test.ts'],
     testTimeout: process.env.E2E === '1' ? 120_000 : undefined,
+    maxConcurrency: process.env.E2E === '1' ? 8 : undefined,
     exclude: ['node_modules', 'dist', 'src/test/**'],
     setupFiles: ['src/test/setup.test.ts'],
     reporters: [pickReporter()],

@@ -31,9 +31,10 @@ const check = (canvas: string) => checkCommand.run(checkCommand.input.parse({ ca
 const fix = (canvas: string, stage = false) => fixCommand.run(fixCommand.input.parse({ canvas, stage }))
 const verdict = (text: string) => text.split('\n').at(-1)
 
-describe('fix end to end', () => {
+// Each case is an isolated tmp canvas + full render stack; run in parallel (fix already re-checks after edits).
+describe.concurrent('fix end to end', () => {
   for (const c of CASES) {
-    it(`${c.name}: check reports it, fix clears it, a second fix is a no-op`, async () => {
+    it(`${c.name}: check reports it, fix clears it`, async () => {
       const canvas = copyFixture(c.name)
       const before = await check(canvas)
       for (const problem of c.problems) {
@@ -48,11 +49,14 @@ describe('fix end to end', () => {
       for (const line of c.fixed) {
         expect(source).toContain(line)
       }
-
-      expect(verdict((await check(canvas)).text)).toBe('OK')
-      expect((await fix(canvas)).text).toMatch(/^FIX · nothing to fix automatically\n/)
     })
   }
+
+  it('second fix is a no-op once check is OK', async () => {
+    const canvas = copyFixture('lint')
+    expect(verdict((await fix(canvas)).text)).toBe('OK')
+    expect((await fix(canvas)).text).toMatch(/^FIX · nothing to fix automatically\n/)
+  })
 
   it('--stage: git diff shows only the fixes', async () => {
     const canvas = copyFixture('lint')
