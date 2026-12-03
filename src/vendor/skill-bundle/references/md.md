@@ -14,4 +14,6 @@ The file follows the page:
 - Callouts as quotes with the tone in words: `> **Deployed** (success) — Build published to Pages.`
 - Tables with no padding around pipes (`|App|Stack|`).
 - Charts as their series table. A legend that the table does not already say (a pie's `Passing 75%`) stays above it. A reference line such as `SLO` or `Budget` is its own line. Axis ticks are not repeated.
-- Short blocks that share a row stay on one line, joined with ` · `.
+- Short blocks that share a row stay on one line, joined with ` · `; side-by-side paragraphs stay apart.
+- External links as `[text](url)`, in prose and table cells; a card that is one link (a quote with its source) is one `[…](url)` line. `#anchor` links keep only their text.
+- A kicker beside a heading joins it (`## PART 1 · FOR REVIEWERS · Why…`); a list number drawn as its own element joins its item (`1. …`).

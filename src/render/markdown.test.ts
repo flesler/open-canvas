@@ -55,6 +55,34 @@ describe(toModule(__filename), () => {
     expect(renderMarkdown(pieces)).toBe('Page 1\n\n# Report\n\n**35** Components · **3** Hooks\n\n\nPage 2\n\n## Later\n')
   })
 
+  it('folds a kicker into the heading beside it, joins list marks, and drops lone separators', () => {
+    const pieces: MarkdownPiece[] = [
+      { page: 1, y: 0, markdown: 'PART 1 · FOR REVIEWERS' },
+      { page: 1, y: 6, markdown: '## Why orders run late' },
+      { page: 1, y: 60, markdown: 'Body copy right above a heading' },
+      { page: 1, y: 70, markdown: '### Not a kicker' },
+      { page: 1, y: 120, markdown: '1.' },
+      { page: 1, y: 121, markdown: 'Ship it alone?' },
+      { page: 1, y: 160, markdown: 'Plan' },
+      { page: 1, y: 160, markdown: '·' },
+      { page: 1, y: 160, markdown: 'Method' },
+      { page: 1, y: 160, markdown: '-' },
+    ]
+    expect(renderMarkdown(pieces)).toBe('## PART 1 · FOR REVIEWERS · Why orders run late\n\nBody copy right above a heading\n\n### Not a kicker\n\n1. Ship it alone?\n\nPlan · Method · -\n')
+  })
+
+  it('keeps long side-by-side paragraphs apart and limits each item, not the joined row', () => {
+    const long = 'x'.repeat(120)
+    const items = Array.from({ length: 6 }, (_, i): MarkdownPiece => ({ page: 1, y: 0, markdown: `Part ${i} · Section name` }))
+    expect(renderMarkdown([{ page: 1, y: 0, markdown: long }, { page: 1, y: 0, markdown: long }])).toBe(`${long}\n\n${long}\n`)
+    expect(renderMarkdown(items).trim().split('\n')).toHaveLength(1)
+  })
+
+  it('names an untitled chart on its caption', () => {
+    const rec: MarkdownChart = { type: 'bar', categories: ['a'], series: [{ name: 'n', data: [1] }] }
+    expect(renderMarkdown([{ page: 1, y: 0, chart: { title: '', rec, note: 'Weeks start on Monday.' } }]).split('\n')[0]).toBe('Weeks start on Monday. (bar chart)')
+  })
+
   it('emits tables the markdown compactor would leave unchanged', () => {
     const padded = '|  | Mon | Tue |\n| --- | --- | --- |\n| p50 | 10 | 12 |\n'
     expect(compactMarkdown(padded)).toBe('||Mon|Tue|\n|---|---|---|\n|p50|10|12|\n')
@@ -79,6 +107,39 @@ describe(toModule(__filename), () => {
       const md = fs.readFileSync(path.join(out, 'showcase.md'), 'utf8')
       expect(md.length).toBeGreaterThan(1000)
       expect(compactMarkdown(md)).toBe(md)
+    } finally {
+      if (prev === undefined) {
+        delete process.env.NODE_ENV
+      } else {
+        process.env.NODE_ENV = prev
+      }
+    }
+  }, 90_000)
+
+  it('keeps links, a whole-card link, and text typed next to child elements', async () => {
+    const prev = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-md-links-'))
+    const canvas = path.join(dir, 'links.canvas.tsx')
+    fs.writeFileSync(canvas, `import { Stack, Table, Text } from 'cursor/canvas'
+export default function Links() {
+  return (
+    <Stack gap={12}>
+      <Text>Draft PR <a href="https://x.dev/pull/1">#1</a> and <a href="#plan">the plan</a>.</Text>
+      <a href="https://x.dev/thread"><div><span>“Quote”</span><div>Ann Lee <span>↗</span></div></div></a>
+      <div>Bo Chen <span>↗</span></div>
+      <Table headers={['PR', 'Why']} rows={[[<a href="https://x.dev/pull/2">#2</a>, 'schema']]} />
+    </Stack>
+  )
+}
+`)
+    try {
+      await generateCommand.run(generateCommand.input.parse({ canvas, formats: ['md'], quiet: true }))
+      const md = fs.readFileSync(path.join(dir, 'out', 'links.md'), 'utf8')
+      expect(md).toContain('Draft PR [#1](https://x.dev/pull/1) and the plan.')
+      expect(md).toContain('[“Quote” · Ann Lee ↗](https://x.dev/thread)')
+      expect(md).toContain('\nBo Chen ↗\n')
+      expect(md).toContain('|[#2](https://x.dev/pull/2)|schema|')
     } finally {
       if (prev === undefined) {
         delete process.env.NODE_ENV

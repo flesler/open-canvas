@@ -78,9 +78,22 @@ export function markdownEval(opts: {
     const s = getComputedStyle(el)
     return s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0'
   }
-  const plain = (el: Element): string => (el instanceof HTMLElement ? el.innerText : el.textContent || '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  /** Visible text, with external links as `[text](url)` (swapped into the live DOM for `innerText`, then restored). */
+  const external = (a: Element) => /^(https?:|mailto:)/i.test(a.getAttribute('href') ?? '') && Boolean((a.textContent || '').trim())
+  const linkText = (text: string) => text.replace(/[[\]]/g, '\\$&')
+  const plain = (el: Element, lines = ' '): string => {
+    const links = [...el.querySelectorAll('a[href]')].filter(external)
+    const kept = links.map(a => [...a.childNodes])
+    links.forEach((a) => {
+      const text = linkText((a.textContent || '').replace(/\s+/g, ' ').trim())
+      a.replaceChildren(document.createTextNode(`[${text}](${a.getAttribute('href')})`))
+    })
+    const text = (el instanceof HTMLElement ? el.innerText : el.textContent || '').trim().replace(/\s*\n\s*/g, lines).replace(/\s+/g, ' ')
+    links.forEach((a, i) => a.replaceChildren(...kept[i]))
+    return text
+  }
+  /** Text typed directly into a container next to its children (`Name <a>↗</a>`) would be lost walking only the children. */
+  const ownText = (el: Element): boolean => [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim())
   const push = (el: Element, markdown: string, join?: 'stat') => {
     const text = markdown.trim()
     if (!text) {
@@ -196,6 +209,11 @@ export function markdownEval(opts: {
       return
     }
     const tag = el.tagName
+    if (tag === 'A' && external(el) && !el.querySelector('table, h1, h2, h3, h4, h5, h6, svg')) {
+      // A whole card can be one link (a quote with its source); its children would drop the href.
+      push(el, `[${linkText(plain(el, ' · '))}](${el.getAttribute('href')})`)
+      return
+    }
     if (tag === 'TABLE') {
       push(el, tableMarkdown(el))
       return
@@ -212,7 +230,7 @@ export function markdownEval(opts: {
       const head = title ? plain(title) : ''
       let body = message ? plain(message) : plain(el)
       if (head && body.startsWith(head)) {
-        body = body.slice(head.length).replace(/^[\s:—–-]+/, '').trim()
+        body = body.slice(head.length).replace(/^[\s:·—–-]+/, '').trim()
       }
       const toneNote = tone ? ` (${tone})` : ''
       if (head && body) {
@@ -246,7 +264,7 @@ export function markdownEval(opts: {
     const kids = [...el.children].filter(c => !hidden(c))
     const statHost = kids.find(k => k.firstElementChild?.hasAttribute('data-canvas-stat-value') && k.children.length === 2)
     if (statHost && kids.length <= 3 && kids.every(k => k === statHost || k.querySelector('table, h1, h2, [data-oc-chart]') === null)) {
-      const hints = kids.filter(k => k !== statHost).map(plain).filter(Boolean)
+      const hints = kids.filter(k => k !== statHost).map(k => plain(k)).filter(Boolean)
       const line = [`**${plain(statHost.children[0])}** ${plain(statHost.children[1])}`, ...hints].join(' — ')
       push(el, line, 'stat')
       return
@@ -318,8 +336,10 @@ export function markdownEval(opts: {
       push(el, plain(el))
       return
     }
-    if ((tag === 'P' || tag === 'BUTTON' || tag === 'LI' || tag === 'LABEL') && !el.querySelector('table, h1, h2, h3, h4, h5, h6')) {
-      push(el, plain(el))
+    const prose = tag === 'P' || tag === 'BUTTON' || tag === 'LI' || tag === 'LABEL'
+    if ((prose || ownText(el)) && !el.querySelector('table, h1, h2, h3, h4, h5, h6, svg, .mantine-Alert-root, [data-canvas-stat-value]')) {
+      // Lines inside a container (a card's title over its meta) stay apart; a paragraph's inline badges do not.
+      push(el, plain(el, prose ? ' ' : ' · '))
       return
     }
     for (const child of kids) {
@@ -334,7 +354,7 @@ export function markdownEval(opts: {
 
   function tableMarkdown(table: HTMLElement): string {
     const rows = [...table.querySelectorAll('tr')].map(tr =>
-      [...tr.children].map(cell => (cell.textContent || '').replace(/\s+/g, ' ').trim()),
+      [...tr.children].map(cell => plain(cell)),
     ).filter(r => r.some(Boolean))
     if (!rows.length) {
       return ''
@@ -348,22 +368,50 @@ export function markdownEval(opts: {
   }
 }
 
-/** Short blocks on one visual row stay on one line, the way a layout dump keeps columns together. */
+/** Separators drawn as their own element between row items (`a <span>·</span> b`). */
+const SEPARATOR_ONLY = /^[·•|]+$/
+/** A list number or bullet drawn as its own element beside the item. */
+const LIST_MARK = /^(?:\d+[.)]|•)$/
+/** A kicker has no lowercase (`PART 1 · FOR REVIEWERS`, a step number); body copy beside a heading is not one. */
+const KICKER = /^[^\p{Ll}]+$/u
+/** Longer blocks side by side are columns of prose, not one row. */
+const ROW_PIECE_MAX = 100
+
+/**
+ * Short blocks on one visual row stay on one line, the way a layout dump keeps columns together.
+ * A kicker beside or above-adjacent a heading joins the heading, and a list mark joins its item.
+ */
 function mergeRows(pieces: MarkdownPiece[]): MarkdownPiece[] {
   const out: MarkdownPiece[] = []
+  const lastLen = new WeakMap<MarkdownPiece, number>()
   for (const piece of pieces) {
+    if (piece.markdown && SEPARATOR_ONLY.test(piece.markdown)) {
+      continue
+    }
     const prev = out[out.length - 1]
+    const sameRow = prev && prev.page === piece.page && Math.abs(prev.y - piece.y) < 24 && !prev.chart && !piece.chart
+    if (sameRow && prev.markdown && piece.markdown && LIST_MARK.test(prev.markdown)) {
+      prev.markdown = prev.markdown === '•' ? `- ${piece.markdown}` : `${prev.markdown} ${piece.markdown}`
+      continue
+    }
+    const heading = piece.markdown?.match(/^(#+)\s+/)
+    if (sameRow && heading && prev.markdown && KICKER.test(prev.markdown) && !prev.markdown.startsWith('#') && prev.markdown.length <= ROW_PIECE_MAX && !/^[|>]/.test(prev.markdown)) {
+      prev.markdown = `${heading[1]} ${prev.markdown} · ${piece.markdown?.slice(heading[0].length)}`
+      continue
+    }
     const row = piece.markdown && prev?.markdown && !piece.chart && !prev.chart
       && prev.page === piece.page
       && Math.abs(prev.y - piece.y) < 24
       && !prev.markdown.includes('\n') && !piece.markdown.includes('\n')
       && !prev.markdown.startsWith('|') && !piece.markdown.startsWith('|')
       && !prev.markdown.startsWith('>') && !piece.markdown.startsWith('>')
-      && prev.markdown.length < 180 && piece.markdown.length < 180
+      && !piece.markdown.startsWith('#')
+      && (lastLen.get(prev) ?? prev.markdown.length) <= ROW_PIECE_MAX && piece.markdown.length <= ROW_PIECE_MAX
     if (row && prev.markdown && piece.markdown) {
       const mark = prev.markdown.match(/^(#+)\s+/)
       const left = mark ? prev.markdown.slice(mark[0].length) : prev.markdown
       prev.markdown = mark ? `${mark[1]} ${left} · ${piece.markdown}` : `${prev.markdown} · ${piece.markdown}`
+      lastLen.set(prev, piece.markdown.length)
       continue
     }
     out.push({ ...piece })
@@ -422,11 +470,10 @@ function isCaption(piece: MarkdownPiece): piece is MarkdownPiece & { markdown: s
 
 function formatChartMarkdown(title: string, rec: MarkdownChart, shown?: string, note?: string, guides?: string): string {
   const kind = chartKind(rec)
-  const head = title ? `**${title.replace(/\s+/g, ' ').trim()}** — ${kind}` : `**${kind}**`
-  const lines = [head]
-  if (note) {
-    lines.push(note)
-  }
+  // Untitled charts usually sit under a heading already; the kind rides on the caption instead of a line of its own.
+  const lines = title
+    ? [`**${title.replace(/\s+/g, ' ').trim()}** — ${kind}`, ...(note ? [note] : [])]
+    : [note ? `${note} (${kind})` : `(${kind})`]
   const legend = legendBeyondTable(shown, rec)
   if (legend) {
     lines.push(legend)
