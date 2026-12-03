@@ -16,6 +16,7 @@ const clean: RenderProblems = {
   data: { lines: ['DATA · 0 warnings'], warnings: 0 },
   size: { lines: ['SIZE · 1 MB'], warnings: 0 },
   console: { lines: ['CONSOLE · 0'], errors: 0, warnings: 0 },
+  links: { lines: ['LINKS · 0 warnings'], warnings: 0 },
 }
 
 const exampleCanvas = pathInPkg('example', 'showcase.canvas.tsx')
@@ -73,6 +74,19 @@ describe('check', () => {
     expect(result.text).toContain('\tbad chart\n\t\t⚠ all zeros')
     expect(result.text).toContain('⚠ data is over half the HTML')
     expect(result.text).not.toContain('TEXT · none')
+  })
+
+  it('counts dead LINKS as warnings and shows PROSE NUMBERS as information', () => {
+    const result = formatCheck({
+      typeErrors: [],
+      lint: [],
+      render: {
+        problems: { ...clean, links: { lines: ['LINKS · 1 warning', '\tpage 1 +10\t"x" → #gone: no element has this id'], warnings: 1 } },
+        proseNumbers: ['PROSE NUMBERS · data files changed; 1 number is typed into the text', '\ta.canvas.tsx:3:5\t81%\t"81% fine"'],
+      },
+    })
+    expect(result).toMatchObject({ errors: 0, warnings: 1 })
+    expect(result.text).toBe('LINKS · 1 warning\n\tpage 1 +10\t"x" → #gone: no element has this id\n\nPROSE NUMBERS · data files changed; 1 number is typed into the text\n\ta.canvas.tsx:3:5\t81%\t"81% fine"\n\nOK · 1 warning')
   })
 
   it('--no-warns hides warnings but counts them in the verdict', () => {
@@ -174,6 +188,23 @@ export default function Report() {
     const third = await checkCommand.run(checkCommand.input.parse({ canvas }))
     expect(third.text).toContain('TEXT CHANGES · none, but chart data changed')
   }, 60_000)
+
+  it('lists numbers typed into the prose only on the run after a data file changes', async () => {
+    const canvas = tmpCanvas('open-canvas-check-', 'facts.canvas.tsx', `import { Stack, Text } from 'cursor/canvas'
+import facts from './facts.json'
+export default function Facts() {
+  return <Stack><Text>{facts.n} PRs moved, 81% of the sample.</Text></Stack>
+}
+`)
+    const data = path.join(path.dirname(canvas), 'facts.json')
+    fs.writeFileSync(data, '{ "n": 12 }\n')
+    const run = () => checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect((await run()).text).not.toContain('PROSE NUMBERS')
+    expect((await run()).text).not.toContain('PROSE NUMBERS')
+    fs.writeFileSync(data, '{ "n": 13 }\n')
+    expect((await run()).text).toMatch(/PROSE NUMBERS · data files changed; 1 number is typed[^\n]*\n\t\S*facts\.canvas\.tsx:4:\d+\t81%\t/)
+    expect((await run()).text).not.toContain('PROSE NUMBERS')
+  }, 90_000)
 
   describe('--fast', () => {
     it('accepts the example canvas without rendering', async () => {
