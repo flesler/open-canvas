@@ -3,7 +3,7 @@ import { type LineChartCurveType, AreaChart, LineChart as MantineLineChart } fro
 import '@mantine/charts/styles.css'
 import { type ChartTone, type LineChartProps, categoryAxisProps, CHART_LEGEND_PROPS, CHART_LEGEND_STYLES, CHART_TOOLTIP_PROPS, reshapeLineChartData, toMantineSeries, toneHex, useChartColorProps, useMeasuredWidth, VERTICAL_RIGHT_MARGIN, useSeriesColor, valueAxisChartProps, valueFormatter } from '@flesler/cursor-canvas-web/extend'
 
-/* Recipe additions: `markers` (event lines on the category axis) and `rightSeries` (second Y axis). */
+/* Recipe additions: `markers` (event lines on the category axis), `rightSeries` (second Y axis), and room for the last x label. */
 export type EventMarker = { at: string; label: string; tone?: ChartTone }
 
 export function LineChart({
@@ -35,7 +35,9 @@ export function LineChart({
   const pointProps = showValues === true && categories.length <= 20
     ? { label: <PointLabel format={format} color={chartColors.textColor} /> }
     : undefined
-  const labelRoom = { margin: pointProps ? { top: 22, right: 16 } : { right: VERTICAL_RIGHT_MARGIN } }
+  // The last x label is centered on the plot's right edge; leave room for its half (about 4px per character).
+  const lastLabelRoom = 4 * Math.min(categories.at(-1)?.length ?? 0, 12)
+  const labelRoom = { margin: pointProps ? { top: 22, right: Math.max(16, lastLabelRoom) } : { right: Math.max(VERTICAL_RIGHT_MARGIN, lastLabelRoom) } }
   // Mantine's AreaChart spreads areaProps onto two <Area>s per series on every render (an
   // invisible one for the dots, then the filled one), so label every second call only.
   const areaCalls = new Map<string, number>()
