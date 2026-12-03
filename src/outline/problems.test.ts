@@ -111,6 +111,22 @@ describe('renderProblems', () => {
     ])
   })
 
+  it('asks for shorter labels when the cut-off y-axis ticks are categories', () => {
+    const { text } = renderProblems(measured({
+      text: {
+        overlaps: [],
+        overlapsTotal: 0,
+        clipped: [{ page: 1, y: 80, text: 'heap memory…', px: 8, chart: 'bar chart', ticks: 1, fitPx: 78, category: true }],
+        clippedTotal: 1,
+        overflow: [],
+      },
+    }), { size })
+    expect(text.lines).toEqual([
+      'TEXT · 1 error',
+      '\tpage 1 +80\tbar chart: y-axis tick cut off up to 8px ("heap memory…"; 78px fit): shorten the category labels',
+    ])
+  })
+
   it('labels a --page subset with the real page number', () => {
     const { text } = renderProblems(measured({
       text: { overlaps: [{ page: 1, y: 5, a: 'A', b: 'B', w: 1, h: 1 }], overlapsTotal: 1, clipped: [], clippedTotal: 0, overflow: [] },
