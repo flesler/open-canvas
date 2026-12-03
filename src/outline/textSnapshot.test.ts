@@ -19,6 +19,10 @@ describe('textSnapshot', () => {
     expect(serializeTextSnapshot({ lines: textLines })).toBe('PAGE 1\nReport\nSignups rose to 4.6 per 1,000 visits.\nPAGE 2\nPro | 40 min\n')
     expect(parseTextSnapshot(serializeTextSnapshot({ lines: textLines, data: 'ab12' }))).toEqual({ lines: textLines, data: 'ab12' })
     expect(parseTextSnapshot('PAGE 1\nDATA ab12\n')).toEqual({ lines: [{ page: 1, text: 'DATA ab12' }] })
+    const both = { lines: textLines, data: 'ab12', imports: 'cd34' }
+    expect(serializeTextSnapshot(both).startsWith('DATA ab12\nIMPORTS cd34\nPAGE 1\n')).toBe(true)
+    expect(parseTextSnapshot(serializeTextSnapshot(both))).toEqual(both)
+    expect(parseTextSnapshot('IMPORTS cd34\nPAGE 1\nx\n')).toEqual({ lines: [{ page: 1, text: 'x' }], imports: 'cd34' })
   })
 
   it('lists removed lines with their old page, then added lines, and marks changed words in edited lines', () => {
@@ -42,6 +46,14 @@ describe('textSnapshot', () => {
       'TEXT CHANGES · -0 +0 ~1 lines vs out/demo.check.txt: recheck prose that quotes them',
       '\tpage 1\t~ Team | [5 → 6] seats [+added]',
       '\t… 1 more with only spacing or separator changes',
+    ])
+  })
+
+  it('folds a space added between glued words, even on a short line', () => {
+    const before = [{ page: 1, text: 'Ann Lee↗' }, { page: 1, text: 'ready on32 of 59 days' }]
+    const after = [{ page: 1, text: 'Ann Lee ↗' }, { page: 1, text: 'ready on 32 of 59 days' }]
+    expect(formatTextChanges(diffTextLines(before, after), 'out/demo.check.txt')).toEqual([
+      'TEXT CHANGES · none, 2 lines changed only in spacing or separators',
     ])
   })
 

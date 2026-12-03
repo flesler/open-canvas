@@ -8,6 +8,7 @@ const TEXT_CHANGES_MAX = 60
 const DIFF_CELLS_MAX = 4_000_000
 const SNAPSHOT_PAGE = /^PAGE (\d+)$/
 const SNAPSHOT_DATA = /^DATA ([0-9a-f]+)$/
+const SNAPSHOT_IMPORTS = /^IMPORTS ([0-9a-f]+)$/
 /** A removed and an added line sharing this share of their words are shown as one edited line. */
 const PAIR_SIMILARITY = 0.5
 /** Table cells and list rows join with these; a change in them alone is layout, not content. */
@@ -18,7 +19,9 @@ export type TextChange = { sign: '-' | '+'; line: TextLine }
 export type TextSnapshot = {
   lines: TextLine[];
   /** Fingerprint of the charts' data, when the canvas has charts. */
-  data?: string
+  data?: string;
+  /** Fingerprint of the imported data files' contents, when the canvas imports any. */
+  imports?: string
 }
 
 /** `<out>/<stem>.check.txt`: visible text `check` diffs against on its next run. */
@@ -81,6 +84,9 @@ export function diffTextLines(before: TextLine[], after: TextLine[]): TextChange
 
 export function formatTextChanges(changes: TextChange[], snapshot: string): string[] {
   const { rows, layoutOnly } = pairChanges(changes)
+  if (!rows.length) {
+    return [`TEXT CHANGES · none, ${layoutOnly} line${layoutOnly === 1 ? '' : 's'} changed only in spacing or separators`]
+  }
   const count = (sign: Row['sign']) => rows.filter(r => r.sign === sign).length
   const counts = [`-${count('-')}`, `+${count('+')}`, ...(count('~') ? [`~${count('~')}`] : [])].join(' ')
   const lines = [`TEXT CHANGES · ${counts} lines vs ${snapshot}: recheck prose that quotes them`]
@@ -108,7 +114,7 @@ function pairChanges(changes: TextChange[]): { rows: Row[]; layoutOnly: number }
     if (c.sign !== '-') {
       continue
     }
-    const at = added.findIndex((a, i) => i >= from && similarity(words(c.line.text), words(a.line.text)) >= PAIR_SIMILARITY)
+    const at = added.findIndex((a, i) => i >= from && (bare(c.line.text) === bare(a.line.text) || similarity(words(c.line.text), words(a.line.text)) >= PAIR_SIMILARITY))
     if (at >= 0) {
       partner.set(c, added[at])
       taken.add(added[at])
@@ -120,7 +126,7 @@ function pairChanges(changes: TextChange[]): { rows: Row[]; layoutOnly: number }
   for (const c of changes) {
     const next = partner.get(c)
     if (next) {
-      if (c.line.text.replace(SEPARATORS, ' ').trim() === next.line.text.replace(SEPARATORS, ' ').trim()) {
+      if (bare(c.line.text) === bare(next.line.text)) {
         layoutOnly += 1
       } else {
         rows.push({ sign: '~', page: next.line.page, text: wordDiff(c.line.text, next.line.text) })
@@ -130,6 +136,11 @@ function pairChanges(changes: TextChange[]): { rows: Row[]; layoutOnly: number }
     }
   }
   return { rows, layoutOnly }
+}
+
+/** The text without spacing or separators: equal when only they moved, including a space added between two words (`Lee↗`, `on32`). */
+function bare(text: string): string {
+  return text.replace(SEPARATORS, '')
 }
 
 function words(text: string): string[] {
@@ -193,8 +204,8 @@ function wordDiff(before: string, after: string): string {
   return out.join('')
 }
 
-export function serializeTextSnapshot({ lines, data }: TextSnapshot): string {
-  const out: string[] = data ? [`DATA ${data}`] : []
+export function serializeTextSnapshot({ lines, data, imports }: TextSnapshot): string {
+  const out: string[] = [data && `DATA ${data}`, imports && `IMPORTS ${imports}`].filter((h): h is string => !!h)
   let page = 0
   for (const l of lines) {
     if (l.page !== page) {
@@ -208,10 +219,21 @@ export function serializeTextSnapshot({ lines, data }: TextSnapshot): string {
 
 export function parseTextSnapshot(raw: string): TextSnapshot {
   const rows = raw.split('\n')
-  const data = SNAPSHOT_DATA.exec(rows[0] ?? '')?.[1]
+  let data: string | undefined
+  let imports: string | undefined
+  let start = 0
+  for (; start < rows.length; start++) {
+    const d = SNAPSHOT_DATA.exec(rows[start])?.[1]
+    const i = SNAPSHOT_IMPORTS.exec(rows[start])?.[1]
+    if (!d && !i) {
+      break
+    }
+    data = d ?? data
+    imports = i ?? imports
+  }
   const lines: TextLine[] = []
   let page = 1
-  for (const text of data ? rows.slice(1) : rows) {
+  for (const text of rows.slice(start)) {
     const header = SNAPSHOT_PAGE.exec(text)
     if (header) {
       page = Number(header[1])
@@ -219,5 +241,5 @@ export function parseTextSnapshot(raw: string): TextSnapshot {
       lines.push({ page, text })
     }
   }
-  return { lines, ...(data && { data }) }
+  return { lines, ...(data && { data }), ...(imports && { imports }) }
 }

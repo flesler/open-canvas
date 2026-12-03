@@ -700,6 +700,30 @@ describe('outlineEval text', () => {
     await page.close()
   })
 
+  it('keeps a space that is its own text node, as React renders JSX {" "}', async () => {
+    const page = await browser.newPage()
+    await page.setContent('<body style="margin:0;font:16px sans-serif"><div id="root"><p id="p"></p></div></body>')
+    await page.evaluate(() => document.getElementById('p')?.append('found', ' ', '81%', ' against', ' ', '80%', 'from the first'))
+    const { textLines } = await page.evaluate(outlineEval, { bounds: [0, 200], pageTopPadPx: 0, maxNodes: 10, slackPx: 80, smallTextPx: 9, withText: true })
+    expect(textLines).toEqual([{ page: 1, text: 'found 81% against 80%from the first' }])
+    await page.close()
+  })
+
+  it('lists visible links with what makes each one dead once exported', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`<body style="margin:0;font:16px sans-serif"><div id="root">
+      <h2 id="plan">Plan</h2>
+      <a href="https://x.dev/a">full</a> <a href="#plan">jump</a> <a href="#gone">lost</a>
+      <a href="">blank</a> <a href="javascript:void(0)">js</a> <a href="docs/a.md">rel</a> <a href="mailto:a@x.dev">mail</a>
+      <a href="https://x.dev/hidden" style="display:none">hidden</a>
+    </div></body>`)
+    const { links } = await page.evaluate(outlineEval, { bounds: [0, 400], pageTopPadPx: 0, maxNodes: 50, slackPx: 80, smallTextPx: 9 })
+    expect(links?.map(l => [l.text, l.problem ?? 'ok'])).toEqual([
+      ['full', 'ok'], ['jump', 'ok'], ['lost', 'anchor'], ['blank', 'empty'], ['js', 'javascript'], ['rel', 'relative'], ['mail', 'ok'],
+    ])
+    await page.close()
+  })
+
   it('collects no text unless asked', async () => {
     const page = await browser.newPage()
     await page.setContent('<body><div id="root"><p>x</p></div></body>')

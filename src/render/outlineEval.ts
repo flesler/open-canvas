@@ -91,6 +91,12 @@ export type ChartData = {
 /** One line of visible text in reading order (`outline --text`). */
 export type TextLine = { page: number; text: string }
 
+/**
+ * A visible link. `problem`: why it goes nowhere once exported: no href, a `javascript:` URL,
+ * a `#id` with no element, or a relative path (nothing to resolve it against in a PDF).
+ */
+export type LinkInfo = { page: number; y: number; text: string; href: string; problem?: 'empty' | 'javascript' | 'anchor' | 'relative' }
+
 export type CanvasOutline = {
   widthPx: number;
   scrollHeight: number;
@@ -103,7 +109,8 @@ export type CanvasOutline = {
   /** Charts on the measured pages; present when the build used the chart probe. */
   charts?: ChartData[];
   /** Visible text per page; present when requested. */
-  textLines?: TextLine[]
+  textLines?: TextLine[];
+  links?: LinkInfo[]
 }
 
 /** SVG text painted smaller than this is reported as hard to read. */
@@ -362,7 +369,31 @@ export function outlineEval(opts: {
     walk(child, 0)
   }
 
-  return { nodes, nodesOmitted, text: textChecks(), charts: chartData(), textLines: opts.withText ? readingText() : undefined }
+  return { nodes, nodesOmitted, text: textChecks(), charts: chartData(), textLines: opts.withText ? readingText() : undefined, links: links() }
+
+  /** Visible `<a>` elements in document order, with what makes each one dead in an exported file. */
+  function links(): LinkInfo[] {
+    const out: LinkInfo[] = []
+    for (const a of host.querySelectorAll('a')) {
+      const r = a.getBoundingClientRect()
+      if (!r.width || !r.height || hidden(a)) {
+        continue
+      }
+      const href = (a.getAttribute('href') ?? '').trim()
+      let problem: LinkInfo['problem']
+      if (!href || href === '#') {
+        problem = 'empty'
+      } else if (/^javascript:/i.test(href)) {
+        problem = 'javascript'
+      } else if (href.startsWith('#') && !document.getElementById(decodeURIComponent(href.slice(1)))) {
+        problem = 'anchor'
+      } else if (!href.startsWith('#') && !/^[a-z][a-z\d+.-]*:/i.test(href)) {
+        problem = 'relative'
+      }
+      out.push({ ...place(r), text: clean(textOf(a)) || clean(a.getAttribute('aria-label')) || '(no text)', href, ...(problem ? { problem } : {}) })
+    }
+    return out
+  }
 
   /**
    * Text in document order, one line per block. Table rows, stats and callouts are one line each;
@@ -444,6 +475,11 @@ export function outlineEval(opts: {
       }
       const owner = n.parentElement
       const raw = n.textContent || ''
+      if (owner && raw && !raw.trim() && cur && blockOf(owner) === cur.block) {
+        // React renders JSX `{" "}` as its own text node; dropping it glues the words around it.
+        cur.text += ' '
+        continue
+      }
       if (!owner || !raw.trim() || getComputedStyle(owner).visibility === 'hidden') {
         continue
       }

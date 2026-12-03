@@ -38,7 +38,7 @@ export type RenderFormats = {
   md?: boolean
 }
 
-export type { CanvasOutline, ChartData, MinFont, OutlineNode, SeriesStats, TextChecks, TextLine } from './outlineEval.js'
+export type { CanvasOutline, ChartData, MinFont, OutlineNode, SeriesStats, TextChecks, TextLine, LinkInfo } from './outlineEval.js'
 export { SMALL_TEXT_PX } from './outlineEval.js'
 
 export type StagedMeasureInput = Narrowing & {
