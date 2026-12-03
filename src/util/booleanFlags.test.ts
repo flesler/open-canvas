@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { bindBooleanFlags } from './booleanFlags.js'
+import { bindArrayFlags, bindBooleanFlags } from './booleanFlags.js'
 
 const inputs = {
   check: z.object({
@@ -26,5 +26,19 @@ describe('bindBooleanFlags', () => {
     expect(bindBooleanFlags(['check', '--fast', 'false', '--pre', 'make', 'x.canvas.tsx'], inputs))
       .toEqual(['check', '--fast', 'false', '--pre', 'make', 'x.canvas.tsx'])
     expect(bindBooleanFlags(['generate', '--fast', 'x.canvas.tsx'], inputs)).toEqual(['generate', '--fast', 'x.canvas.tsx'])
+  })
+})
+
+describe('bindArrayFlags', () => {
+  const arrays = { outline: z.object({ canvas: z.string(), grep: z.array(z.string()).default([]).meta({ alias: 'e' }), selector: z.array(z.string()).default([]) }) }
+
+  it('binds each array flag to the one value after it so the path stays positional', () => {
+    expect(bindArrayFlags(['outline', '-e', 'a b', '--grep', '-x', '--selector', '#p', 'x.canvas.tsx'], arrays))
+      .toEqual(['outline', '--grep=a b', '--grep=-x', '--selector=#p', 'x.canvas.tsx'])
+  })
+
+  it('leaves --flag=value, a trailing flag and other commands alone', () => {
+    expect(bindArrayFlags(['outline', '--grep=a', 'x.canvas.tsx', '-e'], arrays)).toEqual(['outline', '--grep=a', 'x.canvas.tsx', '-e'])
+    expect(bindArrayFlags(['check', '-e', 'a'], arrays)).toEqual(['check', '-e', 'a'])
   })
 })
