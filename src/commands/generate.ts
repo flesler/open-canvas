@@ -47,7 +47,7 @@ const generateInput = sharedCliExportOptionsSchema.extend({
     .optional()
     .describe('only PDF page n (1-based, same breaks as the PDF), or all for one <name>-p<n> file per page; --selector then applies within it'),
   name: z.string().optional().describe('output basename without extension').meta({ alias: 'n' }),
-  formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
+  formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor,md (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
   inlineState: z.boolean().default(false).describe('with --formats cursor: inline .canvas.data.json and seed localStorage'),
   quiet: z.boolean().default(false).describe('no stdout on success').meta({ alias: 'q' }),
   check: z.boolean().default(false).describe('run check --fast (typecheck + LINT) before export; type errors stop it, LINT goes to stderr'),
@@ -94,8 +94,9 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   const { theme, brand } = opts
   const formats = opts.formats ?? [...DEFAULT_OUTPUT_FORMATS]
   const needsHtml = formats.some(
-    f => f === OutputFormat.Html || f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg,
+    f => f === OutputFormat.Html || f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg || f === OutputFormat.Md,
   )
+  const wantsMd = formats.includes(OutputFormat.Md)
   const needsRender = formats.some(
     f => f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg,
   )
@@ -106,7 +107,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   }
   const narrowed = allPages || isNarrowed(narrowing)
   const needsBrowser =
-    needsRender || (narrowed && formats.includes(OutputFormat.Html))
+    needsRender || wantsMd || (narrowed && formats.includes(OutputFormat.Html))
 
   fs.mkdirSync(outDir, { recursive: true })
 
@@ -151,6 +152,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
             title,
             canvasState: canvasStateForBuild,
             basePath: process.env.BASE_PATH,
+            chartProbe: wantsMd,
           }),
           logLevel: debug ? 'info' : 'silent',
         })
@@ -179,6 +181,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
             pdf: formats.includes(OutputFormat.Pdf),
             jpg: formats.includes(OutputFormat.Jpg),
             html: narrowed && formats.includes(OutputFormat.Html),
+            md: wantsMd,
           }))
         }
       }
@@ -207,6 +210,9 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
       }
       if (f === OutputFormat.Jpg) {
         noteArtifact(path.join(outDir, `${s}.jpg`))
+      }
+      if (f === OutputFormat.Md) {
+        noteArtifact(path.join(outDir, `${s}.md`))
       }
     }
   }

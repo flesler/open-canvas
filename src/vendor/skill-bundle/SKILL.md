@@ -33,7 +33,7 @@ open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme
 |---|---|
 |`-o`, `--out`|`./out` beside the canvas|
 |`-n`, `--name`|Output basename (stem or title slug)|
-|`-f`, `--formats`|`html,png,pdf` (+ `jpg`, `cursor`)|
+|`-f`, `--formats`|`html,png,pdf` (+ `jpg`, `cursor`, `md`)|
 |`-t`, `--theme`|`light`|
 |`--brand`|`cursor`|
 |`-w`, `--width`|Viewport width (`1280`)|
@@ -42,7 +42,7 @@ open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme
 |`--page n`|Only PDF page `n` (also on `outline`, `check`); the way to view one page legibly. `generate --page all`: one `<name>-p<n>` file per page|
 |`--selector css`|Only matched nodes (repeatable, stacked; within `--page` if both)|
 
-PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md).
+PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md). Markdown of the page: [md](references/md.md).
 
 `--page` and `--selector` work on every format; `--out`/`--name` route the file. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. `--render-options` Playwright JSON. `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
 

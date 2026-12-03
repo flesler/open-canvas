@@ -16,6 +16,8 @@ export enum OutputFormat {
   Pdf = 'pdf',
   Jpg = 'jpg',
   Cursor = 'cursor',
+  /** Markdown of the page. */
+  Md = 'md',
 }
 
 const exportThemeValues = [ExportTheme.Light, ExportTheme.Dark] as const
@@ -26,6 +28,7 @@ const outputFormatValues = [
   OutputFormat.Pdf,
   OutputFormat.Jpg,
   OutputFormat.Cursor,
+  OutputFormat.Md,
 ] as const
 
 export const exportThemeSchema = z.enum(exportThemeValues).default(ExportTheme.Light)

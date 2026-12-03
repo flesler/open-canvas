@@ -4,6 +4,7 @@ import type { ConsoleMessage, Page } from 'playwright'
 import { withChromiumPage } from './chromiumSession.js'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
+import { markdownEval, renderMarkdown } from './markdown.js'
 import { CHART_PROBE, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
 
@@ -32,7 +33,9 @@ export type RenderFormats = {
   png?: boolean;
   pdf?: boolean;
   jpg?: boolean;
-  html?: boolean
+  html?: boolean;
+  /** Agent markdown from the rendered DOM plus chart probe data. */
+  md?: boolean
 }
 
 export type { CanvasOutline, ChartData, MinFont, OutlineNode, SeriesStats, TextChecks, TextLine } from './outlineEval.js'
@@ -102,7 +105,7 @@ export async function render(
   ctx: RenderContext,
   formats: RenderFormats,
 ): Promise<ConsoleEntry[]> {
-  if (!formats.png && !formats.pdf && !formats.jpg && !formats.html) {
+  if (!formats.png && !formats.pdf && !formats.jpg && !formats.html && !formats.md) {
     return []
   }
   const html = htmlPath(ctx)
@@ -146,6 +149,9 @@ export async function render(
     }
     if (formats.pdf) {
       await writePdf(page, ctx, path.join(ctx.outDir, `${ctx.stem}.pdf`))
+    }
+    if (formats.md) {
+      await writeMarkdown(page, ctx)
     }
     return await watch.console()
   })
@@ -316,6 +322,23 @@ function canvasPrintEval(opts: {
     }
   }
   return { paginate, scrollHeight, sheetHeightPx, pageHeightsPx, segmentHeightsPx, bounds, pageTopPadPx: padTop }
+}
+
+async function writeMarkdown(page: Page, ctx: RenderContext): Promise<void> {
+  await page.emulateMedia({ media: 'print' })
+  const widthPx = ctx.options.page.viewport.width
+  const layout = await page.evaluate(canvasPrintEval, {
+    mode: 'layout' as const,
+    widthPx,
+    bodyPaddingFallback: 48,
+    minHeightPx: minHeightPx(ctx),
+  }) as PrintLayout
+  const pieces = await page.evaluate(markdownEval, {
+    bounds: layout.bounds,
+    pageTopPadPx: layout.pageTopPadPx,
+    chartProbe: CHART_PROBE,
+  })
+  fs.writeFileSync(path.join(ctx.outDir, `${ctx.stem}.md`), renderMarkdown(pieces))
 }
 
 async function writePdf(

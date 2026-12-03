@@ -1,0 +1,518 @@
+/**
+ * Markdown of a rendered canvas: headings, tables, callouts, stats, and chart
+ * data from the probe. Not the `check` text snapshot (that one is a line diff).
+ */
+
+export type MarkdownChart = {
+  type?: string;
+  categories?: unknown[];
+  series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
+  data?: Array<{ label?: unknown; name?: unknown; value?: unknown }>;
+  flags?: { fill?: boolean; donut?: boolean; horizontal?: boolean }
+}
+
+export type MarkdownPiece = {
+  page: number;
+  y: number;
+  /** Consecutive stats on one row collapse to a single line. */
+  join?: 'stat';
+  markdown?: string;
+  chart?: { title: string; rec: MarkdownChart; shown?: string; note?: string; guides?: string }
+}
+
+export function renderMarkdown(pieces: MarkdownPiece[]): string {
+  const merged = mergeRows(mergeStats(attachCaptions(pieces)))
+  const multi = new Set(merged.map(p => p.page)).size > 1
+  const out: string[] = []
+  let page = 0
+  for (const piece of merged) {
+    if (multi && piece.page !== page) {
+      page = piece.page
+      if (out.length) {
+        out.push('')
+      }
+      out.push(`Page ${page}`, '')
+    }
+    const md = piece.chart
+      ? formatChartMarkdown(piece.chart.title, piece.chart.rec, piece.chart.shown, piece.chart.note, piece.chart.guides)
+      : piece.markdown
+    if (md?.trim()) {
+      out.push(md.trim(), '')
+    }
+  }
+  return `${out.join('\n').trim()}\n`
+}
+
+/**
+ * Runs in the page. Self-contained: Playwright serializes this function alone.
+ */
+export function markdownEval(opts: {
+  bounds: number[];
+  pageTopPadPx: number;
+  chartProbe?: { global: string; attr: string }
+}): MarkdownPiece[] {
+  const SVG_LABELS_MAX = 24
+  const host = document.getElementById('root') ?? document.body
+  const probe = opts.chartProbe
+  const store = probe
+    ? (window as unknown as Record<string, Record<string, MarkdownChart> | undefined>)[probe.global]
+    : undefined
+  const pieces: MarkdownPiece[] = []
+
+  const pageOf = (el: Element): { page: number; y: number } => {
+    const top = el.getBoundingClientRect().top + window.scrollY
+    const bounds = opts.bounds
+    let i = 0
+    const last = Math.max(0, bounds.length - 2)
+    for (; i <= last; i++) {
+      if (top >= bounds[i] && (i === last || top < bounds[i + 1])) {
+        break
+      }
+    }
+    if (i > last) {
+      i = last
+    }
+    return { page: i + 1, y: Math.max(0, Math.round(top - (bounds[i] ?? 0))) }
+  }
+  const hidden = (el: Element): boolean => {
+    const s = getComputedStyle(el)
+    return s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0'
+  }
+  const plain = (el: Element): string => (el instanceof HTMLElement ? el.innerText : el.textContent || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const push = (el: Element, markdown: string, join?: 'stat') => {
+    const text = markdown.trim()
+    if (!text) {
+      return
+    }
+    const at = pageOf(el)
+    pieces.push({ ...at, markdown: text, ...(join ? { join } : {}) })
+  }
+  const recorded = (el: Element): MarkdownChart | undefined => {
+    if (!probe || !store) {
+      return undefined
+    }
+    return store[el.getAttribute(probe.attr) ?? '']
+  }
+  const isChart = (el: Element): boolean => {
+    const rec = recorded(el)
+    if (!rec || !probe) {
+      return false
+    }
+    const outer = el.parentElement?.closest(`[${probe.attr}]`)
+    return !outer || !recorded(outer)
+  }
+  const toneOf = (el: Element): string => {
+    const blob = `${el.className} ${el.getAttribute('data-color') ?? ''} ${el.getAttribute('color') ?? ''}`
+    const named: Array<[string, string]> = [
+      ['green', 'success'],
+      ['red', 'danger'],
+      ['orange', 'warning'],
+      ['yellow', 'warning'],
+      ['blue', 'info'],
+      ['gray', 'neutral'],
+      ['grey', 'neutral'],
+    ]
+    const fromName = named.find(([color]) => blob.includes(color))?.[1]
+    if (fromName) {
+      return fromName
+    }
+    const m = getComputedStyle(el).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+    if (!m) {
+      return ''
+    }
+    const r = Number(m[1])
+    const g = Number(m[2])
+    const b = Number(m[3])
+    const spread = Math.max(r, g, b) - Math.min(r, g, b)
+    if (spread < 18) {
+      return 'neutral'
+    }
+    if (g >= r && g >= b) {
+      return 'success'
+    }
+    if (b >= r && b >= g) {
+      return 'info'
+    }
+    // Orange and yellow callouts keep a gap between green and blue; pink danger does not.
+    return g - b > 18 && r - b > 24 ? 'warning' : 'danger'
+  }
+  const shownOf = (el: Element): string => {
+    const labels = [...new Set([...el.querySelectorAll('*')]
+      .filter(n => n.childElementCount === 0 && !n.closest('svg'))
+      .map(n => (n.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(t => t.length > 1 && !/^\d+(\.\d+)?$/.test(t)))]
+    const kept = labels.filter(t => !labels.some(other => other !== t && (other.startsWith(`${t} `) || other.startsWith(`${t}%`))))
+    return kept.slice(0, 8).join(' · ')
+  }
+  const guidesOf = (el: Element, rec: MarkdownChart): string => {
+    const cats = (rec.categories ?? []).map(c => String(c).trim()).filter(Boolean)
+    const names = (rec.series ?? []).map(s => String(s.name ?? '').trim()).filter(Boolean)
+    const known = (label: string) => [...cats, ...names].some(c => c && (label === c || label.includes(c)))
+    const labels = [...el.querySelectorAll('svg text')]
+      .filter(n => n.parentElement?.tagName.toLowerCase() !== 'text')
+      .map(n => (n.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(t => /[A-Za-z]{3,}/.test(t) && !/^[$€£\d]/.test(t) && !known(t) && !/total/i.test(t) && !t.includes('…'))
+    return [...new Set(labels)].slice(0, 6).join(' · ')
+  }
+
+  const visit = (el: Element) => {
+    if (!(el instanceof HTMLElement) && !(el instanceof SVGSVGElement)) {
+      return
+    }
+    if (hidden(el)) {
+      return
+    }
+    if (el instanceof SVGSVGElement) {
+      if (probe && el.closest(`[${probe.attr}]`)) {
+        return
+      }
+      const labels = [...el.querySelectorAll('text')]
+        .map(n => (n.textContent || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+      const extra = labels.length > SVG_LABELS_MAX ? ` · +${labels.length - SVG_LABELS_MAX} more` : ''
+      if (labels.length) {
+        push(el, `${labels.slice(0, SVG_LABELS_MAX).join(' · ')}${extra}`)
+      }
+      return
+    }
+    if (isChart(el)) {
+      const card = el.closest('.mantine-Card-root')
+      const header = card?.firstElementChild
+      const title = header && header !== el && !header.contains(el) ? plain(header) : ''
+      const at = pageOf(el)
+      const shown = shownOf(el)
+      const guides = guidesOf(el, recorded(el) ?? {})
+      pieces.push({
+        ...at,
+        chart: {
+          title,
+          rec: recorded(el) ?? {},
+          ...(shown ? { shown } : {}),
+          ...(guides ? { guides } : {}),
+        },
+      })
+      return
+    }
+    const tag = el.tagName
+    if (tag === 'TABLE') {
+      push(el, tableMarkdown(el))
+      return
+    }
+    if (/^H[1-6]$/.test(tag)) {
+      const level = Number(tag[1])
+      push(el, `${'#'.repeat(level)} ${plain(el)}`)
+      return
+    }
+    if (el.classList.contains('mantine-Alert-root')) {
+      const title = el.querySelector('.mantine-Alert-title')
+      const message = el.querySelector('.mantine-Alert-message, .mantine-Alert-body')
+      const tone = toneOf(el)
+      const head = title ? plain(title) : ''
+      let body = message ? plain(message) : plain(el)
+      if (head && body.startsWith(head)) {
+        body = body.slice(head.length).replace(/^[\s:—–-]+/, '').trim()
+      }
+      const toneNote = tone ? ` (${tone})` : ''
+      if (head && body) {
+        push(el, `> **${head}**${toneNote} — ${body}`)
+      } else if (head) {
+        push(el, `> **${head}**${toneNote}`)
+      } else if (body) {
+        push(el, `> ${body}${toneNote}`)
+      }
+      return
+    }
+    const first = el.firstElementChild
+    if (first?.hasAttribute('data-canvas-stat-value') && el.children.length === 2) {
+      push(el, `**${plain(first)}** ${plain(el.children[1])}`, 'stat')
+      return
+    }
+    if (tag === 'PRE') {
+      const code = (el.textContent || '').replace(/\s+$/, '')
+      if (code.trim()) {
+        push(el, `\`\`\`\n${code}\n\`\`\``)
+      }
+      return
+    }
+    if (tag === 'UL' || tag === 'OL') {
+      const items = [...el.children].filter(c => c.tagName === 'LI' && !hidden(c))
+      items.forEach((li, i) => {
+        push(li, tag === 'OL' ? `${i + 1}. ${plain(li)}` : `- ${plain(li)}`)
+      })
+      return
+    }
+    const kids = [...el.children].filter(c => !hidden(c))
+    const statHost = kids.find(k => k.firstElementChild?.hasAttribute('data-canvas-stat-value') && k.children.length === 2)
+    if (statHost && kids.length <= 3 && kids.every(k => k === statHost || k.querySelector('table, h1, h2, [data-oc-chart]') === null)) {
+      const hints = kids.filter(k => k !== statHost).map(plain).filter(Boolean)
+      const line = [`**${plain(statHost.children[0])}** ${plain(statHost.children[1])}`, ...hints].join(' — ')
+      push(el, line, 'stat')
+      return
+    }
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      const control = el as HTMLInputElement
+      const value = control.type === 'checkbox' || control.type === 'radio' ? (control.checked ? 'yes' : 'no') : control.value
+      if (value) {
+        const name = control.getAttribute('aria-label')
+        push(el, name ? `${name}: ${value}` : value)
+      }
+      return
+    }
+    if (kids.length >= 2 && kids.every(k => k.classList.contains('mantine-Badge-root'))) {
+      const bits = kids.map((k) => {
+        const name = plain(k)
+        return k.getAttribute('data-variant') === 'filled' ? `${name} (selected)` : name
+      })
+      push(el, bits.join(' · '))
+      return
+    }
+    if (
+      el.classList.contains('mantine-Card-root')
+      && !el.querySelector('table, .mantine-Alert-root, [data-canvas-stat-value], h1, h2, h3')
+      && !(probe && el.querySelector(`[${probe.attr}]`))
+    ) {
+      const bits: string[] = []
+      const gather = (node: Element) => {
+        if (hidden(node)) {
+          return
+        }
+        if (node.classList.contains('mantine-Badge-root') || node.childElementCount === 0) {
+          const text = plain(node)
+          if (text) {
+            bits.push(text)
+          }
+          return
+        }
+        for (const child of node.children) {
+          gather(child)
+        }
+      }
+      gather(el)
+      if (bits.length && bits.length <= 6) {
+        push(el, bits.join(' — '))
+        return
+      }
+    }
+    if (probe && el.classList.contains('mantine-Card-root') && el.querySelector(`[${probe.attr}]`)) {
+      // The chart block carries the header. Walk the rest for captions.
+      for (const child of kids.slice(1)) {
+        visit(child)
+      }
+      return
+    }
+    if (el.classList.contains('mantine-Card-root') && kids[0] && !el.querySelector('[data-canvas-stat-value]')) {
+      const header = kids[0]
+      const headerText = plain(header)
+      // CardHeader is a shallow row. CardBody wraps the whole story and must be walked.
+      if (headerText && header.querySelector('p, div, ul, ol, table') === null && !/^H[1-6]$/.test(header.tagName)) {
+        push(header, `**${headerText}**`)
+        for (const child of kids.slice(1)) {
+          visit(child)
+        }
+        return
+      }
+    }
+    if (!kids.length) {
+      push(el, plain(el))
+      return
+    }
+    if ((tag === 'P' || tag === 'BUTTON' || tag === 'LI' || tag === 'LABEL') && !el.querySelector('table, h1, h2, h3, h4, h5, h6')) {
+      push(el, plain(el))
+      return
+    }
+    for (const child of kids) {
+      visit(child)
+    }
+  }
+
+  for (const child of host.children) {
+    visit(child)
+  }
+  return pieces
+
+  function tableMarkdown(table: HTMLElement): string {
+    const rows = [...table.querySelectorAll('tr')].map(tr =>
+      [...tr.children].map(cell => (cell.textContent || '').replace(/\s+/g, ' ').trim()),
+    ).filter(r => r.some(Boolean))
+    if (!rows.length) {
+      return ''
+    }
+    const width = Math.max(...rows.map(r => r.length))
+    const head = rows[0].concat(Array(Math.max(0, width - rows[0].length)).fill(''))
+    const sep = head.map(() => '---')
+    const body = rows.slice(1)
+    const line = (r: string[]) => `|${r.map(c => c.replace(/\|/g, '\\|')).join('|')}|`
+    return [line(head), line(sep), ...body.map(r => line(r.concat(Array(Math.max(0, width - r.length)).fill(''))))].join('\n')
+  }
+}
+
+/** Short blocks on one visual row stay on one line, the way a layout dump keeps columns together. */
+function mergeRows(pieces: MarkdownPiece[]): MarkdownPiece[] {
+  const out: MarkdownPiece[] = []
+  for (const piece of pieces) {
+    const prev = out[out.length - 1]
+    const row = piece.markdown && prev?.markdown && !piece.chart && !prev.chart
+      && prev.page === piece.page
+      && Math.abs(prev.y - piece.y) < 24
+      && !prev.markdown.includes('\n') && !piece.markdown.includes('\n')
+      && !prev.markdown.startsWith('|') && !piece.markdown.startsWith('|')
+      && !prev.markdown.startsWith('>') && !piece.markdown.startsWith('>')
+      && prev.markdown.length < 180 && piece.markdown.length < 180
+    if (row && prev.markdown && piece.markdown) {
+      const mark = prev.markdown.match(/^(#+)\s+/)
+      const left = mark ? prev.markdown.slice(mark[0].length) : prev.markdown
+      prev.markdown = mark ? `${mark[1]} ${left} · ${piece.markdown}` : `${prev.markdown} · ${piece.markdown}`
+      continue
+    }
+    out.push({ ...piece })
+  }
+  return out
+}
+
+function mergeStats(pieces: MarkdownPiece[]): MarkdownPiece[] {
+  const out: MarkdownPiece[] = []
+  for (const piece of pieces) {
+    const prev = out[out.length - 1]
+    if (piece.join === 'stat' && piece.markdown && prev?.join === 'stat' && prev.markdown && prev.page === piece.page && Math.abs(prev.y - piece.y) < 24) {
+      prev.markdown = `${prev.markdown} · ${piece.markdown}`
+      continue
+    }
+    out.push({ ...piece })
+  }
+  return out
+}
+
+/** A short line just above a chart is its axis caption; one just below stays with that chart. */
+function attachCaptions(pieces: MarkdownPiece[]): MarkdownPiece[] {
+  const out: MarkdownPiece[] = []
+  for (let i = 0; i < pieces.length; i++) {
+    const piece = pieces[i]
+    const next = pieces[i + 1]
+    if (isCaption(piece) && next?.chart && next.y >= piece.y && next.y - piece.y < 72) {
+      out.push({ ...next, chart: { ...next.chart, note: piece.markdown } })
+      i += 1
+      continue
+    }
+    const prev = out[out.length - 1]
+    if (isCaption(piece) && prev?.chart && piece.y > prev.y) {
+      prev.chart = { ...prev.chart, note: [prev.chart.note, piece.markdown].filter(Boolean).join('\n') }
+      continue
+    }
+    out.push({ ...piece })
+  }
+  return out
+}
+
+function isCaption(piece: MarkdownPiece): piece is MarkdownPiece & { markdown: string } {
+  return Boolean(
+    piece.markdown
+    && !piece.chart
+    && piece.markdown.length < 80
+    && !piece.markdown.startsWith('#')
+    && !piece.markdown.startsWith('>')
+    && !piece.markdown.startsWith('|')
+    && !piece.markdown.startsWith('**')
+    && !piece.markdown.startsWith('- ')
+    && !piece.markdown.includes(' · ')
+    && !piece.markdown.includes('\n'),
+  )
+}
+
+function formatChartMarkdown(title: string, rec: MarkdownChart, shown?: string, note?: string, guides?: string): string {
+  const kind = chartKind(rec)
+  const head = title ? `**${title.replace(/\s+/g, ' ').trim()}** — ${kind}` : `**${kind}**`
+  const lines = [head]
+  if (note) {
+    lines.push(note)
+  }
+  const legend = legendBeyondTable(shown, rec)
+  if (legend) {
+    lines.push(legend)
+  }
+  if (guides) {
+    lines.push(guides)
+  }
+  const table = chartTable(rec)
+  if (table) {
+    lines.push('', table)
+  }
+  return lines.join('\n')
+}
+
+/** Legend text the series table does not already name, such as a pie's "Passing 75%". */
+function legendBeyondTable(shown: string | undefined, rec: MarkdownChart): string | undefined {
+  if (!shown) {
+    return undefined
+  }
+  const known = new Set(
+    [...(rec.categories ?? []), ...(rec.series ?? []).map(s => s.name)].map(v => String(v ?? '').trim()).filter(Boolean),
+  )
+  const extra = shown.split(' · ').map(part => part.trim()).filter(part => part && !known.has(part))
+  return extra.length ? extra.join(' · ') : undefined
+}
+
+function chartKind(rec: MarkdownChart): string {
+  const type = rec.type ?? 'chart'
+  const flags = rec.flags ?? {}
+  if (type === 'pie') {
+    return flags.donut ? 'donut chart' : 'pie chart'
+  }
+  if (type === 'line') {
+    return flags.fill ? 'area chart' : 'line chart'
+  }
+  if (type === 'bar') {
+    return flags.horizontal ? 'horizontal bar chart' : 'bar chart'
+  }
+  if (type === 'area') {
+    return 'area chart'
+  }
+  if (type === 'composed') {
+    return 'composed chart'
+  }
+  if (type === 'scatter') {
+    return 'scatter chart'
+  }
+  return type === 'chart' ? 'chart' : `${type} chart`
+}
+
+const COLS_MAX = 40
+
+function chartTable(rec: MarkdownChart): string | undefined {
+  const pies = Array.isArray(rec.data) ? rec.data.filter(d => d && (d.label != null || d.name != null || d.value != null)) : []
+  const series = Array.isArray(rec.series) ? rec.series.filter(s => Array.isArray(s.data) && s.data.length) : []
+  if (!series.length && pies.length) {
+    const rows = pies.map(d => [d.label ?? d.name ?? '', d.value])
+    const nums = pies.map(d => Number(d.value))
+    if (nums.every(n => Number.isFinite(n))) {
+      rows.push(['Total', nums.reduce((sum, n) => sum + n, 0)])
+    }
+    return mdTable(['', 'value'], rows)
+  }
+  if (!series.length) {
+    return undefined
+  }
+  const categories = Array.isArray(rec.categories) ? rec.categories : []
+  const width = Math.min(COLS_MAX, Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)))
+  const cats = Array.from({ length: width }, (_, i) => categories[i] ?? i + 1)
+  const headers = ['', ...cats]
+  const rows = series.map(s => [s.name ?? '', ...(s.data ?? []).slice(0, width)])
+  const note = (categories.length > width || series.some(s => (s.data?.length ?? 0) > width))
+    ? `\n\n… ${Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)) - width} more columns`
+    : ''
+  return mdTable(headers, rows) + note
+}
+
+function mdTable(headers: unknown[], rows: unknown[][]): string {
+  const line = (r: unknown[]) => `|${r.map(c => cell(c)).join('|')}|`
+  const sep = `|${headers.map(() => '---').join('|')}|`
+  return [line(headers), sep, ...rows.map(r => line(headers.map((_, i) => r[i] ?? '')))].join('\n')
+}
+
+function cell(value: unknown): string {
+  if (value == null) {
+    return ''
+  }
+  return String(value).replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim()
+}

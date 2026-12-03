@@ -35,14 +35,14 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 |---|---|
 |`-o`, `--out`|`./out` beside the canvas|
 |`-t`, `--theme`|`light` or `dark`|
-|`-f`, `--formats`|`html,png,pdf` — also `jpg`, `cursor`|
+|`-f`, `--formats`|`html,png,pdf` — also `jpg`, `cursor`, `md`|
 |`-n`, `--name`|Output basename|
 |`-w`, `--width`|Viewport width (`1280`)|
 |`--page`|Single PDF page `n` or `all` → `name-p<n>` files|
 |`--check`|`generate` only: run `check --fast` first|
 |`--pre`|`check` only: shell command before verify|
 
-Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state).
+Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series).
 
 ### Public demo (synthetic metrics)
 
