@@ -31,6 +31,7 @@ export default defineConfig({
     include: process.env.E2E === '1' ? ['src/**/*.e2e.ts'] : ['src/**/*.test.ts', 'bin/**/*.test.ts'],
     testTimeout: process.env.E2E === '1' ? 120_000 : undefined,
     maxConcurrency: process.env.E2E === '1' ? 8 : undefined,
+    globalSetup: process.env.E2E === '1' ? ['src/test/e2eGlobalSetup.ts'] : undefined,
     exclude: ['node_modules', 'dist', 'src/test/**'],
     setupFiles: ['src/test/setup.test.ts'],
     reporters: [pickReporter()],

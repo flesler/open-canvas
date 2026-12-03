@@ -4,6 +4,7 @@ import type { CanvasStateSidecar } from '../canvas/stateSidecar.js'
 import { canvasStateSidecarPath } from '../canvas/stateSidecar.js'
 import type { DataImportSize } from '../export/viteConfig.js'
 import type { StagedOutline } from '../render/index.js'
+import { outlineReactDev } from './reactDev.js'
 
 type FingerprintOpts = {
   theme?: 'light' | 'dark';
@@ -78,7 +79,7 @@ export function outlineBuildFingerprint(
     minHeight: opts.minHeight,
     renderOptions: opts.renderOptions,
   }))
-  h.update('reactDev:1 chartProbe:1')
+  h.update(`reactDev:${outlineReactDev() ? 1 : 0} chartProbe:1`)
   return h.digest('hex')
 }
 

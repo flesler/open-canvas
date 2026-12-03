@@ -13,6 +13,7 @@ import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
 import type { SizeReport } from './problems.js'
 import { cachedOutlineRun, outlineBuildFingerprint, rememberOutlineRun } from './outlineRunCache.js'
+import { outlineReactDev } from './reactDev.js'
 
 export const DEFAULT_SLACK_PX = 80
 export const DEFAULT_MAX_LINES = 200
@@ -83,7 +84,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
         title,
         canvasState,
         basePath: process.env.BASE_PATH,
-        reactDev: true,
+        reactDev: outlineReactDev(),
         chartProbe: true,
         onDataImports: (sizes) => {
           dataImports = sizes
