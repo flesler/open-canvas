@@ -54,7 +54,7 @@ Exports read `.canvas.data.json` when present. Run `open-canvas generate … --f
   <img src="docs/report-p3.png" alt="Agent report — daily trends and outliers" width="32%" />
 </p>
 
-**Live SDK gallery:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) (`example/showcase.canvas.tsx`).
+**Live SDK gallery:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) · [markdown](https://flesler.github.io/open-canvas/index.md) (`example/showcase.canvas.tsx`).
 
 **Repository social preview:** upload [`docs/social.png`](docs/social.png) under GitHub → Settings → Social preview (1280×640).
 
@@ -109,7 +109,7 @@ Additional CLI commands:
 
 Theme in canvas code: `useHostTheme()` — same hook in Cursor and in export. Use `generate --theme` / `--brand` for a fixed light/dark or Cursor/Grok look in png/html/pdf.
 
-**Live example:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html)
+**Live example:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) · [markdown](https://flesler.github.io/open-canvas/index.md)
 
 <p>
   <img src="docs/showcase-light.png" alt="Showcase (light)" width="49%" />

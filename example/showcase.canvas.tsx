@@ -24,7 +24,7 @@ const repoSlug = pkg.repository.url
 const repoUrl = `https://github.com/${repoSlug}`
 const shimDep = pkg.dependencies['@flesler/cursor-canvas-web']
 
-/** GitHub Pages: paired `index` / `dark` html + pdf in `.cache/github-pages`. */
+/** GitHub Pages: paired `index` / `dark` html + pdf, plus `index.md`, in `.cache/github-pages`. */
 function ExportThemeToggleLink() {
   const { kind, text } = useHostTheme()
   const dark = kind === 'dark'
@@ -37,6 +37,9 @@ function ExportThemeToggleLink() {
         </a>
         <a href={dark ? './dark.pdf' : './index.pdf'} download style={link}>
           Download PDF
+        </a>
+        <a href="./index.md" style={link}>
+          Markdown
         </a>
       </Row>
     </div>
