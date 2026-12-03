@@ -142,6 +142,11 @@ export default function Recipes() {
     <Stack gap={16}>
       <H1>Recipes beyond the SDK</H1>
       <Text tone="secondary">Each chart starts from an ejected wrapper or a direct library import and keeps the SDK colors via /extend.</Text>
+      <Row gap={6} wrap>
+        <a href="#recommended">Recommended row</a>
+        <span>·</span>
+        <a href="#dense">Dense per-event bars</a>
+      </Row>
 
       <Grid columns={2} gap={16}>
         <Card>
@@ -229,6 +234,7 @@ export default function Recipes() {
         </Card>
       </Grid>
 
+      <div id="recommended" />
       <Card>
         <CardHeader trailing="SDK only, works in Cursor">Recommended row</CardHeader>
         <CardBody>
@@ -248,6 +254,7 @@ export default function Recipes() {
         </CardBody>
       </Card>
 
+      <div id="dense" />
       <H2>Dense per-event stacked bars</H2>
       <Card>
         <CardHeader trailing="240 events">Recharts: no category gap, sparse ticks</CardHeader>
