@@ -2,15 +2,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
-import type { OutlineInput } from '../commands/outline.js'
+import type { OutlineInput, OutlineViewKey } from '../commands/outline.js'
 import { buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
 import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, Narrowing, OutlineNode, StagedOutline } from '../render/index.js'
 import { outlineReferenceDocPath } from '../util/paths.js'
-import { measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
+import { isNarrowed, measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
 import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
+import { formatGrep } from './grep.js'
+import type { GrepOpts } from './grep.js'
+import { LINK_FIX, shortHref } from './problems.js'
 import type { SizeReport } from './problems.js'
 import { cachedOutlineRun, outlineBuildFingerprint, rememberOutlineRun } from './outlineRunCache.js'
 import { outlineReactDev } from './reactDev.js'
@@ -21,7 +24,7 @@ export const DEFAULT_MAX_LINES = 200
 export const forTests = { formatOutline }
 
 /** `outline` flags; `check` renders with the defaults for the view-only ones. */
-export type RunOutlineInput = Omit<OutlineInput, 'maxLines' | 'slack' | 'text'> & Partial<Pick<OutlineInput, 'maxLines' | 'slack' | 'text'>>
+export type RunOutlineInput = Omit<OutlineInput, OutlineViewKey> & Partial<Pick<OutlineInput, 'maxLines' | 'slack' | 'text'>>
 
 /** A measured canvas, what `formatOutline` needs to print it, and the staged HTML size for `check`. */
 export type OutlineRun = { measure: StagedOutline; format: FormatOpts; size: SizeReport }
@@ -125,8 +128,12 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
 export type FormatOpts = Narrowing & {
   file: string;
   maxLines: number;
-  minHeight?: string
+  minHeight?: string;
+  grep?: GrepOpts;
+  links?: boolean
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** The view: each page's blocks (chart DATA and ⚠ marks under their block), or its text with `--text`. */
 export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
@@ -145,6 +152,28 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
   ].filter(Boolean)
   if (subset.length) {
     lines.push(`Subset · ${subset.join(' · ')} (rerun the full canvas without them before export)`)
+  }
+  if (opts.grep) {
+    lines[1] = 'Grep: p<page>:<line>: matching text (line = position in that page\'s --text view) · p<page>-<line>- context · -- between groups'
+    const found = formatGrep(m.textLines ?? [], opts.grep, pageNum)
+    const what = opts.grep.patterns.map(p => JSON.stringify(p)).join(' or ')
+    lines.push('', ...found.lines, found.matches ? `${plural(found.matches, 'matching line')}` : `no lines ${opts.grep.invertMatch ? 'without' : 'match'} ${what}`)
+    return lines.join('\n')
+  }
+  if (opts.links) {
+    lines[1] = 'Links: +Y = px from page top · "text" → href · ⚠ = goes nowhere once exported'
+    const links = m.links ?? []
+    for (let p = 1; p <= pages; p++) {
+      const own = links.filter(l => l.page === p)
+      if (own.length) {
+        lines.push('', `PAGE ${pageNum(p)} · ${plural(own.length, 'link')}`)
+        lines.push(...own.map(l => `  ${`+${l.y}`.padEnd(6)} "${l.text}" → ${l.href ? shortHref(l.href) : '(none)'}${l.problem && !(isNarrowed(opts) && l.problem === 'anchor') ? `  ⚠ ${LINK_FIX[l.problem]}` : ''}`))
+      }
+    }
+    if (!links.length) {
+      lines.push('', 'No links.')
+    }
+    return lines.join('\n')
   }
   let budget = opts.maxLines
   const placed = textView ? { nodes: [], unplaced: [] } : placeCharts(m.nodes, m.charts ?? [])
@@ -310,5 +339,22 @@ function pageHint(m: CanvasOutline, minHeight: string | undefined): string | und
   const min = Math.min(...content)
   const blank = content.reduce((sum, h) => sum + max - h, 0)
   const pct = Math.round((blank / (max * content.length)) * 100)
-  return `PAGES · content is ${min}–${max}px per page. --min-height max makes every page ${max}px (+${blank}px blank, ${pct}% of the PDF); otherwise each page keeps its own height.`
+  const hint = `PAGES · content is ${min}–${max}px per page. --min-height max makes every page ${max}px (+${blank}px blank, ${pct}% of the PDF); otherwise each page keeps its own height.`
+  return max > min * PAGE_SPREAD_MAX ? `${hint}\n${unevenHint(m, max, min)}` : hint
+}
+
+/** Pages taller than this many times the shortest read as unbalanced. */
+const PAGE_SPREAD_MAX = 1.5
+
+/** Names the tallest page and its last top-level block, the one to move or split. */
+function unevenHint(m: CanvasOutline, max: number, min: number): string {
+  const tall = m.contentHeightsPx.indexOf(max) + 1
+  const short = m.contentHeightsPx.indexOf(min) + 1
+  // Wrappers that span most of the page say nothing; the last block among the shallowest smaller ones does.
+  const blocks = m.nodes.filter(n => n.page === tall && n.h <= max * 0.6)
+  const depth = Math.min(...blocks.map(n => n.depth))
+  const last = blocks.filter(n => n.depth === depth).sort((a, b) => a.y - b.y).at(-1)
+  const label = last && last.label.length > 40 ? `${last.label.slice(0, 39)}…` : last?.label
+  const what = last ? `; its last block is ${last.kind}${label ? ` "${label}"` : ''} at +${last.y}, ${last.h}px` : ''
+  return `  ⚠ page ${tall} (${max}px) is over ${PAGE_SPREAD_MAX}x page ${short} (${min}px)${what}: move it to the next page or split the page.`
 }

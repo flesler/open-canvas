@@ -1,5 +1,5 @@
 import type { DataImportSize } from '../export/viteConfig.js'
-import type { CanvasOutline, ChartData, ConsoleEntry, MinFont, StagedOutline } from '../render/index.js'
+import type { CanvasOutline, ChartData, ConsoleEntry, LinkInfo, MinFont, StagedOutline } from '../render/index.js'
 import { SMALL_TEXT_PX } from '../render/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
 
@@ -16,11 +16,12 @@ export type RenderProblems = {
   /** Only charts with a ⚠, under a header. */
   data: { lines: string[]; warnings: number };
   size: { lines: string[]; warnings: number };
-  console: { lines: string[]; errors: number; warnings: number }
+  console: { lines: string[]; errors: number; warnings: number };
+  links: { lines: string[]; warnings: number }
 }
 
-/** `page` labels a `--page` subset with its real page number. */
-export function renderProblems(m: StagedOutline, opts: { page?: number; size: SizeReport }): RenderProblems {
+/** `page` labels a `--page` subset with its real page number; `narrowed` subsets drop the targets of `#` links. */
+export function renderProblems(m: StagedOutline, opts: { page?: number; narrowed?: boolean; size: SizeReport }): RenderProblems {
   const pageNum = (p: number) => opts.page ?? p
   const count = (type: ConsoleEntry['type']) => m.console.filter(e => e.type === type).reduce((sum, e) => sum + e.count, 0)
   const size = formatSize(opts.size)
@@ -30,7 +31,37 @@ export function renderProblems(m: StagedOutline, opts: { page?: number; size: Si
     data: formatFlaggedData(m.charts ?? [], pageNum),
     size: { lines: size, warnings: size.length - 1 },
     console: { lines: formatConsole(m.console), errors: count('error'), warnings: count('warning') },
+    links: formatLinkProblems(m.links ?? [], pageNum, opts.narrowed ?? false),
   }
+}
+
+const LINK_PROBLEMS_SHOWN = 10
+
+/** The fix for each dead link, shared with `outline --links`. */
+export const LINK_FIX: Record<NonNullable<LinkInfo['problem']>, string> = {
+  empty: 'no href: link it or drop the <a>',
+  javascript: 'javascript: URL does nothing in an export',
+  anchor: 'no element has this id: add id to the target or fix the href',
+  relative: 'relative path resolves nowhere in a PDF: use a full https:// URL',
+}
+
+const HREF_SHOWN_MAX = 80
+
+/** React swaps a `javascript:` href for a long error string; long URLs only need their start. */
+export function shortHref(href: string): string {
+  if (/^javascript:/i.test(href)) {
+    return 'javascript:…'
+  }
+  return href.length > HREF_SHOWN_MAX ? `${href.slice(0, HREF_SHOWN_MAX - 1)}…` : href
+}
+
+function formatLinkProblems(links: LinkInfo[], pageNum: (p: number) => number, narrowed: boolean): RenderProblems['links'] {
+  const dead = links.filter(l => l.problem && !(narrowed && l.problem === 'anchor'))
+  const body = dead.slice(0, LINK_PROBLEMS_SHOWN).map(l => `\tpage ${pageNum(l.page)} +${l.y}\t"${l.text}"${l.href ? ` → ${shortHref(l.href)}` : ''}: ${LINK_FIX[l.problem!]}`)
+  if (dead.length > body.length) {
+    body.push(`\t… ${dead.length - body.length} more (outline --links)`)
+  }
+  return { lines: [`LINKS · ${plural(dead.length, 'warning')}`, ...body], warnings: dead.length }
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`

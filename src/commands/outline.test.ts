@@ -94,6 +94,47 @@ describe('outline', () => {
     expect(text).toContain('PAGES · content is 700–900px per page. --min-height max makes every page 900px (+200px blank, 11% of the PDF)')
   })
 
+  it('names the tallest page and its last top-level block when pages are over 1.5x apart', () => {
+    const text = formatOutline(outline({
+      pageHeightsPx: [1400, 800],
+      contentHeightsPx: [1400, 800],
+      nodes: [
+        node({ kind: 'section', h: 1400 }),
+        node({ depth: 1, kind: 'h2', label: 'Plan', y: 0, h: 40 }),
+        node({ depth: 1, kind: 'table', label: 'Owner, Step', y: 900, h: 420 }),
+        node({ depth: 2, kind: 'td', y: 1300, h: 20 }),
+        node({ page: 2, kind: 'h2', label: 'Method' }),
+      ],
+    }), opts)
+    expect(text).toContain('⚠ page 1 (1400px) is over 1.5x page 2 (800px); its last block is table "Owner, Step" at +900, 420px: move it to the next page or split the page.')
+    expect(formatOutline(outline({}), opts)).not.toContain('is over 1.5x')
+  })
+
+  it('prints only matching text lines with --grep', () => {
+    const text = formatOutline(outline({ textLines }), { ...opts, grep: { patterns: ['1,000'], fixedStrings: true } })
+    expect(text).toContain('Grep: p<page>:<line>')
+    expect(text).toContain('\n\np1:2: Signups rose to 4.6 per 1,000 visits.\n1 matching line')
+    expect(text).not.toContain('PAGE 1')
+    expect(formatOutline(outline({ textLines }), { ...opts, grep: { patterns: ['nope'] } })).toMatch(/no lines match "nope"$/)
+  })
+
+  it('lists links per page with ⚠ fixes, keeping #anchors quiet in a subset', () => {
+    const links = [
+      { page: 1, y: 10, text: 'Plan', href: '#plan' },
+      { page: 2, y: 30, text: 'Spec', href: '#gone', problem: 'anchor' as const },
+      { page: 2, y: 50, text: 'Docs', href: 'docs/a.md', problem: 'relative' as const },
+      { page: 2, y: 70, text: 'Run', href: 'javascript:throw new Error(\'React has blocked a javascript: URL\')', problem: 'javascript' as const },
+    ]
+    const text = formatOutline(outline({ links }), { ...opts, links: true })
+    expect(text).toContain('PAGE 1 · 1 link\n  +10    "Plan" → #plan\n')
+    expect(text).toContain('"Spec" → #gone  ⚠ no element has this id')
+    expect(text).toContain('"Docs" → docs/a.md  ⚠ relative path')
+    expect(text).toContain('"Run" → javascript:…  ⚠ javascript: URL')
+    const subset = formatOutline(outline({ links }), { ...opts, links: true, selectors: ['#x'] })
+    expect(subset).toContain('"Spec" → #gone\n')
+    expect(formatOutline(outline({}), { ...opts, links: true })).toContain('No links.')
+  })
+
   it('suggests page breaks for one tall page', () => {
     const text = formatOutline(outline({ pageHeightsPx: [3000], contentHeightsPx: [3000] }), opts)
     expect(text).toContain('1 PDF page')
