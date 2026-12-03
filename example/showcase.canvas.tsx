@@ -800,7 +800,6 @@ export default function ShowcaseCanvas() {
                 series={UPTIME}
                 height={180}
                 fill
-                showValues
                 beginAtZero={false}
                 yMin={99}
                 yMax={100}
@@ -829,7 +828,7 @@ export default function ShowcaseCanvas() {
               <BarChart
                 categories={[
                   'Aurora north intake',
-                  'HUD memory pressure',
+                  'heap pressure',
                   'Local-vs-CI divergence label',
                   'ship',
                 ]}
@@ -880,11 +879,9 @@ export default function ShowcaseCanvas() {
                 height={200}
                 fill
                 beginAtZero
-                valueSuffix=" GB"
-                showValues
               />
               <Text size="small" tone="tertiary">
-                Median reclaimed resources vs checkpoint (illustrative).
+                Median reclaimed GB vs checkpoint (illustrative).
               </Text>
             </CardBody>
           </Card>
@@ -1389,7 +1386,6 @@ export default function ShowcaseCanvas() {
                     },
                   ]}
                   height={260}
-                  valueSuffix=" MB"
                 />
               </CardBody>
             </Card>

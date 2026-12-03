@@ -146,11 +146,27 @@ run_recipes_smoke() {
   rm -rf "$external"
 }
 
+# Full check (render problems, not only types) so the examples cannot drift into errors unnoticed.
+run_examples_check() {
+  local label="$1"
+  shift
+  local -a OC=("$@")
+
+  echo "== smoke ($label): full check of every example =="
+  local out canvas
+  out="$(mktemp -d /tmp/open-canvas-smoke-examples-XXXXXX)"
+  for canvas in "$ROOT"/example/*.canvas.tsx; do
+    "${OC[@]}" check "$canvas" -o "$out"
+  done
+  rm -rf "$out"
+}
+
 run_local_dist() {
   if [[ ! -f "$ROOT/dist/cli.js" ]]; then
     echo "smoke: missing dist/cli.js — run npm run build:cli first" >&2
     exit 1
   fi
+  run_examples_check "local dist" node "$ROOT/dist/cli.js"
   run_recipes_smoke "local dist" node "$ROOT/dist/cli.js"
   run_with_open_canvas "local dist" node "$ROOT/dist/cli.js"
 }

@@ -135,7 +135,6 @@ export default function AgentReportCanvas() {
                     },
                   ]}
                   height={260}
-                  valueSuffix=" MB"
                   beginAtZero
                 />
               </CardBody>
