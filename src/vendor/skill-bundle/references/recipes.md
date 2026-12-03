@@ -153,6 +153,22 @@ To mark the pick in an SDK `Table`, tint its row with `rowTone` and put an activ
   ])} />
 ```
 
+## Contents that jump to sections in the PDF
+
+`#id` links become internal links in the exported PDF. Put the `id` on an empty element right after the section's page break, so the jump lands at the top of the page:
+
+```tsx
+<Row gap={6} wrap>
+  <a href="#plan">1 · Plan</a><span>·</span><a href="#method">2 · Method</a>
+</Row>
+…
+<div style={{ breakBefore: 'page' }} />
+<div id="plan" />
+<H2>Plan</H2>
+```
+
+Other links need a full `https://` URL: an empty or relative `href` becomes a `file://` link into the build folder (`check` warns under `LINKS`).
+
 ## Gotchas
 
 - `PieChart` already appends each slice's percent to its legend, so a label that includes the percent prints it twice (`check` LINT flags it).
