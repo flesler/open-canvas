@@ -11,6 +11,7 @@ import { countPages, isNarrowed, render } from '../render/index.js'
 import type { ConsoleEntry } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { canvasStem, emitCursorCanvas, outputSlug, parseSelectors, titleCaseFromStem } from '../util/index.js'
+import { runPre } from '../util/runPre.js'
 import { formatCheck } from '../typecheck/report.js'
 import { typecheckCanvas } from '../typecheck/typecheck.js'
 
@@ -51,6 +52,7 @@ const generateInput = sharedCliExportOptionsSchema.extend({
   inlineState: z.boolean().default(false).describe('with --formats cursor: inline .canvas.data.json and seed localStorage'),
   quiet: z.boolean().default(false).describe('no stdout on success').meta({ alias: 'q' }),
   check: z.boolean().default(false).describe('run check --fast (typecheck + LINT) before export; type errors stop it, LINT goes to stderr'),
+  pre: z.string().optional().describe('shell command to run first, e.g. the data script; generate stops with its output when it fails'),
   ...sharedRuntimeExportFields,
 })
 
@@ -70,6 +72,9 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   const canvasPath = path.resolve(opts.canvas)
   if (!fs.existsSync(canvasPath)) {
     throw new Error(`canvas not found: ${canvasPath}`)
+  }
+  if (opts.pre) {
+    runPre(opts.pre, 'generate')
   }
   if (opts.check) {
     const { errors, lint } = typecheckCanvas(opts.canvas)
@@ -121,7 +126,8 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   })
   const buildDir = viteBuildDir(outDir, canvasPath)
   const renderCtx = { outDir, buildDir, stem, options, ...narrowing }
-  let stems = [stem]
+  // One page under the default name would overwrite the full export with that page.
+  let stems = [narrowing.page && !opts.name ? `${stem}-p${narrowing.page}` : stem]
   const artifacts: string[] = []
   const noteArtifact = (p: string) => {
     artifacts.push(p)

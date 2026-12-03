@@ -110,7 +110,7 @@ export default function Pages() {
     const pdfHeights = (file: string) =>
       [...fs.readFileSync(file).toString('latin1').matchAll(/\/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s*\]/g)]
         .map(m => Number(m[1]))
-    const run = (name: string, page?: number | 'all') => generateCommand.run(
+    const run = (name: string | undefined, page?: number | 'all') => generateCommand.run(
       generateCommand.input.parse({ canvas, formats: ['pdf'], name, page, quiet: true }),
     )
     try {
@@ -124,6 +124,10 @@ export default function Pages() {
       const each = await run('each', 'all')
       expect(each.map(p => path.basename(p))).toEqual(['each-p1.pdf', 'each-p2.pdf'])
       expect(each.flatMap(pdfHeights)).toEqual(full)
+      // Without --name a single page gets its own file instead of replacing the full export.
+      const single = await run(undefined, 2)
+      expect(single.map(p => path.basename(p))).toEqual(['pages-p2.pdf'])
+      expect(fs.existsSync(path.join(dir, 'out', 'pages.pdf'))).toBe(false)
     } finally {
       vi.unstubAllEnvs()
     }
