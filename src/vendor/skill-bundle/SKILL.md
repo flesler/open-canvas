@@ -18,14 +18,14 @@ Types: [typing](references/typing.md) when authoring props. Beyond the SDK, impo
 |Canvas file path|Any `*.canvas.tsx` — not only IDE `…/canvases/`|
 |Data|Sibling `./data/*` (json, jsonl as an array of rows, yaml, tsv, csv, txt, md); optional `<stem>.canvas.data.json`|
 |Check after each change|`open-canvas check <file>` — types, `LINT`, render problems and `TEXT CHANGES`; `--fast` for types and `LINT` only (`cursor/canvas` + bundled libraries — [libraries](references/libraries.md))|
-|See the page|`open-canvas outline <file>` — what each PDF page holds, sizes, chart `DATA` and `⚠` under their blocks; `--text` for the visible text|
+|See the page|`open-canvas outline <file>` — what each PDF page holds, sizes, chart `DATA` and `⚠` under their blocks; `--text` for the visible text, `--grep <regex>` for matching lines (`p<page>:<line>`; grep's `-i -F -v -C`), `--links` for links|
 |Export|`open-canvas generate <file>` → `./out`|
 
 ```bash
 open-canvas check path/to/x.canvas.tsx           # full gate: problems only, then OK or N errors
 open-canvas check --fast path/to/x.canvas.tsx    # types + LINT only
 open-canvas fix path/to/x.canvas.tsx             # apply check's mechanical fixes in place, then recheck
-open-canvas outline path/to/x.canvas.tsx         # blocks per page (--text: text per page)
+open-canvas outline path/to/x.canvas.tsx         # blocks per page (--text: text per page; --grep <re>: matching lines)
 open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme light
 ```
 
@@ -39,7 +39,7 @@ open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme
 |`-w`, `--width`|Viewport width (`1280`)|
 |`-q`, `--quiet`|No stdout on success|
 |`--state key=value`|Render a non-default `useCanvasState` (repeatable; also on `outline`, `check`)|
-|`--page n`|Only PDF page `n` (also on `outline`, `check`); the way to view one page legibly. `generate --page all`: one `<name>-p<n>` file per page|
+|`--page n`|Only PDF page `n` (also on `outline`, `check`); the way to view one page legibly. `generate --page n` writes `<name>-p<n>`; `--page all`: one such file per page|
 |`--selector css`|Only matched nodes (repeatable, stacked; within `--page` if both)|
 
 PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md). Markdown of the page: [md](references/md.md).
@@ -48,13 +48,13 @@ PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md). Markdown of
 
 ## Check loop (before calling it done)
 
-1. `open-canvas check x.canvas.tsx [--pre "<data script>"]` with your export flags (`--theme`, `--width`, `--min-height`) after every change, until it prints `OK`. It runs `--pre`, types and `LINT`, renders, and prints only problems and `TEXT CHANGES` (against `<out>/<stem>.check.txt`, saved each full run), then `E errors, W warnings`, or `OK` (`OK · W warnings` when only warnings remain; `--no-warns` hides them). Exit 1 on errors (types, `TEXT`, console errors). Warnings (`LINT`, `SMALL TEXT`, `DATA ⚠`, `SIZE ⚠`, console warnings) exit 0: fix the real flaws they point at (theme or tone instead of a palette hex, no `%` in `PieChart` labels, flagged casts, data that looks wrong) and leave the rest. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX). Check every changed line against prose that quotes it. Rerun once per tab/select value with `--state key=value`: exports render only the default state. `check --fast` is the quick types-only pass while editing.
+1. `open-canvas check x.canvas.tsx [--pre "<data script>"]` with your export flags (`--theme`, `--width`, `--min-height`) after every change, until it prints `OK`. It runs `--pre`, types and `LINT`, renders, and prints only problems and `TEXT CHANGES` (against `<out>/<stem>.check.txt`, saved each full run), then `E errors, W warnings`, or `OK` (`OK · W warnings` when only warnings remain; `--no-warns` hides them). Exit 1 on errors (types, `TEXT`, console errors). Warnings (`LINT`, `SMALL TEXT`, `DATA ⚠`, `SIZE ⚠`, `LINKS` that go nowhere, console warnings) exit 0: fix the real flaws they point at (theme or tone instead of a palette hex, no `%` in `PieChart` labels, flagged casts, data that looks wrong) and leave the rest. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX). Check every changed line against prose that quotes it. Rerun once per tab/select value with `--state key=value`: exports render only the default state. `check --fast` is the quick types-only pass while editing.
 2. When `check` reports errors or warnings, run `open-canvas fix x.canvas.tsx` with the same flags before editing by hand. It edits in place only what has one safe answer (value-label chart `height`, drops literal `valueSuffix` when y-axis ticks clip and the unit is already in a title/caption—or inserts a one-line `Text` when `Text` is imported—SDK horizontal `BarChart` `height` so every label shows, `withDots={false}` on Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in `PieChart` labels), prints each edit as `file:line before → after`, and ends with a fresh check. Fix the rest by hand. `--stage` (git repo) stages the files first, so `git diff` shows only its edits; `--dry-run` lists them without writing.
-3. When a problem needs context, `open-canvas outline x.canvas.tsx` shows the blocks at those positions with chart `DATA` and `⚠` inline; `outline --text` shows the visible text per page.
+3. When a problem needs context, `open-canvas outline x.canvas.tsx` shows the blocks at those positions with chart `DATA` and `⚠` inline; `outline --text` shows the visible text per page; `outline --grep <regex>` finds which page and line holds a phrase or number.
 4. Look at each page: `open-canvas generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes `p-p1.png`, `p-p2.png`, … (add `--state` for other states). A full-height PNG gets downscaled when read; one page stays legible. Default formats are `html,png,pdf`; use `-f pdf` (or only what you need) so `out/` does not keep an HTML you did not ask for. Vite still builds HTML briefly for PDF/PNG; it lives under `_build` and is deleted, not copied to `out/`, unless `html` is in `--formats`.
 5. Move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` in `outline` is one story of similar height, pick `--min-height` from its `PAGES` hint, then `generate` with the same flags.
 
-Data-driven canvases (`./data/*` built by a script): pass the script as `check --pre` and rerun steps 1–4 after every data rebuild. Targets and limits: [outline](references/outline.md).
+Data-driven canvases (`./data/*` built by a script): pass the script as `check --pre` (or `generate --pre`) and rerun steps 1–4 after every data rebuild. On the run after a data file changes, `check` lists `PROSE NUMBERS`: numbers typed into the JSX text that may now be stale; read them from the data or recheck them. Targets and limits: [outline](references/outline.md).
 
 ## Data-heavy reports
 

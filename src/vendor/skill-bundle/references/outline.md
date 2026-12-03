@@ -52,6 +52,8 @@ Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--p
 |`--slack <px>`|80|
 |`--max-lines <n>`|200 block lines across all pages; page hints are always printed|
 |`--text`|Print the visible text per page instead of blocks|
+|`--grep <regex>`, `-e`|Only matching text lines, as `p<page>:<line>: text` (line = position in that page's `--text` view); implies `--text`. Repeatable (any matches). `-i`, `-S` smart case, `-F` literal, `--word-regexp` (`-w` is `--width`), `-v`, `-C`/`-A`/`-B` context, leading `(?i)`|
+|`--links`|Links per page with their href; `⚠` with the fix for ones that go nowhere once exported (no href, `javascript:`, missing `#id`, relative path). `check` reports the same as `LINKS` warnings|
 |`--width`, `--min-height`, `--state`, `--page`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
 
 `open-canvas skill <dir>` installs this file at `<dir>/references/outline.md`; the path on the last line of the stdout points at the npm bundle.

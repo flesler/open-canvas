@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file. Dates are d
 ## [Unreleased]
 
 - `check` text baseline: `<out>/<stem>.check.txt`. `check` and `generate` remove an idle `out/_build/` after staging.
+- `outline --grep <regex>` prints only matching text lines as `p<page>:<line>: text` (implies `--text`), with grep/rg flags `-e`, `-i`, `-S`, `-F`, `--word-regexp`, `-v`, `-C`, `-A`, `-B` and a leading `(?i)`.
+- `outline --links` lists the links per page with their href. `check` warns under `LINKS` about links that go nowhere once exported: no href, `javascript:`, a `#id` with no element, or a relative path.
+- `check` lists `PROSE NUMBERS`, numbers typed into the canvas's JSX text, on the run after an imported data file changes (snapshots gain an `IMPORTS` fingerprint line). Single digits, years, dates and stats conventions are skipped; `// open-canvas-ignore` works as in `LINT`.
+- `outline` names the tallest page and its last top-level block when page heights are more than 1.5x apart.
+- `generate --pre <cmd>` runs the data script first, like `check --pre`.
+- `generate --page n` without `--name` writes `<name>-p<n>` instead of overwriting the full export.
+- `outline --text` and `TEXT CHANGES` keep a space that React renders as its own text node (JSX `{" "}`), so `against{" "}{pct}` no longer reads `against80%`. `TEXT CHANGES` folds a space added between two words (`Lee↗` → `Lee ↗`) as a spacing change, even on short lines, and prints one line when nothing else changed.
+- Array flags (`--grep`, `--selector`, `--state`) take one value each, so a canvas path after them stays positional; repeat the flag for more.
 
 ## [3.3.0]
 #### 2026-12-03

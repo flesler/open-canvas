@@ -25,11 +25,11 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 
 |Command|Purpose|
 |---|---|
-|`check <canvas>`|Full gate: optional `--pre`, then `TYPES` + `LINT`, then render problems and `TEXT CHANGES` snapshot. Exits `1` on errors (`TEXT`, types, console errors, failed render/`--pre`).|
+|`check <canvas>`|Full gate: optional `--pre`, then `TYPES` + `LINT`, then render problems (dead `LINKS` included) and `TEXT CHANGES` snapshot; after a data file changes, `PROSE NUMBERS` lists numbers typed into the text. Exits `1` on errors (`TEXT`, types, console errors, failed render/`--pre`).|
 |`check --fast <canvas>`|Types + `LINT` only (no render)|
 |`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, SDK horizontal bar height so every label shows, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
 |`generate <canvas>`|Export artifacts; browser console errors/warnings go to stderr|
-|`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints|
+|`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints. `--text` for the visible text, `--grep <regex>` for matching lines (`-i -F -v -C` as in grep), `--links` for links per page|
 
 |Flag|Default|
 |---|---|
@@ -38,9 +38,9 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 |`-f`, `--formats`|`html,png,pdf` — also `jpg`, `cursor`, `md`|
 |`-n`, `--name`|Output basename|
 |`-w`, `--width`|Viewport width (`1280`)|
-|`--page`|Single PDF page `n` or `all` → `name-p<n>` files|
+|`--page`|Single PDF page `n` (→ `name-p<n>` unless `--name`) or `all` → one `name-p<n>` file per page|
 |`--check`|`generate` only: run `check --fast` first|
-|`--pre`|`check` only: shell command before verify|
+|`--pre`|`check` and `generate`: shell command to run first (the data script); stops on failure|
 
 Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series).
 
