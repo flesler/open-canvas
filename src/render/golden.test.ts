@@ -16,6 +16,34 @@ const canvas = path.join(dir, 'document.canvas.tsx')
 /** The reference-doc line holds an absolute install path. */
 const stable = (text: string) => `${text.replace(/\n\nEdge cases and heuristics: .*$/, '')}\n`
 
+const LINK_ROW = /^\s{2}\+\d+\s{2,}/
+
+function linkRows(text: string): { y: number; rest: string }[] {
+  return text.split('\n').flatMap((line) => {
+    const m = /^(\s{2}\+)(\d+)(\s{2,})(.+)$/.exec(line)
+    return m ? [{ y: Number(m[2]), rest: m[4] }] : []
+  })
+}
+
+function linksSansRows(text: string): string {
+  return text.split('\n').filter(line => !LINK_ROW.test(line)).join('\n')
+}
+
+/**
+ * `document.links.txt` keeps full `+Y` rows from a reference run. Measured Y still uses
+ * `Math.round` in the browser; Mac and Linux Chromium often disagree by 1px on the same
+ * link, so we pin text, href and ⚠ exactly and allow ±1 on Y.
+ */
+function expectLinksGolden(actual: string, expected: string) {
+  const got = stable(actual).trimEnd()
+  const want = expected.trimEnd()
+  expect(linksSansRows(got)).toBe(linksSansRows(want))
+  const a = linkRows(got)
+  const w = linkRows(want)
+  expect(a.map(r => r.rest)).toEqual(w.map(r => r.rest))
+  a.forEach((r, i) => expect(Math.abs(r.y - w[i].y)).toBeLessThanOrEqual(1))
+}
+
 describe('golden document', () => {
   it('exports markdown', async () => {
     // Vite's single-file build duplicates scripts when NODE_ENV=test, so the page never mounts.
@@ -38,6 +66,9 @@ describe('golden document', () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-golden-'))
     const run = (flags: Record<string, unknown>) => outlineCommand.run(outlineCommand.input.parse({ canvas, out, ...flags }))
     await expect(stable(await run({ text: true }))).toMatchFileSnapshot(path.join(dir, 'document.text.txt'))
-    await expect(stable(await run({ links: true }))).toMatchFileSnapshot(path.join(dir, 'document.links.txt'))
+    expectLinksGolden(
+      await run({ links: true }),
+      fs.readFileSync(path.join(dir, 'document.links.txt'), 'utf8'),
+    )
   }, 90_000)
 })
