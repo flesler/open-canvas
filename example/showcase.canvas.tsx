@@ -828,7 +828,7 @@ export default function ShowcaseCanvas() {
               <BarChart
                 categories={[
                   'Aurora north intake',
-                  'heap pressure',
+                  'heap',
                   'Local-vs-CI divergence label',
                   'ship',
                 ]}

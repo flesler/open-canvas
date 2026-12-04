@@ -77,7 +77,7 @@ function BandChart({ rows, height = 240 }: { rows: { day: string; p50: number; l
       <ComposedChart data={rows.map(r => ({ day: r.day, p50: r.p50, range: [r.lo, r.hi] }))} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke={theme.stroke.tertiary} strokeDasharray="5 5" />
         <XAxis dataKey="day" tick={tick} tickLine={false} axisLine={false} interval={4} />
-        <YAxis tick={tick} tickLine={false} axisLine={false} width={56} tickFormatter={v => `${v} ms`} />
+        <YAxis tick={tick} tickLine={false} axisLine={false} width={56} />
         <Area dataKey="range" stroke="none" fill={color} fillOpacity={0.18} isAnimationActive={false} />
         <Line dataKey="p50" stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
@@ -150,30 +150,28 @@ export default function Recipes() {
 
       <Grid columns={2} gap={16}>
         <Card>
-          <CardHeader>Event markers on a time axis</CardHeader>
+          <CardHeader trailing="ms">Event markers on a time axis</CardHeader>
           <CardBody>
             <LineChart
               categories={DAYS}
               series={[{ name: 'p50 latency', data: LATENCY, tone: 'info' }]}
-              valueSuffix=" ms"
               showValues={false}
               markers={[{ at: '11-08', label: 'v2.1' }, { at: '11-19', label: 'cache off', tone: 'danger' }]}
             />
           </CardBody>
         </Card>
         <Card>
-          <CardHeader>Uncertainty band</CardHeader>
+          <CardHeader trailing="ms">Uncertainty band</CardHeader>
           <CardBody>
             <BandChart rows={BAND} />
           </CardBody>
         </Card>
         <Card>
-          <CardHeader>Second Y axis</CardHeader>
+          <CardHeader trailing="ms">Second Y axis</CardHeader>
           <CardBody>
             <LineChart
               categories={DAYS}
               series={[{ name: 'p50 latency', data: LATENCY, tone: 'info' }, { name: 'requests', data: REQUESTS, tone: 'warning' }]}
-              valueSuffix=" ms"
               showValues={false}
               rightSeries={['requests']}
             />
@@ -209,24 +207,22 @@ export default function Recipes() {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader>Long labels on a horizontal bar</CardHeader>
+          <CardHeader trailing="min">Long labels on a horizontal bar</CardHeader>
           <CardBody>
             <BarChart
               horizontal
               labelWidth={180}
               categories={['checkout-service canary', 'search-indexer rollout', 'payments-api blue/green', 'notifications backfill']}
               series={[{ name: 'minutes', data: [42, 35, 28, 12] }]}
-              valueSuffix=" min"
             />
           </CardBody>
         </Card>
         <Card>
-          <CardHeader>Close reference lines</CardHeader>
+          <CardHeader trailing="ms">Close reference lines</CardHeader>
           <CardBody>
             <BarChart
               categories={['W1', 'W2', 'W3', 'W4', 'W5', 'W6']}
               series={[{ name: 'p50', data: [96, 104, 99, 108, 101, 97], tone: 'info' }]}
-              valueSuffix=" ms"
               showValues={false}
               referenceLines={[{ value: 100, label: 'SLO' }, { value: 103, label: 'Target', tone: 'success' }]}
             />
