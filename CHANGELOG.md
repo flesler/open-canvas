@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Removed
+- `check --pre` and `generate --pre`. Run the data script, then `check` or `generate`.
+
 ## [3.5.0]
 #### 2026-12-04
 

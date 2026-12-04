@@ -126,11 +126,6 @@ describe('check', () => {
     expect(result.text).toContain('RENDER · failed: vite build did not produce _build/index.html')
   })
 
-  it('stops with the --pre output when it fails', async () => {
-    const input = checkCommand.input.parse({ canvas: exampleCanvas, pre: 'echo rebuilding data; echo bad row >&2; exit 3' })
-    await expect(checkCommand.run(input)).rejects.toThrow(/--pre failed \(exit 3\): echo rebuilding data.*\nrebuilding data\nbad row/s)
-  })
-
   it('names the hand-drawn svg and its JSX line for text problems inside it', async () => {
     const canvas = tmpCanvas('open-canvas-check-', 'svg.canvas.tsx', `export default function C() {
   return (

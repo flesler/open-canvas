@@ -44,7 +44,7 @@ async function executeFix(opts: FixInput): Promise<CheckResult> {
     restoreFiles(originals)
     return report(['FIX · reverted: the edits broke types', ...lines, ...types.errors])
   }
-  const after = await gatherCheck({ ...opts, fast: false, pre: undefined })
+  const after = await gatherCheck({ ...opts, fast: false })
   return report([`FIX · ${edits.length} edit${edits.length === 1 ? '' : 's'}${staged ?? ''}`, ...lines], formatCheck(after.report, opts))
 }
 

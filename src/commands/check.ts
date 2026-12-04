@@ -10,7 +10,6 @@ import { isNarrowed } from '../render/index.js'
 import type { ChartData, StagedOutline } from '../render/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { parseSelectors } from '../util/index.js'
-import { runPre } from '../util/runPre.js'
 import { formatProseNumbers, proseNumbers } from '../typecheck/proseNumbers.js'
 import { formatCheck } from '../typecheck/report.js'
 import type { CheckReport, CheckResult } from '../typecheck/report.js'
@@ -18,7 +17,6 @@ import { typecheckCanvas } from '../typecheck/typecheck.js'
 import outlineCommand, { OUTLINE_VIEW_ONLY } from './outline.js'
 
 const checkInput = outlineCommand.input.omit(OUTLINE_VIEW_ONLY).extend({
-  pre: z.string().optional().describe('shell command to run first, e.g. the data script; check stops with its output when it fails'),
   fast: z.boolean().default(false).describe('typecheck and LINT only, no render (no TEXT, DATA, SIZE, CONSOLE or TEXT CHANGES)'),
   warns: z.boolean().default(true).describe('print warnings; --no-warns prints errors only and counts warnings in the verdict'),
 })
@@ -31,7 +29,7 @@ export const forTests = { textChangeLines }
 
 export default defineCommand({
   meta: {
-    description: 'Is it right? Run --pre, typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.check.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
+    description: 'Is it right? Typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.check.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
   },
   input: checkInput,
   run: executeCheck,
@@ -44,9 +42,6 @@ async function executeCheck(opts: CheckInput): Promise<CheckResult> {
 
 /** What `check` reports, plus the raw measurements `fix` plans its edits from. */
 export async function gatherCheck(opts: CheckInput): Promise<{ report: CheckReport; measure?: StagedOutline }> {
-  if (opts.pre) {
-    runPre(opts.pre, 'check')
-  }
   const { errors, lint } = typecheckCanvas(opts.canvas)
   if (opts.fast) {
     return { report: { typeErrors: errors, lint } }

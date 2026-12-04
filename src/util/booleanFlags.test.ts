@@ -8,7 +8,7 @@ const inputs = {
     fast: z.boolean().default(false),
     inlineState: z.boolean().optional(),
     quiet: z.boolean().default(false).describe('no stdout').meta({ alias: 'q' }),
-    pre: z.string().optional(),
+    name: z.string().optional(),
   }),
 }
 
@@ -23,8 +23,8 @@ describe('bindBooleanFlags', () => {
   })
 
   it('leaves explicit values, non-boolean options and other commands alone', () => {
-    expect(bindBooleanFlags(['check', '--fast', 'false', '--pre', 'make', 'x.canvas.tsx'], inputs))
-      .toEqual(['check', '--fast', 'false', '--pre', 'make', 'x.canvas.tsx'])
+    expect(bindBooleanFlags(['check', '--fast', 'false', '--name', 'make', 'x.canvas.tsx'], inputs))
+      .toEqual(['check', '--fast', 'false', '--name', 'make', 'x.canvas.tsx'])
     expect(bindBooleanFlags(['generate', '--fast', 'x.canvas.tsx'], inputs)).toEqual(['generate', '--fast', 'x.canvas.tsx'])
   })
 })
