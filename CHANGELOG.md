@@ -4,8 +4,16 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.5.1]
+#### 2026-12-04
+
 ##### Removed
 - `check --pre` and `generate --pre`. Run the data script, then `check` or `generate`.
+- `example/agent-report.canvas.tsx` and the synthetic report demo assets from the README; contract/smoke use `showcase` only.
+
+##### Changed
+- README leads with the showcase PNG, not report page tiles; shim credit sits below that hook.
+- Agent skill: the check loop no longer documents `--pre`.
 
 ## [3.5.0]
 #### 2026-12-04
