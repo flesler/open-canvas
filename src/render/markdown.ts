@@ -35,7 +35,7 @@ export function renderMarkdown(pieces: MarkdownPiece[]): string {
     }
     const md = piece.chart
       ? formatChartMarkdown(piece.chart.title, piece.chart.rec, piece.chart.shown, piece.chart.note, piece.chart.guides)
-      : piece.markdown
+      : piece.markdown && wrapDots(piece.markdown)
     if (md?.trim()) {
       out.push(md.trim(), '')
     }
@@ -202,6 +202,16 @@ export function markdownEval(opts: {
       }
       return
     }
+    const diffMd = diffMarkdown(el)
+    if (diffMd) {
+      push(el, diffMd)
+      return
+    }
+    const todoMd = todoMarkdown(el)
+    if (todoMd) {
+      push(el, todoMd)
+      return
+    }
     if (isChart(el)) {
       const card = el.closest('.mantine-Card-root')
       const header = card?.firstElementChild
@@ -364,6 +374,77 @@ export function markdownEval(opts: {
   }
   return pieces
 
+  /** A unified diff is one fence. Each row is a sign span (`+`, `-`, or a space) plus one `<pre>`. */
+  function diffMarkdown(el: Element): string | undefined {
+    const rows = [...el.children].filter(row => !hidden(row))
+    if (rows.length < 2) {
+      return undefined
+    }
+    const lines: string[] = []
+    for (const row of rows) {
+      const pres = [...row.children].filter(child => child.tagName === 'PRE')
+      if (pres.length !== 1) {
+        return undefined
+      }
+      let sign: '+' | '-' | ' ' | undefined
+      for (const child of row.children) {
+        if (child.tagName === 'PRE') {
+          continue
+        }
+        const raw = child.textContent ?? ''
+        const compact = raw.replace(/\s+/g, '')
+        if (compact === '+' || compact === '-') {
+          sign = compact
+        } else if (compact === '' && raw.includes(' ')) {
+          sign = ' '
+        } else if (compact !== '' && !/^\d+$/.test(compact)) {
+          return undefined
+        }
+      }
+      if (!sign) {
+        return undefined
+      }
+      lines.push(`${sign}${(pres[0].textContent ?? '').replace(/\n$/, '')}`)
+    }
+    return `\`\`\`\n${lines.join('\n')}\n\`\`\``
+  }
+
+  /** Todo rows: a button, a status circle, and a label. The mark is the icon the PNG draws. */
+  function todoMarkdown(el: Element): string | undefined {
+    const rows = [...el.children].filter(row => !hidden(row))
+    if (rows.length < 2 || rows.some(row => row.tagName !== 'BUTTON')) {
+      return undefined
+    }
+    const items: string[] = []
+    for (const row of rows) {
+      const svg = row.querySelector('svg')
+      if (!svg?.querySelector('circle')) {
+        return undefined
+      }
+      const box = svg.getBoundingClientRect()
+      if (box.width > 16 || box.height > 16) {
+        return undefined
+      }
+      const label = [...row.querySelectorAll('span')].map(span => plain(span)).filter(Boolean).join(' ')
+      if (!label) {
+        return undefined
+      }
+      const paths = [...svg.querySelectorAll('path')].map(path => path.getAttribute('d') ?? '')
+      const mark = paths.some(d => (d.match(/M/g) ?? []).length >= 2)
+        ? '[-]'
+        : paths.length
+          ? '[x]'
+          : [...svg.querySelectorAll('circle')].some((c) => {
+            const fill = c.getAttribute('fill')
+            return Boolean(fill && fill !== 'none')
+          })
+            ? '[~]'
+            : '[ ]'
+      items.push(`- ${mark} ${label}`)
+    }
+    return items.join('\n')
+  }
+
   function tableMarkdown(table: HTMLElement): string {
     const rows = [...table.querySelectorAll('tr')].map(tr =>
       [...tr.children].map(cell => plain(cell)),
@@ -378,6 +459,24 @@ export function markdownEval(opts: {
     const line = (r: string[]) => `|${r.map(c => c.replace(/\|/g, '\\|')).join('|')}|`
     return [line(head), line(sep), ...body.map(r => line(r.concat(Array(Math.max(0, width - r.length)).fill(''))))].join('\n')
   }
+}
+
+/** A row of many short labels is one unscannable line. A section row of this length stays one line. */
+const DOT_ROW = 12
+
+function wrapDots(text: string): string {
+  if (text.includes('\n') || text.startsWith('|') || text.startsWith('```') || text.startsWith('#')) {
+    return text
+  }
+  const parts = text.split(' · ')
+  if (parts.length <= DOT_ROW) {
+    return text
+  }
+  const rows: string[] = []
+  for (let i = 0; i < parts.length; i += DOT_ROW) {
+    rows.push(parts.slice(i, i + DOT_ROW).join(' · '))
+  }
+  return rows.join('\n')
 }
 
 /** Separators drawn as their own element between row items (`a <span>·</span> b`). */
@@ -550,6 +649,12 @@ function chartKind(rec: MarkdownChart): string {
 
 const COLS_MAX = 40
 
+function seriesLabel(s: { name?: unknown; axis?: unknown }): string {
+  const name = String(s.name ?? '')
+  const axis = s.axis == null || s.axis === '' || s.axis === 'left' ? '' : ` (${s.axis})`
+  return `${name}${axis}`
+}
+
 function chartTable(rec: MarkdownChart): string | undefined {
   const pies = Array.isArray(rec.data) ? rec.data.filter(d => d && (d.label != null || d.name != null || d.value != null)) : []
   const series = Array.isArray(rec.series) ? rec.series.filter(s => Array.isArray(s.data) && s.data.length) : []
@@ -567,11 +672,13 @@ function chartTable(rec: MarkdownChart): string | undefined {
   const categories = Array.isArray(rec.categories) ? rec.categories : []
   const width = Math.min(COLS_MAX, Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)))
   const cats = Array.from({ length: width }, (_, i) => categories[i] ?? i + 1)
-  const headers = [indexHeader(rec), ...cats]
-  const rows = series.map(s => [s.name ?? '', ...(s.data ?? []).slice(0, width)])
-  const note = (categories.length > width || series.some(s => (s.data?.length ?? 0) > width))
-    ? `\n\n… ${Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)) - width} more columns`
-    : ''
+  const tall = width > 8 && width > series.length
+  const headers = tall ? [indexHeader(rec), ...series.map(seriesLabel)] : [indexHeader(rec), ...cats]
+  const rows = tall
+    ? cats.map((cat, i) => [cat, ...series.map(s => s.data?.[i] ?? '')])
+    : series.map(s => [seriesLabel(s), ...(s.data ?? []).slice(0, width)])
+  const extra = Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)) - width
+  const note = extra > 0 ? `\n\n… ${extra} more ${tall ? 'rows' : 'columns'}` : ''
   return mdTable(headers, rows) + note
 }
 

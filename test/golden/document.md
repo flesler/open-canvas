@@ -64,3 +64,17 @@ Inline chart summary
 9.2% of 130 total
 
 Sources: draft, method notes.
+
+### Patch and tasks
+
+```
+ export function bake() {
+-  return pastries
++  return bread
+ }
+```
+
+- [x] Write the morning schedule
+- [~] Try one store
+- [ ] Keep the Friday menu
+- [-] Second oven

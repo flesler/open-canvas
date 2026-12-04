@@ -15,6 +15,24 @@ describe(toModule(__filename), () => {
       expected: '**Latency** — line chart\n\n|category|Mon|Tue|\n|---|---|---|\n|p50|10|12|',
     },
     {
+      desc: 'tall when categories would be a long header',
+      input: ['Daily', {
+        type: 'line',
+        categories: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9'],
+        series: [{ name: 'n', data: [1, 2, 3, 4, 5, 6, 7, 8, 9] }],
+      } satisfies MarkdownChart],
+      expected: '**Daily** — line chart\n\n|category|n|\n|---|---|\n|d1|1|\n|d2|2|\n|d3|3|\n|d4|4|\n|d5|5|\n|d6|6|\n|d7|7|\n|d8|8|\n|d9|9|',
+    },
+    {
+      desc: 'names a non-default axis',
+      input: ['Load', {
+        type: 'line',
+        categories: ['Mon'],
+        series: [{ name: 'rss', data: [1], axis: 'right' }, { name: 'cpu', data: [2] }],
+      } satisfies MarkdownChart],
+      expected: '**Load** — line chart\n\n|category|Mon|\n|---|---|\n|rss (right)|1|\n|cpu|2|',
+    },
+    {
       desc: 'pie slices',
       input: ['Outcomes', { type: 'pie', flags: { donut: true }, data: [{ label: 'Passing', value: 68 }] } satisfies MarkdownChart, 'Passing 75%'],
       expected: '**Outcomes** — donut chart\nPassing 75%\n\n|label|value|\n|---|---|\n|Passing|68|\n|Total|68|',
@@ -69,6 +87,12 @@ describe(toModule(__filename), () => {
       { page: 1, y: 160, markdown: '-' },
     ]
     expect(renderMarkdown(pieces)).toBe('## PART 1 · FOR REVIEWERS · Why orders run late\n\nBody copy right above a heading\n\n### Not a kicker\n\n1. Ship it alone?\n\nPlan · Method · -\n')
+  })
+
+  it('breaks a long dot-separated row so each line stays scannable', () => {
+    const parts = Array.from({ length: 13 }, (_, i) => `n${i}`)
+    const md = renderMarkdown([{ page: 1, y: 0, markdown: parts.join(' · ') }])
+    expect(md).toBe(`${parts.slice(0, 12).join(' · ')}\n${parts.slice(12).join(' · ')}\n`)
   })
 
   it('does not merge a same-row piece that already looks like tick or legend soup', () => {

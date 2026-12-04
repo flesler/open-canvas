@@ -1,4 +1,4 @@
-import { BarChart, Callout, Grid, H1, H2, H3, Row, Stack, Stat, Table, Text } from 'cursor/canvas'
+import { BarChart, Callout, DiffView, Grid, H1, H2, H3, Row, Stack, Stat, Table, Text, TodoList } from 'cursor/canvas'
 import type { ReactNode } from 'react'
 
 // Document-shaped canvas whose md, --text and --links exports are pinned in this folder (golden.test.ts).
@@ -117,6 +117,23 @@ export default function Document() {
       <Text>
         Sources: <a href="">draft</a>, <a href="docs/method.md">method notes</a>.
       </Text>
+      <H3>Patch and tasks</H3>
+      <DiffView
+        lines={[
+          { type: 'unchanged', content: 'export function bake() {', lineNumber: 1 },
+          { type: 'removed', content: '  return pastries', lineNumber: 2 },
+          { type: 'added', content: '  return bread', lineNumber: 2 },
+          { type: 'unchanged', content: '}', lineNumber: 3 },
+        ]}
+      />
+      <TodoList
+        todos={[
+          { id: '1', content: 'Write the morning schedule', status: 'completed' },
+          { id: '2', content: 'Try one store', status: 'in_progress' },
+          { id: '3', content: 'Keep the Friday menu', status: 'pending' },
+          { id: '4', content: 'Second oven', status: 'cancelled' },
+        ]}
+      />
     </Stack>
   )
 }

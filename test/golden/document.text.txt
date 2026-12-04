@@ -38,3 +38,12 @@ PAGE 3
   On time · Late
   [svg] 0% · 10% · 9.2% of 130 total
   Sources: draft, method notes.
+  Patch and tasks
+  1 · export function bake() {
+  2 · - · return pastries
+  2 · + · return bread
+  3 · }
+  Write the morning schedule
+  Try one store
+  Keep the Friday menu
+  Second oven
