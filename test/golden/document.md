@@ -35,10 +35,10 @@ No cause logged (42). Late orders with no note from the driver; these need a cal
 
 Traffic (27). Almost all on the bridge route; the new map already sends drivers around it.
 
-|PR|Why it was late|Under the plan|
-|---|---|---|
-|[#103](https://github.com/acme/app/pull/103)|oven queue: bread and pastries together|On time|
-|[#104](https://github.com/acme/app/pull/104)|driver sick|-|
+|tone|PR|Why it was late|Under the plan|
+|---|---|---|---|
+|danger|[#103](https://github.com/acme/app/pull/103)|oven queue: bread and pastries together|On time|
+||[#104](https://github.com/acme/app/pull/104)|driver sick|-|
 
 ### Open questions
 
@@ -52,6 +52,8 @@ Traffic (27). Almost all on the bridge route; the new map already sends drivers 
 ## How the numbers were made
 
 Weeks start on Monday. (bar chart)
+Target 12 · Budget 20
+unit %
 
 |category|Alpha|Beta|Gamma|
 |---|---|---|---|
@@ -78,3 +80,20 @@ Sources: draft, method notes.
 - [~] Try one store
 - [ ] Keep the Friday menu
 - [-] Second oven
+
+
+<!-- page:4 -->
+
+Late batch (bar chart)
+unit $…s
+
+|category|Alpha|Beta|
+|---|---|---|
+|Cost|4|9|
+
+On-time % (bar chart)
+SLO 90
+
+|category|Alpha|
+|---|---|
+|On time|80|

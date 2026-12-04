@@ -86,6 +86,7 @@ export default function Document() {
       </Grid>
       <Table
         headers={['PR', 'Why it was late', 'Under the plan']}
+        rowTone={['danger']}
         rows={[
           [<a key="a" href={`${PR}/103`}>#103</a>, 'oven queue: bread and pastries together', 'On time'],
           [<a key="b" href={`${PR}/104`}>#104</a>, 'driver sick', '-'],
@@ -106,6 +107,8 @@ export default function Document() {
       <BarChart
         categories={['Alpha', 'Beta', 'Gamma']}
         series={[{ name: 'On time', data: [16, 17, 15] }, { name: 'Late', data: [6, 3, 8] }]}
+        referenceLines={[{ value: 12, label: 'Target' }, { value: 20, label: 'Budget' }]}
+        valueSuffix="%"
         stacked
         height={160}
       />
@@ -133,6 +136,24 @@ export default function Document() {
           { id: '3', content: 'Keep the Friday menu', status: 'pending' },
           { id: '4', content: 'Second oven', status: 'cancelled' },
         ]}
+      />
+
+      <div style={{ breakBefore: 'page' }} />
+      <Text>Late batch</Text>
+      <BarChart
+        categories={['Alpha', 'Beta']}
+        series={[{ name: 'Cost', data: [4, 9] }]}
+        valuePrefix="$"
+        valueSuffix="s"
+        height={200}
+      />
+      <Text>On-time %</Text>
+      <BarChart
+        categories={['Alpha']}
+        series={[{ name: 'On time', data: [80] }]}
+        valueSuffix="%"
+        referenceLines={[{ value: 90, label: 'SLO' }]}
+        height={200}
       />
     </Stack>
   )

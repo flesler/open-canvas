@@ -15,6 +15,8 @@ type ChartRecord = {
   series?: Array<{ name?: unknown; data?: unknown[]; axis?: string }>;
   data?: Array<{ label?: unknown; value?: unknown }>;
   flags: { fill: boolean; donut: boolean; horizontal: boolean };
+  /** Reference lines: label plus the value-axis position (`SLO` at `99.9`). */
+  guides?: Array<{ label?: unknown; value?: unknown }>;
   /** `file:line:col` of the chart's JSX, tagged by `chartSourcePlugin`. */
   src?: string;
   /** A `cursor/canvas` chart, whose props differ from the libraries' (no `withDots`). */
@@ -31,6 +33,18 @@ const NO_FLAGS = { fill: false, donut: false, horizontal: false }
 const REACT_KEYS = new Set(['$$typeof', 'render', 'type', 'compare', 'defaultProps', 'propTypes', 'displayName'])
 
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((r): r is Row => typeof r === 'object' && r !== null) : [])
+
+function guideList(v: unknown): ChartRecord['guides'] {
+  const out: NonNullable<ChartRecord['guides']> = []
+  for (const line of rows(v)) {
+    const value = line.value ?? line.y ?? line.x
+    if (line.label == null && value == null) {
+      continue
+    }
+    out.push({ label: line.label, value })
+  }
+  return out.length ? out : undefined
+}
 const valueOf = (row: Row, key: unknown): unknown => (typeof key === 'function' ? (key as (r: Row) => unknown)(row) : row[String(key)])
 
 function assignRef(ref: Ref<Element> | undefined, el: Element | null): void {
@@ -75,11 +89,13 @@ function probeAll(lib: Lib, target: ChartProbeTarget, readers: Record<string, Re
 export function probeMantineCharts(lib: Lib, target: ChartProbeTarget): Record<string, unknown> {
   const cartesian = (type: ChartRecord['type']): Read => (p) => {
     const data = rows(p.data)
+    const guides = guideList(p.referenceLines)
     return {
       type,
       categories: data.map(r => valueOf(r, p.dataKey)),
       series: rows(p.series).map(s => ({ name: s.label ?? s.name, data: data.map(r => valueOf(r, s.name)), axis: s.yAxisId === 'right' ? 'right' : undefined })),
       flags: { ...NO_FLAGS, horizontal: p.orientation === 'vertical' },
+      ...(guides ? { guides } : {}),
     }
   }
   const pie = (donut: boolean): Read => p => ({
@@ -125,11 +141,13 @@ export function probeRecharts(lib: Lib, target: ChartProbeTarget): Record<string
     const data = rows(p.data)
     const horizontal = p.layout === 'vertical'
     const axis = ofType(p, horizontal ? 'YAxis' : 'XAxis')[0]
+    const guides = guideList([...ofType(p, 'ReferenceLine').map(k => k.props), ...rows(p.referenceLines)])
     return {
       type,
       categories: data.map(r => (axis?.props.dataKey === undefined ? undefined : valueOf(r, axis.props.dataKey))),
       series: seriesOf(ofType(p, 'Line', 'Bar', 'Area', 'Scatter'), data, k => k.dataKey),
       flags: { ...NO_FLAGS, horizontal },
+      ...(guides ? { guides } : {}),
     }
   }
   return probeAll(lib, target, {

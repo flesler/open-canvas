@@ -547,7 +547,8 @@ export function outlineEval(opts: {
       series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
       data?: Array<{ label?: unknown; value?: unknown }>;
       flags: { fill: boolean; donut: boolean; horizontal: boolean };
-      sdk?: boolean
+      sdk?: boolean;
+      guides?: unknown
     }
     const probe = opts.chartProbe
     const store = probe ? (window as unknown as Record<string, Record<string, Rec> | undefined>)[probe.global] : undefined
@@ -648,7 +649,7 @@ export function outlineEval(opts: {
         ...(drawn.length && drawn.length < categoryCount && !timeLike && { labelsShown: drawn.length }),
         ...(cut.length && { labelsCut: { count: cut.length, sample: cut[0] } }),
         ...(covers.length && { covered: covers }),
-        digest: digest([rec.categories, rec.series, rec.data]),
+        digest: digest(rec.guides ? [rec.categories, rec.series, rec.data, rec.guides] : [rec.categories, rec.series, rec.data]),
         ...(rec.sdk && { sdk: true }),
         ...withSrc(chartSource(el)),
       })

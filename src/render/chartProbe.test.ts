@@ -35,7 +35,13 @@ describe('chart probe', () => {
     const mantine = lib(['LineChart', 'BarChart', 'AreaChart', 'CompositeChart', 'PieChart', 'DonutChart', 'ScatterChart', 'Sparkline'])
     const probed = probeMantineCharts(mantine, target)
     const data = [{ day: 'a', p50: 1, deploys: 4 }, { day: 'b', p50: 2, deploys: null }]
-    expect(render(probed.LineChart, { data, dataKey: 'day', series: [{ name: 'p50', label: 'P50' }, { name: 'deploys', yAxisId: 'right' }] })).toEqual([{
+    expect(render(probed.LineChart, {
+      data,
+      dataKey: 'day',
+      series: [{ name: 'p50', label: 'P50' }, { name: 'deploys', yAxisId: 'right' }],
+      referenceLines: [{ y: 99.9, label: 'SLO' }, { x: 'b', label: 'Ship' }],
+    })).toEqual([{
+      guides: [{ label: 'SLO', value: 99.9 }, { label: 'Ship', value: 'b' }],
       type: 'line',
       categories: ['a', 'b'],
       series: [{ name: 'P50', data: [1, 2], axis: undefined }, { name: 'deploys', data: [4, null], axis: 'right' }],

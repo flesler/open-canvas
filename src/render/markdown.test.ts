@@ -53,6 +53,30 @@ describe(toModule(__filename), () => {
     expect(md).toBe('**Uptime** — line chart\nSLO\n\n|category|Mon|\n|---|---|\n|uptime %|99|\n')
   })
 
+  it('keeps a unit the caption only spells out in a word', () => {
+    const noted = renderMarkdown([{
+      page: 1,
+      y: 0,
+      chart: {
+        title: 'Duration',
+        rec: { type: 'line', categories: ['Mon'], series: [{ name: 'n', data: [1] }], suffix: 's' },
+        note: 'Y: seconds',
+      },
+    }])
+    expect(noted).toContain('unit s')
+  })
+
+  it('wraps a long chart legend the way other dot rows wrap', () => {
+    const shown = Array.from({ length: 13 }, (_, i) => `L${i}`).join(' · ')
+    const lines = chartMarkdown('Latency', {
+      type: 'line',
+      categories: ['Mon'],
+      series: [{ name: 'p50', data: [1] }],
+    }, shown).split('\n')
+    expect(lines[1]).toBe(Array.from({ length: 12 }, (_, i) => `L${i}`).join(' · '))
+    expect(lines[2]).toBe('L12')
+  })
+
   it('keeps short blocks that share a row on one line', () => {
     const pieces: MarkdownPiece[] = [
       { page: 1, y: 0, markdown: '# Report' },

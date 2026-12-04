@@ -1,4 +1,4 @@
-document.canvas.tsx · print layout 1280px wide · 3 PDF pages
+document.canvas.tsx · print layout 1280px wide · 4 PDF pages
 Links: +Y = px from page top · "text" → href · ⚠ = goes nowhere once exported
 
 PAGE 1 · 7 links

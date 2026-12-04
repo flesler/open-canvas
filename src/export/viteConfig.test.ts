@@ -242,6 +242,9 @@ describe('buildExportViteConfig', () => {
     const code = (plugin.load as (id: string) => string | undefined)(resolved ?? '')
     expect(code).toContain(`export * from ${JSON.stringify(shim)}`)
     expect(code).toContain('export const BarChart = probe(\'bar\', shim.BarChart)')
+    expect(code).toContain('guides(props.referenceLines)')
+    expect(code).toContain('props.valueSuffix')
+    expect(code).toContain('props.valuePrefix')
     expect(code).toContain('"data-oc-chart": id')
   })
 

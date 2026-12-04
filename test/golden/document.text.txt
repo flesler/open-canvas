@@ -1,4 +1,4 @@
-document.canvas.tsx · print layout 1280px wide · 3 PDF pages
+document.canvas.tsx · print layout 1280px wide · 4 PDF pages
 Text: visible text per page in reading order · table row = cells joined by | · stat = value — label · a · b = blocks side by side · [svg] = labels of hand-drawn SVG (chart axes skipped; the block view shows chart DATA)
 
 PAGE 1
@@ -47,3 +47,7 @@ PAGE 3
   Try one store
   Keep the Friday menu
   Second oven
+
+PAGE 4
+  Late batch
+  On-time %

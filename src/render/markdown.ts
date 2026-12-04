@@ -8,7 +8,12 @@ export type MarkdownChart = {
   categories?: unknown[];
   series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
   data?: Array<{ label?: unknown; name?: unknown; value?: unknown }>;
-  flags?: { fill?: boolean; donut?: boolean; horizontal?: boolean }
+  flags?: { fill?: boolean; donut?: boolean; horizontal?: boolean };
+  /** Reference lines recorded by the chart probe. */
+  guides?: Array<{ label?: unknown; value?: unknown }>;
+  /** `valuePrefix` / `valueSuffix` from the chart, already trimmed. */
+  prefix?: string;
+  suffix?: string
 }
 
 export type MarkdownPiece = {
@@ -445,15 +450,40 @@ export function markdownEval(opts: {
     return items.join('\n')
   }
 
+  /** SDK table tones are a background on the row. Same five colors, many canvases. */
+  function rowMark(tr: Element): string {
+    const raw = getComputedStyle(tr).backgroundColor
+    const match = raw.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/)
+    if (!match) {
+      return ''
+    }
+    const key = `${Number(match[1])},${Number(match[2])},${Number(match[3])}`
+    const tones: Record<string, string> = {
+      '31,138,101': 'success',
+      '207,45,86': 'danger',
+      '232,163,61': 'warning',
+      '46,121,181': 'info',
+      '136,136,168': 'neutral',
+    }
+    return tones[key] ?? ''
+  }
+
   function tableMarkdown(table: HTMLElement): string {
-    const rows = [...table.querySelectorAll('tr')].map(tr =>
-      [...tr.children].map(cell => plain(cell)),
-    ).filter(r => r.some(Boolean))
+    const trs = [...table.querySelectorAll('tr')]
+    const marks = trs.map(rowMark)
+    const tinted = marks.some(Boolean)
+    const rows = trs.map((tr, i) => {
+      const cells = [...tr.children].map(cell => plain(cell))
+      return tinted ? [marks[i], ...cells] : cells
+    }).filter(r => r.some(Boolean))
     if (!rows.length) {
       return ''
     }
     const width = Math.max(...rows.map(r => r.length))
     const head = rows[0].concat(Array(Math.max(0, width - rows[0].length)).fill(''))
+    if (tinted) {
+      head[0] = 'tone'
+    }
     const sep = head.map(() => '---')
     const body = rows.slice(1)
     const line = (r: string[]) => `|${r.map(c => c.replace(/\|/g, '\\|')).join('|')}|`
@@ -601,14 +631,24 @@ function formatChartMarkdown(title: string, rec: MarkdownChart, shown?: string, 
   if (legend) {
     lines.push(legend)
   }
-  if (guides) {
-    lines.push(guides)
+  const marks = referenceLineText(rec)
+  const scraped = guides?.split(' · ').filter(part => !marks?.includes(part)).join(' · ')
+  if (marks) {
+    lines.push(marks)
+  }
+  if (scraped) {
+    lines.push(scraped)
+  }
+  const unit = unitText(rec, `${title}\n${note ?? ''}`)
+  if (unit) {
+    lines.push(unit)
   }
   const table = chartTable(rec)
   if (table) {
     lines.push('', table)
   }
-  return lines.join('\n')
+  // A legend is one line of middots; the table below must not keep wrapDots from seeing it.
+  return lines.join('\n').split('\n').map(wrapDots).join('\n')
 }
 
 /** Legend text the series table does not already name, such as a pie's "Passing 75%". */
@@ -621,6 +661,33 @@ function legendBeyondTable(shown: string | undefined, rec: MarkdownChart): strin
   )
   const extra = shown.split(' · ').map(part => part.trim()).filter(part => part && !known.has(part))
   return extra.length ? extra.join(' · ') : undefined
+}
+
+/** `unit %`, or `unit $…s` when the chart has both a prefix and a suffix. */
+function unitText(rec: MarkdownChart, hay: string): string | undefined {
+  const parts = [rec.prefix, rec.suffix]
+    .map(part => part?.trim() ?? '')
+    .filter(part => part && !mentionsUnit(hay, part))
+  return parts.length ? `unit ${parts.join('…')}` : undefined
+}
+
+/** `%` and `$` match anywhere. `s` matches a token, so a caption that says "seconds" does not hide it. */
+function mentionsUnit(hay: string, unit: string): boolean {
+  if (/^[^A-Za-z0-9]+$/.test(unit)) {
+    return hay.includes(unit)
+  }
+  return hay.split(/[^A-Za-z0-9]+/).includes(unit)
+}
+
+/** `SLO 99.9`. The label alone is what the SVG scrape used to keep. */
+function referenceLineText(rec: MarkdownChart): string | undefined {
+  const lines = (rec.guides ?? []).flatMap((guide) => {
+    const label = guide.label == null ? '' : String(guide.label).trim()
+    const value = guide.value == null || guide.value === '' ? '' : String(guide.value).trim()
+    const text = label && value && label !== value ? `${label} ${value}` : label || value
+    return text ? [text] : []
+  })
+  return lines.length ? lines.join(' · ') : undefined
 }
 
 function chartKind(rec: MarkdownChart): string {

@@ -45,5 +45,6 @@ Skill and SDK: the next action is one sentence. Do not restate a flag the CLI pr
 - NEVER pass a relative `--out` for a canvas outside this repo. `check` resolves it next to that file.
 - NEVER `git add -f` `.cache/`.
 - NEVER tune the md exporter to one private canvas (guess index headers from category text, paste its labels into tests or docs, or ship a backlog in `docs/TODO.md` for work already merged).
+- NEVER add exporter logic for a shape seen once. An `<svg>` can be anything. Ship a handler only when the same structure shows up across canvases. Count that in `.cache/optimize/inventory.md` first.
 - NEVER fix agent md by editing canvases outside this repo when the bug is export logic — fix `markdown.ts` and pin a neutral pattern in golden instead.
 - NEVER grow `references/md.md` with a catalog of merge rules, callout formatting, or link syntax the emitted file already shows.
