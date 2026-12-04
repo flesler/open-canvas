@@ -35,8 +35,9 @@ export function LineChart({
   const pointProps = showValues === true && categories.length <= 20
     ? { label: <PointLabel format={format} color={chartColors.textColor} /> }
     : undefined
-  // The last x label is centered on the plot's right edge; leave room for its half (about 4px per character).
-  const lastLabelRoom = 4 * Math.min(categories.at(-1)?.length ?? 0, 12)
+  // The last x label is centered on the plot's right edge; leave room for its half in the widest system font
+  // (about 5px per character at 12px), so the label fits on Linux as well as macOS.
+  const lastLabelRoom = 5 * Math.min(categories.at(-1)?.length ?? 0, 12)
   const labelRoom = { margin: pointProps ? { top: 22, right: Math.max(16, lastLabelRoom) } : { right: Math.max(VERTICAL_RIGHT_MARGIN, lastLabelRoom) } }
   // Mantine's AreaChart spreads areaProps onto two <Area>s per series on every render (an
   // invisible one for the dots, then the filled one), so label every second call only.
