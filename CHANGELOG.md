@@ -4,19 +4,29 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
-- `check` text baseline: `<out>/<stem>.check.txt`. `check` and `generate` remove an idle `out/_build/` after staging.
+## [3.4.0]
+#### 2026-12-04
+
+##### Added
+- `generate --formats md` writes Markdown of the page: headings, stats (each value bold), callouts with their tone, compact tables, charts as their series table, and external links as `[text](url)`, including a card that is one link. Kickers join the heading beside them, list numbers join their item, and side-by-side paragraphs stay apart.
 - `outline --grep <regex>` prints only matching text lines as `p<page>:<line>: text` (implies `--text`), with grep/rg flags `-e`, `-i`, `-S`, `-F`, `--word-regexp`, `-v`, `-C`, `-A`, `-B` and a leading `(?i)`.
 - `outline --links` lists the links per page with their href. `check` warns under `LINKS` about links that go nowhere once exported: no href, `javascript:`, a `#id` with no element, or a relative path.
 - `check` lists `PROSE NUMBERS`, numbers typed into the canvas's JSX text, on the run after an imported data file changes (snapshots gain an `IMPORTS` fingerprint line). Single digits, years, dates and stats conventions are skipped; `// open-canvas-ignore` works as in `LINT`.
-- `outline` names the tallest page and its last top-level block when page heights are more than 1.5x apart.
 - `generate --pre <cmd>` runs the data script first, like `check --pre`.
+- `outline` names the tallest page and its last top-level block when page heights are more than 1.5x apart.
+- Agent skill recipe: a contents row whose `#id` links jump to sections in the exported PDF.
+- `test/golden/` pins the whole md, `--text` and `--links` output of a document-shaped canvas.
+- Smoke runs a full `check` of every example canvas, not only `--fast`.
+
+##### Changed
+- `@flesler/cursor-canvas-web@^2.2.1` (`staggerReferenceLines` chip labels stagger correctly in ejected wrappers).
+- `check` text baseline: `<out>/<stem>.check.txt`. `check` and `generate` remove an idle `out/_build/` after staging.
 - `generate --page n` without `--name` writes `<name>-p<n>` instead of overwriting the full export.
 - `outline --text` and `TEXT CHANGES` keep a space that React renders as its own text node (JSX `{" "}`), so `against{" "}{pct}` no longer reads `against80%`. `TEXT CHANGES` folds a space added between two words (`Lee↗` → `Lee ↗`) as a spacing change, even on short lines, and prints one line when nothing else changed.
 - Array flags (`--grep`, `--selector`, `--state`) take one value each, so a canvas path after them stays positional; repeat the flag for more.
-- `generate --formats md` writes Markdown of the page: headings, stats (each value bold), callouts with their tone, compact tables, charts as their series table, and external links as `[text](url)`, including a card that is one link. Kickers join the heading beside them, list numbers join their item, and side-by-side paragraphs stay apart.
 - `outline --text` skips separator-only elements in a row (`a · b`, not `a · · · b`), joins a list number to its item (`1. Ship it?`), and keeps a step number or status word on its heading's line.
-- Agent skill recipe: a contents row whose `#id` links jump to sections in the exported PDF.
-- `test/golden/` pins the whole md, `--text` and `--links` output of a document-shaped canvas.
+- `check` cut-off horizontal bar category labels ask for shorter labels, not a unit move from `valueSuffix`.
+- Outline render cache and one shared Chromium speed `check` / `outline`; E2E split and warmed for faster CI.
 
 ## [3.3.0]
 #### 2026-12-03
