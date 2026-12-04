@@ -36,5 +36,5 @@ PAGE 3
   How the numbers were made
   Weeks start on Monday.
   On time · Late
-  [svg] 0% · 10% · Late 9.2% of 130 orders
+  [svg] 0% · 10% · 9.2% of 130 total
   Sources: draft, method notes.

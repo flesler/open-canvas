@@ -12,12 +12,12 @@ describe(toModule(__filename), () => {
     {
       desc: 'series table',
       input: ['Latency', { type: 'line', categories: ['Mon', 'Tue'], series: [{ name: 'p50', data: [10, 12] }] } satisfies MarkdownChart],
-      expected: '**Latency** — line chart\n\n||Mon|Tue|\n|---|---|---|\n|p50|10|12|',
+      expected: '**Latency** — line chart\n\n|category|Mon|Tue|\n|---|---|---|\n|p50|10|12|',
     },
     {
       desc: 'pie slices',
       input: ['Outcomes', { type: 'pie', flags: { donut: true }, data: [{ label: 'Passing', value: 68 }] } satisfies MarkdownChart, 'Passing 75%'],
-      expected: '**Outcomes** — donut chart\nPassing 75%\n\n||value|\n|---|---|\n|Passing|68|\n|Total|68|',
+      expected: '**Outcomes** — donut chart\nPassing 75%\n\n|label|value|\n|---|---|\n|Passing|68|\n|Total|68|',
     },
   ])
 
@@ -32,7 +32,7 @@ describe(toModule(__filename), () => {
         guides: 'SLO',
       },
     }])
-    expect(md).toBe('**Uptime** — line chart\nSLO\n\n||Mon|\n|---|---|\n|uptime %|99|\n')
+    expect(md).toBe('**Uptime** — line chart\nSLO\n\n|category|Mon|\n|---|---|\n|uptime %|99|\n')
   })
 
   it('keeps short blocks that share a row on one line', () => {
@@ -52,7 +52,7 @@ describe(toModule(__filename), () => {
       { page: 1, y: 42, join: 'stat', markdown: '**3** Hooks' },
       { page: 2, y: 8, markdown: '## Later' },
     ]
-    expect(renderMarkdown(pieces)).toBe('Page 1\n\n# Report\n\n**35** Components · **3** Hooks\n\n\nPage 2\n\n## Later\n')
+    expect(renderMarkdown(pieces)).toBe('<!-- page:1 -->\n\n# Report\n\n**35** Components · **3** Hooks\n\n\n<!-- page:2 -->\n\n## Later\n')
   })
 
   it('folds a kicker into the heading beside it, joins list marks, and drops lone separators', () => {
@@ -69,6 +69,15 @@ describe(toModule(__filename), () => {
       { page: 1, y: 160, markdown: '-' },
     ]
     expect(renderMarkdown(pieces)).toBe('## PART 1 · FOR REVIEWERS · Why orders run late\n\nBody copy right above a heading\n\n### Not a kicker\n\n1. Ship it alone?\n\nPlan · Method · -\n')
+  })
+
+  it('does not merge a same-row piece that already looks like tick or legend soup', () => {
+    const ticks = Array.from({ length: 7 }, (_, i) => `${i * 5}%`).join(' · ')
+    const md = renderMarkdown([
+      { page: 1, y: 0, markdown: 'Chart title' },
+      { page: 1, y: 4, markdown: ticks },
+    ])
+    expect(md).toBe('Chart title\n\n' + `${ticks}\n`)
   })
 
   it('keeps long side-by-side paragraphs apart and limits each item, not the joined row', () => {

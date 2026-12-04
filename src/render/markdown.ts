@@ -31,7 +31,7 @@ export function renderMarkdown(pieces: MarkdownPiece[]): string {
       if (out.length) {
         out.push('')
       }
-      out.push(`Page ${page}`, '')
+      out.push(`<!-- page:${page} -->`, '')
     }
     const md = piece.chart
       ? formatChartMarkdown(piece.chart.title, piece.chart.rec, piece.chart.shown, piece.chart.note, piece.chart.guides)
@@ -52,6 +52,53 @@ export function markdownEval(opts: {
   chartProbe?: { global: string; attr: string }
 }): MarkdownPiece[] {
   const SVG_LABELS_MAX = 24
+  /** Same cap idea as `ROW_MERGE_MAX_JOINED` in `mergeRows` (eval is serialized alone). */
+  const rowJoinCap = 200
+  const svgTextMarkdown = (svg: SVGSVGElement): string | undefined => {
+    const aria = svg.getAttribute('aria-label')?.trim()
+    const clustered = clusterSvgLabels(svg)
+    if (aria && clustered) {
+      return `${aria}\n\n${clustered}`
+    }
+    if (aria) {
+      return aria
+    }
+    return clustered
+  }
+  const clusterSvgLabels = (svg: SVGSVGElement): string | undefined => {
+    const nodes = [...svg.querySelectorAll('text')]
+      .map((n) => {
+        const t = (n.textContent || '').replace(/\s+/g, ' ').trim()
+        if (!t) {
+          return undefined
+        }
+        const box = n.getBoundingClientRect()
+        return { t, x: box.x, y: box.y }
+      })
+      .filter((n): n is { t: string; x: number; y: number } => Boolean(n))
+    if (!nodes.length) {
+      return undefined
+    }
+    const bucketPx = 8
+    const buckets = new Map<number, Array<{ t: string; x: number }>>()
+    for (const n of nodes) {
+      const key = Math.round(n.y / bucketPx) * bucketPx
+      const row = buckets.get(key) ?? []
+      row.push(n)
+      buckets.set(key, row)
+    }
+    const rows = [...buckets.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, items]) => items.sort((a, b) => a.x - b.x).map(i => i.t).join(' · '))
+    const joined = rows.join('\n')
+    if (rows.length === 1 && rows[0].split(' · ').length > SVG_LABELS_MAX) {
+      return undefined
+    }
+    if (joined.length > rowJoinCap * 2) {
+      return undefined
+    }
+    return joined
+  }
   const host = document.getElementById('root') ?? document.body
   const probe = opts.chartProbe
   const store = probe
@@ -116,41 +163,6 @@ export function markdownEval(opts: {
     const outer = el.parentElement?.closest(`[${probe.attr}]`)
     return !outer || !recorded(outer)
   }
-  const toneOf = (el: Element): string => {
-    const blob = `${el.className} ${el.getAttribute('data-color') ?? ''} ${el.getAttribute('color') ?? ''}`
-    const named: Array<[string, string]> = [
-      ['green', 'success'],
-      ['red', 'danger'],
-      ['orange', 'warning'],
-      ['yellow', 'warning'],
-      ['blue', 'info'],
-      ['gray', 'neutral'],
-      ['grey', 'neutral'],
-    ]
-    const fromName = named.find(([color]) => blob.includes(color))?.[1]
-    if (fromName) {
-      return fromName
-    }
-    const m = getComputedStyle(el).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
-    if (!m) {
-      return ''
-    }
-    const r = Number(m[1])
-    const g = Number(m[2])
-    const b = Number(m[3])
-    const spread = Math.max(r, g, b) - Math.min(r, g, b)
-    if (spread < 18) {
-      return 'neutral'
-    }
-    if (g >= r && g >= b) {
-      return 'success'
-    }
-    if (b >= r && b >= g) {
-      return 'info'
-    }
-    // Orange and yellow callouts keep a gap between green and blue; pink danger does not.
-    return g - b > 18 && r - b > 24 ? 'warning' : 'danger'
-  }
   const shownOf = (el: Element): string => {
     const labels = [...new Set([...el.querySelectorAll('*')]
       .filter(n => n.childElementCount === 0 && !n.closest('svg'))
@@ -177,16 +189,16 @@ export function markdownEval(opts: {
     if (hidden(el)) {
       return
     }
+    if (el instanceof HTMLElement && el.closest('[data-oc-md="skip"]')) {
+      return
+    }
     if (el instanceof SVGSVGElement) {
       if (probe && el.closest(`[${probe.attr}]`)) {
         return
       }
-      const labels = [...el.querySelectorAll('text')]
-        .map(n => (n.textContent || '').replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
-      const extra = labels.length > SVG_LABELS_MAX ? ` · +${labels.length - SVG_LABELS_MAX} more` : ''
-      if (labels.length) {
-        push(el, `${labels.slice(0, SVG_LABELS_MAX).join(' · ')}${extra}`)
+      const svgMd = svgTextMarkdown(el)
+      if (svgMd) {
+        push(el, svgMd)
       }
       return
     }
@@ -226,19 +238,17 @@ export function markdownEval(opts: {
     if (el.classList.contains('mantine-Alert-root')) {
       const title = el.querySelector('.mantine-Alert-title')
       const message = el.querySelector('.mantine-Alert-message, .mantine-Alert-body')
-      const tone = toneOf(el)
       const head = title ? plain(title) : ''
       let body = message ? plain(message) : plain(el)
       if (head && body.startsWith(head)) {
         body = body.slice(head.length).replace(/^[\s:·—–-]+/, '').trim()
       }
-      const toneNote = tone ? ` (${tone})` : ''
       if (head && body) {
-        push(el, `> **${head}**${toneNote} — ${body}`)
+        push(el, `> **${head}** — ${body}`)
       } else if (head) {
-        push(el, `> **${head}**${toneNote}`)
+        push(el, `> **${head}**`)
       } else if (body) {
-        push(el, `> ${body}${toneNote}`)
+        push(el, `> ${body}`)
       }
       return
     }
@@ -378,6 +388,9 @@ const LIST_MARK = /^(?:\d+[.)]|•)$/
 const KICKER = /^[^\p{Ll}]+$/u
 /** Longer blocks side by side are columns of prose, not one row. */
 const ROW_PIECE_MAX = 100
+/** Same-row merge stops before legend or axis tick soup (incoming piece only). */
+const ROW_MERGE_MAX_JOINED = ROW_PIECE_MAX * 2
+const ROW_MERGE_SOUP_SEGMENTS = 6
 
 /**
  * Short blocks on one visual row stay on one line, the way a layout dump keeps columns together.
@@ -410,9 +423,18 @@ function mergeRows(pieces: MarkdownPiece[]): MarkdownPiece[] {
       && !piece.markdown.startsWith('#')
       && (lastLen.get(prev) ?? prev.markdown.length) <= ROW_PIECE_MAX && piece.markdown.length <= ROW_PIECE_MAX
     if (row && prev.markdown && piece.markdown) {
+      const segments = (s: string) => (s.match(/·/g) ?? []).length
       const mark = prev.markdown.match(/^(#+)\s+/)
       const left = mark ? prev.markdown.slice(mark[0].length) : prev.markdown
-      prev.markdown = mark ? `${mark[1]} ${left} · ${piece.markdown}` : `${prev.markdown} · ${piece.markdown}`
+      const joined = mark ? `${mark[1]} ${left} · ${piece.markdown}` : `${prev.markdown} · ${piece.markdown}`
+      if (
+        segments(piece.markdown) >= ROW_MERGE_SOUP_SEGMENTS
+        || joined.length > ROW_MERGE_MAX_JOINED
+      ) {
+        out.push({ ...piece })
+        continue
+      }
+      prev.markdown = joined
       lastLen.set(prev, piece.markdown.length)
       continue
     }
@@ -537,7 +559,7 @@ function chartTable(rec: MarkdownChart): string | undefined {
     if (nums.every(n => Number.isFinite(n))) {
       rows.push(['Total', nums.reduce((sum, n) => sum + n, 0)])
     }
-    return mdTable(['', 'value'], rows)
+    return mdTable([indexHeader(rec, true), 'value'], rows)
   }
   if (!series.length) {
     return undefined
@@ -545,7 +567,7 @@ function chartTable(rec: MarkdownChart): string | undefined {
   const categories = Array.isArray(rec.categories) ? rec.categories : []
   const width = Math.min(COLS_MAX, Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)))
   const cats = Array.from({ length: width }, (_, i) => categories[i] ?? i + 1)
-  const headers = ['', ...cats]
+  const headers = [indexHeader(rec), ...cats]
   const rows = series.map(s => [s.name ?? '', ...(s.data ?? []).slice(0, width)])
   const note = (categories.length > width || series.some(s => (s.data?.length ?? 0) > width))
     ? `\n\n… ${Math.max(categories.length, ...series.map(s => s.data?.length ?? 0)) - width} more columns`
@@ -564,4 +586,12 @@ function cell(value: unknown): string {
     return ''
   }
   return String(value).replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim()
+}
+
+function indexHeader(rec: MarkdownChart, pie = false): string {
+  if (pie) {
+    return 'label'
+  }
+  const cats = (rec.categories ?? []).map(c => String(c).trim()).filter(Boolean)
+  return cats.length ? 'category' : 'series'
 }

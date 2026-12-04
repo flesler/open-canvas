@@ -1,4 +1,4 @@
-Page 1
+<!-- page:1 -->
 
 FINDINGS · MAR 9, 2026 · ANN LEE (KITCHEN)
 
@@ -10,14 +10,14 @@ A second count found 81% on time against 80% here, in [#101](https://github.com/
 
 **50%** Late orders from the oven · **3.1% vs 4.8%** Complaints, morning vs evening · **About 40** Saved by a second oven
 
-> **Recommendation** (success) — Bake the bread batch before the pastries.
+> **Recommendation** — Bake the bread batch before the pastries.
 
 [“The oven queue is doing most of the damage.” · Bo Chen ↗](https://slack.example/archives/C1/p2) · [“Fridays are the exception.” · Cy Diaz ↗](https://slack.example/archives/C1/p3)
 
 Raised by Bo Chen ↗
 
 
-Page 2
+<!-- page:2 -->
 
 PART 1 · FOR REVIEWERS
 
@@ -47,17 +47,20 @@ Traffic (27). Almost all on the bridge route; the new map already sends drivers 
 2. Is the Friday menu right?
 
 
-Page 3
+<!-- page:3 -->
 
 ## How the numbers were made
 
 Weeks start on Monday. (bar chart)
 
-||Aug 17|Aug 24|Aug 31|
+|category|Alpha|Beta|Gamma|
 |---|---|---|---|
 |On time|16|17|15|
 |Late|6|3|8|
 
-0% · 10% · Late 9.2% of 130 orders
+Inline chart summary
+
+0% · 10%
+9.2% of 130 total
 
 Sources: draft, method notes.

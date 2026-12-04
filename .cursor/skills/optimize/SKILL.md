@@ -21,7 +21,9 @@ Skill and SDK: the next action is one sentence. Do not restate a flag the CLI pr
 | --- | --- |
 | `example/*.canvas.tsx` | One story per page; `check` is `OK`; the markdown states the takeaway |
 | `check` / `outline` copy | The line names the edit. Run it on the examples before shipping |
-| `src/vendor/skill-bundle/` | Cut a sentence that repeats the CLI, a `.d.ts`, or outline stdout |
+| `src/render/markdown.ts` | One holistic fix per bug; extend `test/golden/document.canvas.tsx` + `vitest -u`. No domain-specific category strings, dates, or figures from outside canvases |
+| `src/vendor/skill-bundle/references/md.md` | Only what `check` / outline / `--help` do not say. Delete bullets that restate normal output |
+| `src/vendor/skill-bundle/` (else) | Cut a sentence that repeats the CLI, a `.d.ts`, or outline stdout |
 | SDK `.d.ts` | `VENDOR=$(open-canvas vendor-path)` and open that component's file. A shim change belongs in `cursor-canvas-web`; stop and say so |
 
 ## Untracked canvases
@@ -42,3 +44,6 @@ Skill and SDK: the next action is one sentence. Do not restate a flag the CLI pr
 - NEVER copy a path, title, headline, or figure from a canvas outside this repo into a tracked file.
 - NEVER pass a relative `--out` for a canvas outside this repo. `check` resolves it next to that file.
 - NEVER `git add -f` `.cache/`.
+- NEVER tune the md exporter to one private canvas (guess index headers from category text, paste its labels into tests or docs, or ship a backlog in `docs/TODO.md` for work already merged).
+- NEVER fix agent md by editing canvases outside this repo when the bug is export logic — fix `markdown.ts` and pin a neutral pattern in golden instead.
+- NEVER grow `references/md.md` with a catalog of merge rules, callout formatting, or link syntax the emitted file already shows.

@@ -2,7 +2,7 @@ import { BarChart, Callout, Grid, H1, H2, H3, Row, Stack, Stat, Table, Text } fr
 import type { ReactNode } from 'react'
 
 // Document-shaped canvas whose md, --text and --links exports are pinned in this folder (golden.test.ts).
-// Each block is a pattern real specs use; keep it small and add a block when an export bug slips through.
+// Each block exercises a common export pattern; keep it small and extend when a bug slips through.
 
 const PR = 'https://github.com/acme/app/pull'
 
@@ -104,15 +104,15 @@ export default function Document() {
       <H2>How the numbers were made</H2>
       <Text>Weeks start on Monday.</Text>
       <BarChart
-        categories={['Aug 17', 'Aug 24', 'Aug 31']}
+        categories={['Alpha', 'Beta', 'Gamma']}
         series={[{ name: 'On time', data: [16, 17, 15] }, { name: 'Late', data: [6, 3, 8] }]}
         stacked
         height={160}
       />
-      <svg width={300} height={40} aria-label="Late share">
+      <svg width={300} height={40} aria-label="Inline chart summary">
         <text x={0} y={14} fontSize={12}>0%</text>
         <text x={140} y={14} fontSize={12}>10%</text>
-        <text x={0} y={34} fontSize={12}>Late 9.2% of 130 orders</text>
+        <text x={0} y={34} fontSize={12}>9.2% of 130 total</text>
       </svg>
       <Text>
         Sources: <a href="">draft</a>, <a href="docs/method.md">method notes</a>.
