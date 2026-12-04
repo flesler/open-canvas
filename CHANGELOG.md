@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.5.0]
+#### 2026-12-04
+
+##### Added
+- `.cursor/skills/optimize/` with `probe` and `sweep` scripts for spare-quota passes that shrink what agents read and drive canvases to `check` `OK`.
+
+##### Changed
+- Markdown export is a stand-in for the PNG, not just a text dump: chart series and slice values, reference lines, `valuePrefix` / `valueSuffix` units, table row tone, `DiffView` blocks, todo step status, and notes when a chart is wider than the export; agent `md.md` explains `data-oc-md="skip"` and `aria-label` on hand-built SVG that the probe does not read.
+- Chart probe (markdown and outline) records reference lines and value prefix/suffix; golden tests pin md, `outline --text`, and `outline --links` only — page heights, measured `+Y`, and the tallest-page hint are normalized so layout drift does not rewrite goldens; one outline pass feeds both text and links views.
+- Ejected recipe `LineChart` keeps extra right margin so the last category label passes `check` on wider Linux fonts.
+- `npm run check` runs `lint:full` and unit tests; pre-commit, pre-push, and GitHub Actions use the same `check` / `ci` entrypoints.
+- README showcase light/dark screenshots regenerated.
+
 ## [3.4.0]
 #### 2026-12-04
 
