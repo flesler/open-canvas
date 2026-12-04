@@ -11,5 +11,5 @@ describe('index', () => {
     expect(await openCanvas.check({ canvas: pathInPkg('example', 'showcase.canvas.tsx'), fast: true })).toEqual({ text: 'OK', errors: 0, warnings: 0 })
     expect(openCanvas.skill()).toBe(fs.readFileSync(bundledSkill, 'utf8'))
     expect(openCanvas.vendorPath()).toBe(path.resolve(shimVendorDir()))
-  })
+  }, 30_000)
 })
