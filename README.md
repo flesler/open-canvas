@@ -4,23 +4,29 @@
 
 Web rendering uses the Mantine shim: **[cursor-canvas-web](https://github.com/flesler/cursor-canvas-web)** (`@flesler/cursor-canvas-web` on npm).
 
-## Agent loop
+**Live:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) · [markdown](https://flesler.github.io/open-canvas/index.md) — [`example/showcase.canvas.tsx`](example/showcase.canvas.tsx)
 
-1. **`check`** — types, `LINT`, then render problems (`TEXT`, `SMALL TEXT`, `DATA ⚠`, `CONSOLE`, `SIZE ⚠`), ending in `OK` or `E errors, W warnings`. Each problem names its `file:line` and the fix.
-2. **`fix`** — applies the fixes `check` can determine on its own, in place, then prints each edit and a fresh check. Add `--stage` in a git repo to `git add` the files first, so `git diff` shows only the fixes.
-3. **Edit by hand** — whatever `fix` left: rerun `check` after each change until it prints `OK`.
-4. **`generate`** — HTML, PNG, PDF (default) into `./out`.
+<p>
+  <img src="docs/showcase-light.png" alt="Showcase (light)" width="49%" />
+  <img src="docs/showcase-dark.png" alt="Showcase (dark)" width="49%" />
+</p>
+
+## Install
 
 ```bash
-npx @flesler/open-canvas check example/agent-report.canvas.tsx
-npx @flesler/open-canvas fix example/agent-report.canvas.tsx
-npx @flesler/open-canvas generate example/agent-report.canvas.tsx
+npm install -g @flesler/open-canvas
 ```
 
-Optional rebuild step for data-driven canvases:
+PNG, PDF, and JPG use headless Chromium (installed on first `generate`).
+
+## Agent loop
+
+An agent writes the canvas, then checks it the way a person would look at the page. `check` renders it and prints each problem with `file:line` and the edit: unreadable or cut-off text, type errors, chart series that do not match the data, console errors, type that is too small. `fix` applies the visual edits it can determine on its own — chart height so every label shows, small SVG type, crowded dots, a `%` on pie labels — and prints a fresh check. The agent edits whatever is left and reruns `check` until it prints `OK`, then `generate` writes HTML, PNG, and PDF.
 
 ```bash
-open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data.js"
+open-canvas check example/showcase.canvas.tsx
+open-canvas fix example/showcase.canvas.tsx
+open-canvas generate example/showcase.canvas.tsx
 ```
 
 |Command|Purpose|
@@ -43,28 +49,6 @@ open-canvas check example/agent-report.canvas.tsx --pre "node scripts/build-data
 |`--pre`|`check` and `generate`: shell command to run first (the data script); stops on failure|
 
 Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series, links).
-
-### Public demo (synthetic metrics)
-
-[`example/agent-report.canvas.tsx`](example/agent-report.canvas.tsx) loads entirely fictional deploy stats from [`example/data/`](example/data/) (JSON, TSV, CSV, YAML, JSONL).
-
-<p>
-  <img src="docs/report-p1.png" alt="Agent report — summary KPIs (synthetic)" width="32%" />
-  <img src="docs/report-p2.png" alt="Agent report — phase charts" width="32%" />
-  <img src="docs/report-p3.png" alt="Agent report — daily trends and outliers" width="32%" />
-</p>
-
-**Live SDK gallery:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) · [markdown](https://flesler.github.io/open-canvas/index.md) (`example/showcase.canvas.tsx`).
-
-**Repository social preview:** upload [`docs/social.png`](docs/social.png) under GitHub → Settings → Social preview (1280×640).
-
-## Install
-
-```bash
-npm install -g @flesler/open-canvas
-```
-
-PNG, PDF, and JPG use headless Chromium (installed on first `generate`).
 
 ## Library
 
@@ -108,13 +92,6 @@ Additional CLI commands:
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
 
 Theme in canvas code: `useHostTheme()` — same hook in Cursor and in export. Use `generate --theme` / `--brand` for a fixed light/dark or Cursor/Grok look in png/html/pdf.
-
-**Live example:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) · [markdown](https://flesler.github.io/open-canvas/index.md)
-
-<p>
-  <img src="docs/showcase-light.png" alt="Showcase (light)" width="49%" />
-  <img src="docs/showcase-dark.png" alt="Showcase (dark)" width="49%" />
-</p>
 
 ## License
 

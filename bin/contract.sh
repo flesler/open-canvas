@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SHIM_ROOT="${CURSOR_CANVAS_WEB_ROOT:-$ROOT/../cursor-canvas-web}"
-DEFAULT_FIXTURES="$ROOT/example/showcase.canvas.tsx $ROOT/example/agent-report.canvas.tsx"
+DEFAULT_FIXTURES="$ROOT/example/showcase.canvas.tsx"
 DEMO_CANVAS="$SHIM_ROOT/.cursor/canvases/demo.canvas.tsx"
 if [[ -f "$DEMO_CANVAS" ]]; then
   DEFAULT_FIXTURES="$DEFAULT_FIXTURES $DEMO_CANVAS"
