@@ -2,19 +2,19 @@ document.canvas.tsx · print layout 1280px wide · 3 PDF pages
 Links: +Y = px from page top · "text" → href · ⚠ = goes nowhere once exported
 
 PAGE 1 · 7 links
-  +103   "1 · Plan" → #plan
-  +103   "2 · Method" → #method
-  +103   "3 · Missing anchor" → #missing  ⚠ no element has this id: add id to the target or fix the href
-  +145   "#101" → https://github.com/acme/app/pull/101
-  +145   "#feedback" → https://slack.example/archives/C1/p1
-  +345   "“The oven queue is doing most of the damage.” · Bo Chen ↗" → https://slack.example/archives/C1/p2
-  +345   "“Fridays are the exception.” · Cy Diaz ↗" → https://slack.example/archives/C1/p3
+  +# "1 · Plan" → #plan
+  +# "2 · Method" → #method
+  +# "3 · Missing anchor" → #missing  ⚠ no element has this id: add id to the target or fix the href
+  +# "#101" → https://github.com/acme/app/pull/101
+  +# "#feedback" → https://slack.example/archives/C1/p1
+  +# "“The oven queue is doing most of the damage.” · Bo Chen ↗" → https://slack.example/archives/C1/p2
+  +# "“Fridays are the exception.” · Cy Diaz ↗" → https://slack.example/archives/C1/p3
 
 PAGE 2 · 3 links
-  +155   "#102" → https://github.com/acme/app/pull/102
-  +355   "#103" → https://github.com/acme/app/pull/103
-  +391   "#104" → https://github.com/acme/app/pull/104
+  +# "#102" → https://github.com/acme/app/pull/102
+  +# "#103" → https://github.com/acme/app/pull/103
+  +# "#104" → https://github.com/acme/app/pull/104
 
 PAGE 3 · 2 links
-  +365   "draft" → (none)  ⚠ no href: link it or drop the <a>
-  +365   "method notes" → docs/method.md  ⚠ relative path resolves nowhere in a PDF: use a full https:// URL
+  +# "draft" → (none)  ⚠ no href: link it or drop the <a>
+  +# "method notes" → docs/method.md  ⚠ relative path resolves nowhere in a PDF: use a full https:// URL

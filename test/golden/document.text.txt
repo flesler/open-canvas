@@ -1,7 +1,7 @@
 document.canvas.tsx · print layout 1280px wide · 3 PDF pages
 Text: visible text per page in reading order · table row = cells joined by | · stat = value — label · a · b = blocks side by side · [svg] = labels of hand-drawn SVG (chart axes skipped; the block view shows chart DATA)
 
-PAGE 1 · 492px tall (fully used)
+PAGE 1
   Findings · Mar 9, 2026 · Ann Lee (Kitchen)
   Half of the late orders start at the oven
   1 · Plan · 2 · Method · 3 · Missing anchor
@@ -16,7 +16,7 @@ PAGE 1 · 492px tall (fully used)
   Cy Diaz ↗
   Raised by Bo Chen ↗
 
-PAGE 2 · 580px tall (fully used)
+PAGE 2
   Part 1 · For reviewers
   Plan and open questions
   1 · Write the new schedule · done
@@ -32,11 +32,9 @@ PAGE 2 · 580px tall (fully used)
   1. Start with one store?
   2. Is the Friday menu right?
 
-PAGE 3 · 410px tall (fully used)
+PAGE 3
   How the numbers were made
   Weeks start on Monday.
   On time · Late
   [svg] 0% · 10% · Late 9.2% of 130 orders
   Sources: draft, method notes.
-
-PAGES · content is 410–580px per page. --min-height max makes every page 580px (+258px blank, 15% of the PDF); otherwise each page keeps its own height.
