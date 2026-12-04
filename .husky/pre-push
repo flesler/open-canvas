@@ -5,7 +5,7 @@ if ! command -v npm >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
   nvm use
 fi
 
-# Lighter than CI: pre-commit already ran lint:full + test:unit. verify + smoke run in GitHub Actions.
+# Lighter than CI: pre-commit already ran `npm run check`. Smoke and pack run in GitHub Actions / `npm run ci`.
 if ! npm run build:cli; then
   echo "pre-push: build:cli failed"
   exit 1
@@ -21,7 +21,7 @@ fi
 if [ -f node_modules/@flesler/cursor-canvas-web/.local-sync ] && [ "$SKIP_PUBLISHED_SHIM" != "1" ]; then
   echo "pre-push: local shim synced; rechecking with the published shim, as CI does"
   ok=0
-  npm ci --silent && npm run lint:full && npm test && ok=1
+  npm ci --silent && npm run check && ok=1
   .cursor/skills/shim-rollout/scripts/sync-local-shim.sh >/dev/null
   if [ "$ok" != "1" ]; then
     echo "pre-push: fails with the published shim, so CI will too"

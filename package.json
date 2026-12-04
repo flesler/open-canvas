@@ -35,6 +35,7 @@
     "lint:fix": "npm run lint -- --fix",
     "tsup": "tsup",
     "vitest": "VITE_CJS_IGNORE_WARNING=true vitest",
+    "check": "bin/parallel-run.sh lint:full test:unit",
     "test": "npm run test:types && npm run test:unit",
     "test:smoke": "bin/smoke.sh",
     "test:smoke:global": "bin/smoke.sh --global",
@@ -54,7 +55,8 @@
     "example:report-screenshot": "npm run build:cli && node dist/cli.js generate example/agent-report.canvas.tsx -f png --page all -o ../docs -n report --theme light --width 1280",
     "example:cursor": "npm run build:cli && node dist/cli.js generate example/showcase.canvas.tsx --formats cursor",
     "test:pack": "bash bin/check-npm-pack.sh",
-    "ci:local": "npm run build:cli && npm run lint:full && npm test && npm run test:pack && npm run test:contract && npm run test:smoke && npm run test:e2e",
+    "ci": "npm run build:cli && npm run check && npm run test:pack && npm run test:contract && npm run test:smoke",
+    "ci:local": "npm run ci && npm run test:e2e",
     "verify:lockfile": "npm ci",
     "agent:stop": "npm run -s lint:full:silent",
     "changelog": "auto-changelog --commit-limit 100 --hide-credit"

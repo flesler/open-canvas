@@ -17,9 +17,5 @@ jobs:
       - run: npm run check:lock
       - run: npm ci
       - run: npx playwright install chromium
-      - run: npm run build:cli
-      - run: npm run lint:full
-      - run: npm test
-      - run: npm run test:pack
+      - run: npm run ci
       - run: node dist/cli.js verify example/showcase.canvas.tsx
-      - run: npm run test:smoke

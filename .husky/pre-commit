@@ -39,8 +39,8 @@ case "$staged_files" in
     ;;
 esac
 
-# lint:full may rewrite working-tree files; re-stage everything that was going into this commit.
-if ! bin/parallel-run.sh lint:full test:unit; then
+# `check` = lint:full + test:unit (types once, in parallel with lint + vitest). Re-stage after lint:fix.
+if ! npm run check; then
   echo "Checks failed; aborting commit."
   exit 1
 fi
