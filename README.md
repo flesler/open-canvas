@@ -2,8 +2,6 @@
 
 **Charts, tables, and structured visuals agents can one-shot** — from a single `.canvas.tsx` file to HTML, PNG, PDF, JPG, or an IDE-ready canvas. Same `cursor/canvas` primitives as Cursor Canvas; **no Cursor app required** to build or export.
 
-Web rendering uses the Mantine shim: **[cursor-canvas-web](https://github.com/flesler/cursor-canvas-web)** (`@flesler/cursor-canvas-web` on npm).
-
 **Live:** [light](https://flesler.github.io/open-canvas/) · [dark](https://flesler.github.io/open-canvas/dark.html) · [markdown](https://flesler.github.io/open-canvas/index.md) — [`example/showcase.canvas.tsx`](example/showcase.canvas.tsx)
 
 <p>
@@ -91,6 +89,8 @@ Additional CLI commands:
 |`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
 
 Theme in canvas code: `useHostTheme()` — same hook in Cursor and in export. Use `generate --theme` / `--brand` for a fixed light/dark or Cursor/Grok look in png/html/pdf.
+
+Web rendering uses the Mantine shim: **[cursor-canvas-web](https://github.com/flesler/cursor-canvas-web)** (`@flesler/cursor-canvas-web` on npm).
 
 ## License
 
