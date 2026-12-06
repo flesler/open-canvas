@@ -29,7 +29,8 @@ export default defineConfig({
     environment: 'node',
     // E2E=1 runs the slow render suites (`npm run test:e2e`) instead of the unit tests.
     include: process.env.E2E === '1' ? ['src/**/*.e2e.ts'] : ['src/**/*.test.ts', 'bin/**/*.test.ts'],
-    testTimeout: process.env.E2E === '1' ? 120_000 : undefined,
+    // Typecheck-heavy unit tests (fix/plan, lint) can exceed 5s when vitest threads contend (CI).
+    testTimeout: process.env.E2E === '1' ? 120_000 : 15_000,
     maxConcurrency: process.env.E2E === '1' ? 8 : undefined,
     globalSetup: process.env.E2E === '1' ? ['src/test/e2eGlobalSetup.ts'] : undefined,
     exclude: ['node_modules', 'dist', 'src/test/**'],
