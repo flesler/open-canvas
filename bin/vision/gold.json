@@ -1,0 +1,32 @@
+{
+  "seed": 42,
+  "model": "Qwen3.5-9B-UD-Q4_K_XL",
+  "prompt": "Describe this canvas image. Quote visible headings, numbers, and labels exactly. Then say whether anything looks clipped, overlapping, or unreadable. If the crop looks fine, say so in one sentence.",
+  "crops": [
+    {
+      "id": "intro",
+      "selector": "#section-intro",
+      "must": ["Cursor Canvas SDK showcase", "cursor/canvas"]
+    },
+    {
+      "id": "stats",
+      "selector": "#section-stats",
+      "must": ["35", "Components", "3", "Hooks", "1", "Source of truth"]
+    },
+    {
+      "id": "charts",
+      "selector": "#section-charts",
+      "must": ["Latency (ms)", "Requests by source", "Passing", "IDE", "91"]
+    },
+    {
+      "id": "diff",
+      "selector": "#section-diff",
+      "must": ["Diff"]
+    },
+    {
+      "id": "page1",
+      "page": 1,
+      "must": ["Cursor Canvas SDK showcase", "How it works"]
+    }
+  ]
+}
