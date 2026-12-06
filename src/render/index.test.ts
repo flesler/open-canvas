@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { chromium } from 'playwright'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Browser } from 'playwright'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { sharedBrowser } from './chromiumSession.js'
 import { forTests } from './index.js'
 import { CHART_PROBE, outlineEval } from './outlineEval.js'
 
@@ -32,17 +33,13 @@ function pdfPageMediaBoxHeights(buf: Buffer): number[] {
   return heights
 }
 
+let browser: Browser
+
+beforeAll(async () => {
+  browser = await sharedBrowser()
+})
+
 describe('writePdf', () => {
-  let browser: Awaited<ReturnType<typeof chromium.launch>>
-
-  beforeAll(async () => {
-    browser = await chromium.launch()
-  })
-
-  afterAll(async () => {
-    await browser?.close()
-  })
-
   it('fits a 100vh root with padding on one page', async () => {
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
     await page.setContent(`
@@ -286,16 +283,6 @@ describe('writePdf', () => {
 })
 
 describe('isolateSelectors', () => {
-  let browser: Awaited<ReturnType<typeof chromium.launch>>
-
-  beforeAll(async () => {
-    browser = await chromium.launch()
-  })
-
-  afterAll(async () => {
-    await browser?.close()
-  })
-
   it('leaves only the matched subtree on body', async () => {
     const page = await browser.newPage()
     await page.setContent(`
@@ -367,16 +354,6 @@ describe('isolateSelectors', () => {
 })
 
 describe('narrow', () => {
-  let browser: Awaited<ReturnType<typeof chromium.launch>>
-
-  beforeAll(async () => {
-    browser = await chromium.launch()
-  })
-
-  afterAll(async () => {
-    await browser?.close()
-  })
-
   const threePages = `
     <body>
       <div id="root">
@@ -452,15 +429,6 @@ describe('narrow', () => {
 })
 
 describe('outlineEval charts', () => {
-  let browser: Awaited<ReturnType<typeof chromium.launch>>
-
-  beforeAll(async () => {
-    browser = await chromium.launch()
-  })
-
-  afterAll(async () => {
-    await browser?.close()
-  })
 
   it('maps probed chart props to their node, page, and nearest heading', async () => {
     const page = await browser.newPage()
@@ -645,16 +613,6 @@ describe('outlineEval charts', () => {
 })
 
 describe('outlineEval text', () => {
-  let browser: Awaited<ReturnType<typeof chromium.launch>>
-
-  beforeAll(async () => {
-    browser = await chromium.launch()
-  })
-
-  afterAll(async () => {
-    await browser?.close()
-  })
-
   it('lists visible text per page in reading order with rows, stats, and legends on one line', async () => {
     const page = await browser.newPage()
     await page.setContent(`

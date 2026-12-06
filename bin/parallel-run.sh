@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run npm scripts in parallel (independent gates only).
-# Hooks / CI use `npm run check` (lint:full + test:unit). Full release gate: `npm run ci:local` (adds e2e).
+# Hooks / CI use `npm run check` (lint:full + test:unit in parallel). Full release gate: `npm run ci:local` (adds e2e).
 #
 #   bin/parallel-run.sh test:types:src test:types:bin lint:fix
 #   bin/parallel-run.sh --silent lint:fix build test:unit

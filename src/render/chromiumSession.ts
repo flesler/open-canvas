@@ -29,6 +29,11 @@ export async function withChromiumPage<T>(
   }
 }
 
+/** One browser per process; vitest and CLI measurement share it. */
+export async function sharedBrowser(launch?: LaunchOptions): Promise<Browser> {
+  return browser(launch)
+}
+
 export async function closeChromiumSession(): Promise<void> {
   if (!shared) {
     return

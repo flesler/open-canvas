@@ -19,6 +19,6 @@ We run `npx playwright install chromium` in [`.github/workflows/ci.yml`](../.git
 
 **Local dev / agents:** Vitest `setupFiles` calls `ensureChromium()` (same helper as `generate`), so `npm run check` / `ci:local` do not need a manual `playwright install` on a fresh clone. GitHub Actions still runs `playwright install chromium` explicitly.
 
-**npm scripts:** `check` (pre-commit: types + lint + unit, each once), `ci` (GitHub Actions + pre-release: build, check, pack, contract, smoke), `ci:local` (`ci` + e2e). Vitest’s `Duration … tests …` line sums per-test times across parallel workers, not wall-clock.
+**npm scripts:** `check` (pre-commit: `lint:full` ∥ `test:unit`, types once), `ci` (GitHub Actions + pre-release: build, check, pack, contract, smoke), `ci:local` (`ci` + e2e). Vitest’s `Duration … tests …` line sums per-test times across parallel workers, not wall-clock.
 
 **Alternatives we keep instead:** optional future lean-up: fold selector coverage into smoke and drop browser unit tests — still one install, not a second cache strategy.

@@ -153,12 +153,24 @@ run_examples_check() {
   local -a OC=("$@")
 
   echo "== smoke ($label): full check of every example =="
-  local out canvas
+  local out canvas stem failed=0 pid pids=()
   out="$(mktemp -d /tmp/open-canvas-smoke-examples-XXXXXX)"
   for canvas in "$ROOT"/example/*.canvas.tsx; do
-    "${OC[@]}" check "$canvas" -o "$out"
+    stem="$(basename "$canvas" .canvas.tsx)"
+    mkdir -p "$out/$stem"
+  done
+  for canvas in "$ROOT"/example/*.canvas.tsx; do
+    stem="$(basename "$canvas" .canvas.tsx)"
+    "${OC[@]}" check "$canvas" -o "$out/$stem" &
+    pids+=($!)
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
   done
   rm -rf "$out"
+  if [[ "$failed" != 0 ]]; then
+    exit 1
+  fi
 }
 
 run_local_dist() {
