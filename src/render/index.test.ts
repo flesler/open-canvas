@@ -1,11 +1,15 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import type { Browser } from 'playwright'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { pathInPkg } from '../util/paths.js'
 import { sharedBrowser } from './chromiumSession.js'
 import { forTests } from './index.js'
-import { CHART_PROBE, outlineEval } from './outlineEval.js'
+import { CHART_PROBE, contrastEval, outlineEval } from './outlineEval.js'
+
+const require = createRequire(pathInPkg('package.json'))
 
 const { isolatePageEval, isolateSelectors, narrow, watchPage, writePdf } = forTests
 
@@ -489,6 +493,52 @@ describe('outlineEval charts', () => {
         series: [{ name: '', count: 2, min: 4, max: 4, nulls: 0, nans: 0, undefs: 0, others: 1, otherSample: '"6"' }],
       },
     ])
+    await page.close()
+  })
+
+  it('reports no contrast when axe is not loaded', async () => {
+    const page = await browser.newPage()
+    await page.setContent('<div id="root"><p style="color:#777777;background:#fff">Muted label</p></div>')
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    expect(await page.evaluate(contrastEval, { bounds: [0, height], pageTopPadPx: 0, smallTextPx: 8 })).toEqual([])
+    await page.close()
+  })
+
+  it('flags solid text under WCAG AA and skips small, large, ellipsis, gradient, and chart-mark text', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body style="margin:0;background:#fff">
+        <div id="root">
+          <p style="color:#111111;background:#fff">Readable title</p>
+          <p style="color:#777777;background:#fff">Muted label</p>
+          <p style="color:rgba(20, 20, 20, 0.54);background:#fff">Tertiary caption</p>
+          <p style="color:rgba(240, 240, 240, 0.36);background:#181818">Dark quaternary</p>
+          <p style="color:#ffffff;background:#8eb4f0">White on tint</p>
+          <a style="color:#3685bf" href="https://example.com">Brand link</a>
+          <p style="color:#777777;background:#fff;font-size:20px;font-weight:700">Bold muted</p>
+          <p style="color:#777777;background:#fff;font-size:6px">Tiny muted</p>
+          <p style="color:#777777;background:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:48px">Ellipsis label that is cut</p>
+          <p style="color:#777777;background-image:linear-gradient(#fff,#eee)">Faded wash</p>
+          <svg width="220" height="40" style="background:#fff">
+            <text x="4" y="24" fill="#111111" font-size="16">Clear svg</text>
+            <text x="100" y="24" fill="#777777" font-size="16">Dim svg</text>
+          </svg>
+          <div data-oc-chart="bars">
+            <svg width="200" height="40" style="background:#fff">
+              <rect x="0" y="0" width="90" height="40" fill="#111111"/>
+              <text x="8" y="24" fill="#777777" font-size="16">On bar</text>
+            </svg>
+          </div>
+        </div>
+      </body>
+    `)
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const contrast = await page.evaluate(contrastEval, { bounds: [0, height], pageTopPadPx: 0, smallTextPx: 8 })
+    expect(contrast.map(c => c.text).sort()).toEqual(['Dim svg', 'Muted label', 'White on tint'])
+    const muted = contrast.find(c => c.text === 'Muted label')
+    expect(muted).toMatchObject({ fg: '#777777', bg: '#ffffff', need: '4.5:1', literal: '#777777' })
+    expect(muted && muted.ratio).toBeLessThan(4.5)
     await page.close()
   })
 

@@ -1,12 +1,16 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { ConsoleMessage, Page } from 'playwright'
+import { pathInPkg } from '../util/paths.js'
 import { withChromiumPage } from './chromiumSession.js'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
 import { markdownEval, renderMarkdown } from './markdown.js'
-import { CHART_PROBE, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
+import { CHART_PROBE, contrastEval, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
+
+const require = createRequire(pathInPkg('package.json'))
 
 /** Narrows what gets measured or exported: PDF page first, then selectors within it. */
 export type Narrowing = {
@@ -38,7 +42,7 @@ export type RenderFormats = {
   md?: boolean
 }
 
-export type { CanvasOutline, ChartData, MinFont, OutlineNode, SeriesStats, TextChecks, TextLine, LinkInfo } from './outlineEval.js'
+export type { CanvasOutline, ChartData, ContrastHit, MinFont, OutlineNode, SeriesStats, TextChecks, TextLine, LinkInfo } from './outlineEval.js'
 export { SMALL_TEXT_PX } from './outlineEval.js'
 
 export type StagedMeasureInput = Narrowing & {
@@ -78,6 +82,12 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
       chartProbe: CHART_PROBE,
       withText: input.withText,
     })
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+    const contrast = await page.evaluate(contrastEval, {
+      bounds: layout.bounds,
+      pageTopPadPx: layout.pageTopPadPx,
+      smallTextPx: SMALL_TEXT_PX,
+    })
     return {
       widthPx,
       scrollHeight: layout.scrollHeight,
@@ -85,6 +95,7 @@ export async function measureStagedExport(input: StagedMeasureInput): Promise<St
       pageHeightsPx: layout.pageHeightsPx,
       contentHeightsPx: layout.segmentHeightsPx,
       ...measured,
+      contrast,
       console: await watch.console(),
     }
   })

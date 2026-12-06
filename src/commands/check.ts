@@ -17,7 +17,7 @@ import { typecheckCanvas } from '../typecheck/typecheck.js'
 import outlineCommand, { OUTLINE_VIEW_ONLY } from './outline.js'
 
 const checkInput = outlineCommand.input.omit(OUTLINE_VIEW_ONLY).extend({
-  fast: z.boolean().default(false).describe('typecheck and LINT only, no render (no TEXT, DATA, SIZE, CONSOLE or TEXT CHANGES)'),
+  fast: z.boolean().default(false).describe('typecheck and LINT only, no render (no TEXT, CONTRAST, DATA, SIZE, CONSOLE or TEXT CHANGES)'),
   warns: z.boolean().default(true).describe('print warnings; --no-warns prints errors only and counts warnings in the verdict'),
 })
 
@@ -29,7 +29,7 @@ export const forTests = { textChangeLines }
 
 export default defineCommand({
   meta: {
-    description: 'Is it right? Typecheck + LINT, then render and report TEXT, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.check.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
+    description: 'Is it right? Typecheck + LINT, then render and report TEXT, CONTRAST, DATA, SIZE and CONSOLE problems and TEXT CHANGES since the last check (snapshot in <out>/<stem>.check.txt); prints only problems and changes, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
   },
   input: checkInput,
   run: executeCheck,

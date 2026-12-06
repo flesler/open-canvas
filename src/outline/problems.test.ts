@@ -1,6 +1,9 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { ChartData, OutlineNode, SeriesStats, StagedOutline } from '../render/index.js'
-import { renderProblems } from './problems.js'
+import type { ChartData, ContrastHit, OutlineNode, SeriesStats, StagedOutline } from '../render/index.js'
+import { contrastIgnored, renderProblems } from './problems.js'
 
 const size = { htmlBytes: 900_000, data: [] }
 
@@ -29,7 +32,7 @@ const chart = (partial: Partial<ChartData>): ChartData => ({ page: 1, y: 40, x: 
 describe('renderProblems', () => {
   it('counts nothing for a clean render', () => {
     const p = renderProblems(measured({ charts: [chart({})] }), { size })
-    expect([p.text.errors, p.small.warnings, p.data.warnings, p.size.warnings, p.console.errors, p.console.warnings]).toEqual([0, 0, 0, 0, 0, 0])
+    expect([p.text.errors, p.small.warnings, p.contrast.warnings, p.data.warnings, p.size.warnings, p.console.errors, p.console.warnings]).toEqual([0, 0, 0, 0, 0, 0, 0])
   })
 
   it('lists text problems with page and position', () => {
@@ -49,6 +52,38 @@ describe('renderProblems', () => {
     expect(out).toContain('… 2 more overlaps')
     expect(out).toContain('"0.41 GB" cut off by 6px')
     expect(out).toContain('div "Long" 265px wider than its box (clipped)')
+  })
+
+  it('warns on low contrast, collapses identical hits, and drops an ignored source line', () => {
+    const hit = (partial: Partial<ContrastHit>): ContrastHit => ({ page: 1, y: 12, text: 'Muted', fg: '#777777', bg: '#ffffff', ratio: 4.48, need: '4.5:1', ...partial })
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-contrast-'))
+    const file = path.join(dir, 'x.canvas.tsx')
+    fs.writeFileSync(file, '{/* open-canvas-ignore */}\n<p>Muted</p>\n')
+    const { contrast, text } = renderProblems(measured({
+      contrast: [
+        hit({}),
+        hit({ y: 40 }),
+        hit({ y: 80, text: 'Dim', literal: '#777777', src: 'x.canvas.tsx:4:3' }),
+        hit({ y: 90, text: 'Skip', src: `${file}:2:1` }),
+        hit({ y: 100, text: 'Keep', src: '/tmp/does-not-exist-oc.tsx:1:1' }),
+      ],
+    }), { size })
+    expect(text.errors).toBe(0)
+    expect(contrast).toEqual({
+      lines: [
+        'CONTRAST · 3 warnings',
+        '\tpage 1 +12\t"Muted" ×2 #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
+        '\tpage 1 +80\t"Dim" (x.canvas.tsx:4:3) #777777 → #ffffff is 4.48:1 → change #777777 to reach 4.5:1',
+        '\tpage 1 +100\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
+      ],
+      warnings: 3,
+    })
+  })
+
+  it('honors open-canvas-ignore on the contrast source line or the line above', () => {
+    expect(contrastIgnored('color\n// open-canvas-ignore\n', 1)).toBe(false)
+    expect(contrastIgnored('// open-canvas-ignore\n<p/>', 2)).toBe(true)
+    expect(contrastIgnored('<p/> {/* open-canvas-ignore */}', 1)).toBe(true)
   })
 
   it('warns on text under 8px with the one fontSize that clears every small label', () => {

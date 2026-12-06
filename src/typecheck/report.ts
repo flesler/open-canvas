@@ -18,7 +18,7 @@ export type CheckReport = {
 
 /**
  * Errors: type errors, render failure, TEXT problems, console errors.
- * Warnings: LINT, SMALL TEXT, DATA ⚠, SIZE ⚠, console warnings, LINKS; `warns: false` counts them without printing.
+ * Warnings: LINT, SMALL TEXT, CONTRAST, DATA ⚠, SIZE ⚠, console warnings, LINKS; `warns: false` counts them without printing.
  * TEXT CHANGES and PROSE NUMBERS (only after the data files changed) are information.
  */
 export function formatCheck(report: CheckReport, { warns = true }: { warns?: boolean } = {}): CheckResult {
@@ -36,14 +36,17 @@ export function formatCheck(report: CheckReport, { warns = true }: { warns?: boo
     errors += 1
     blocks.push([`RENDER · failed: ${render.failed}`])
   } else if (render) {
-    const { text, small, data, size, console: logs, links } = render.problems
+    const { text, small, contrast, data, size, console: logs, links } = render.problems
     errors += text.errors + logs.errors
-    warnings += small.warnings + data.warnings + size.warnings + logs.warnings + links.warnings
+    warnings += small.warnings + contrast.warnings + data.warnings + size.warnings + logs.warnings + links.warnings
     if (text.errors) {
       blocks.push(text.lines)
     }
     if (warns && small.warnings) {
       blocks.push(small.lines)
+    }
+    if (warns && contrast.warnings) {
+      blocks.push(contrast.lines)
     }
     if (warns && data.warnings) {
       blocks.push(data.lines)

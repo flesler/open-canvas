@@ -17,6 +17,7 @@ const clean: RenderProblems = {
   size: { lines: ['SIZE · 1 MB'], warnings: 0 },
   console: { lines: ['CONSOLE · 0'], errors: 0, warnings: 0 },
   links: { lines: ['LINKS · 0 warnings'], warnings: 0 },
+  contrast: { lines: ['CONTRAST · 0 warnings'], warnings: 0 },
 }
 
 const exampleCanvas = pathInPkg('example', 'showcase.canvas.tsx')
@@ -74,6 +75,21 @@ describe('check', () => {
     expect(result.text).toContain('\tbad chart\n\t\t⚠ all zeros')
     expect(result.text).toContain('⚠ data is over half the HTML')
     expect(result.text).not.toContain('TEXT · none')
+  })
+
+  it('counts CONTRAST as a warning', () => {
+    const result = formatCheck({
+      typeErrors: [],
+      lint: [],
+      render: {
+        problems: {
+          ...clean,
+          contrast: { lines: ['CONTRAST · 1 warning', '\tpage 1 +12\t"Muted" #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1'], warnings: 1 },
+        },
+      },
+    })
+    expect(result).toMatchObject({ errors: 0, warnings: 1 })
+    expect(result.text).toBe('CONTRAST · 1 warning\n\tpage 1 +12\t"Muted" #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1\n\nOK · 1 warning')
   })
 
   it('counts dead LINKS as warnings and shows PROSE NUMBERS as information', () => {

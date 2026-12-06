@@ -97,6 +97,20 @@ export type TextLine = { page: number; text: string }
  */
 export type LinkInfo = { page: number; y: number; text: string; href: string; problem?: 'empty' | 'javascript' | 'anchor' | 'relative' }
 
+/** Painted text under WCAG AA. `need` is `4.5:1` or `3:1` (large text). `literal` is an inline color or fill. */
+export type ContrastHit = {
+  page: number;
+  y: number;
+  text: string;
+  fg: string;
+  bg: string;
+  ratio: number;
+  need: string;
+  literal?: string;
+  /** `file:line:col` from `data-oc-src` on the nearest tagged chart or svg. */
+  src?: string
+}
+
 export type CanvasOutline = {
   widthPx: number;
   scrollHeight: number;
@@ -110,7 +124,9 @@ export type CanvasOutline = {
   charts?: ChartData[];
   /** Visible text per page; present when requested. */
   textLines?: TextLine[];
-  links?: LinkInfo[]
+  links?: LinkInfo[];
+  /** Low-contrast text. Absent when contrast was not measured (axe not injected). */
+  contrast?: ContrastHit[]
 }
 
 /** SVG text painted smaller than this is reported as hard to read. */
@@ -950,4 +966,337 @@ export function outlineEval(opts: {
     const needPx = values && dy >= 2 && dy < labelH ? Math.ceil((height + plot * (labelH / dy - 1)) / 10) * 10 : undefined
     return { chart: name, ...withSrc(chartSource(host)), ...(values ? { values } : {}), ...(needPx ? { needPx } : {}) }
   }
+}
+
+/**
+ * Runs in the page (Playwright `evaluate`) after axe-core is injected.
+ * HTML text is axe's `color-contrast` violations only. SVG `<text>` is measured here when its
+ * fill and an ancestor background are both solid. Skipped: text under `smallTextPx` (SMALL TEXT),
+ * ellipsis, gradients, images, SVG text inside a chart, and the SDK's own colors on the page
+ * surface (text ramp, stat tones, links, buttons). A tinted background still counts.
+ * Must stay self-contained: no imports or outer references at runtime.
+ */
+export async function contrastEval(opts: {
+  bounds: number[];
+  pageTopPadPx: number;
+  smallTextPx: number
+}): Promise<ContrastHit[]> {
+  const { bounds, pageTopPadPx, smallTextPx } = opts
+  const HITS_MAX = 200
+  const host = document.getElementById('root') ?? document.body
+  const hits: ContrastHit[] = []
+  const seen = new Set<Element>()
+
+  const pageIndex = (docTop: number): number => {
+    const last = bounds.length - 2
+    for (let i = 0; i <= last; i++) {
+      if (docTop >= bounds[i] && (i === last || docTop < bounds[i + 1])) {
+        return i
+      }
+    }
+    return Math.max(0, last)
+  }
+  const place = (r: DOMRect) => {
+    const top = r.top + window.scrollY
+    const i = pageIndex(top)
+    return { page: i + 1, y: Math.max(0, Math.round(top - bounds[i] + (i > 0 ? pageTopPadPx : 0))) }
+  }
+  const clean = (s: string): string => {
+    const t = s.replace(/\s*\n\s*/g, ' · ').replace(/\s+/g, ' ').trim()
+    return t.length > 40 ? `${t.slice(0, 39)}…` : t
+  }
+
+  type Rgb = [number, number, number, number]
+  const parseRgb = (color: string): Rgb | undefined => {
+    const m = color.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:(?:[,\s/]+)([\d.]+%?))?\s*\)/i)
+    if (!m) {
+      return undefined
+    }
+    const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4])
+    return [parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]), a]
+  }
+  const hex = (rgb: Rgb): string => `#${rgb.slice(0, 3).map(n => Math.round(n).toString(16).padStart(2, '0')).join('')}`
+  const asHex = (color: string): string | undefined => {
+    const t = color.trim()
+    if (/^#[0-9a-f]{6}$/i.test(t)) {
+      return t.toLowerCase()
+    }
+    if (/^#[0-9a-f]{3}$/i.test(t)) {
+      return `#${[...t.slice(1)].map(c => c + c).join('')}`.toLowerCase()
+    }
+    const rgb = parseRgb(t)
+    return rgb ? hex(rgb) : undefined
+  }
+  const channel = (c: number): number => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = (rgb: Rgb): number => 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+  const ratioOf = (fg: string, bg: string): number => {
+    const a = parseRgb(`rgb(${parseInt(fg.slice(1, 3), 16)}, ${parseInt(fg.slice(3, 5), 16)}, ${parseInt(fg.slice(5, 7), 16)})`)
+    const b = parseRgb(`rgb(${parseInt(bg.slice(1, 3), 16)}, ${parseInt(bg.slice(3, 5), 16)}, ${parseInt(bg.slice(5, 7), 16)})`)
+    if (!a || !b) {
+      return 1
+    }
+    const hi = Math.max(luminance(a), luminance(b))
+    const lo = Math.min(luminance(a), luminance(b))
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  const hiddenDeep = (el: Element): boolean => {
+    let n: Element | null = el
+    while (n) {
+      const s = getComputedStyle(n)
+      if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') {
+        return true
+      }
+      n = n.parentElement
+    }
+    return false
+  }
+  const ellipsis = (el: Element): boolean => {
+    let n: Element | null = el
+    while (n) {
+      const s = getComputedStyle(n)
+      const ox = s.overflowX
+      if (s.textOverflow === 'ellipsis' && ox !== 'visible' && ox !== 'auto' && ox !== 'scroll') {
+        return true
+      }
+      n = n.parentElement
+    }
+    return false
+  }
+  const imageBackground = (el: Element): boolean => {
+    let n: Element | null = el
+    while (n) {
+      const img = getComputedStyle(n).backgroundImage
+      if (img && img !== 'none') {
+        return true
+      }
+      n = n.parentElement
+    }
+    return false
+  }
+  const paintedPx = (el: Element): number => {
+    const px = parseFloat(getComputedStyle(el).fontSize)
+    if (!px) {
+      return 0
+    }
+    const svg = el instanceof SVGElement ? el.ownerSVGElement : null
+    const vb = svg?.viewBox?.baseVal
+    const drawn = svg?.getBoundingClientRect().width ?? 0
+    const scale = vb && vb.width > 0 && drawn > 0 ? drawn / vb.width : 1
+    return px * scale
+  }
+  const solidFill = (el: Element): string | undefined => {
+    const fill = getComputedStyle(el).fill
+    if (!fill || fill === 'none' || fill.startsWith('url')) {
+      return undefined
+    }
+    const rgb = parseRgb(fill)
+    return rgb && rgb[3] >= 0.99 ? hex(rgb) : undefined
+  }
+  /** First opaque CSS background. A gradient or image on the way up is not a solid color. */
+  const solidBackground = (el: Element): string | undefined => {
+    let n: Element | null = el
+    while (n) {
+      const s = getComputedStyle(n)
+      if (s.backgroundImage && s.backgroundImage !== 'none') {
+        return undefined
+      }
+      const bg = parseRgb(s.backgroundColor)
+      if (bg && bg[3] >= 0.99) {
+        return hex(bg)
+      }
+      if (bg && bg[3] > 0.02) {
+        return undefined
+      }
+      n = n.parentElement
+    }
+    return undefined
+  }
+  const literalColor = (el: Element): string | undefined => {
+    const styled = (el.getAttribute('style') || '').match(/(?:^|;)\s*(?:color|fill)\s*:\s*([^;]+)/i)?.[1]?.trim()
+    if (styled && /^(#|rgb|hsl)/i.test(styled)) {
+      return styled
+    }
+    for (const attr of ['fill', 'color']) {
+      const v = el.getAttribute(attr)
+      if (v && /^(#|rgb|hsl)/i.test(v)) {
+        return v
+      }
+    }
+    return undefined
+  }
+  const srcOf = (el: Element): string | undefined => el.closest('[data-oc-src]')?.getAttribute('data-oc-src') || undefined
+  const snippet = (el: Element): string => {
+    const raw = el instanceof HTMLElement ? el.innerText : el.textContent || ''
+    return clean(raw)
+  }
+  const chartSvg = (el: Element): boolean => !!el.closest('svg') && !!el.closest('[data-oc-chart], .recharts-wrapper')
+  // Stat / diff tones from the shim (`toneHex`). On the page surface they are the design.
+  const TONE = new Set(['#1f8a65', '#cf2d56', '#e8a33d', '#2e79b5', '#8888a8', '#5a6cc0'])
+  const neutralSurface = (hexColor: string): boolean => {
+    const n = parseInt(hexColor.slice(1), 16)
+    const r = (n >> 16) & 255
+    const g = (n >> 8) & 255
+    const b = n & 255
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b)
+    const light = (r + g + b) / 3
+    return chroma <= 12 && (light >= 236 || light <= 28)
+  }
+  /** `theme.text.*` is a near-black or near-white at an alpha. That ramp is the caption scale. */
+  const rampColor = (color: string): boolean => {
+    const rgb = color.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i)
+    if (rgb) {
+      const r = parseFloat(rgb[1])
+      const g = parseFloat(rgb[2])
+      const b = parseFloat(rgb[3])
+      const a = rgb[4] === undefined ? 1 : parseFloat(rgb[4])
+      const light = (r + g + b) / 3
+      return a < 0.99 && Math.max(r, g, b) - Math.min(r, g, b) <= 12 && (light >= 230 || light <= 30)
+    }
+    const hex8 = color.match(/^#([0-9a-f]{8})$/i)
+    if (!hex8) {
+      return false
+    }
+    const n = parseInt(hex8[1], 16)
+    const r = (n >> 24) & 255
+    const g = (n >> 16) & 255
+    const b = (n >> 8) & 255
+    const a = n & 255
+    const light = (r + g + b) / 3
+    return a < 255 && Math.max(r, g, b) - Math.min(r, g, b) <= 12 && (light >= 230 || light <= 30)
+  }
+  const themeRamp = (el: Element): boolean => {
+    let n: Element | null = el
+    while (n) {
+      const m = (n.getAttribute('style') || '').match(/(?:^|;)\s*color\s*:\s*([^;]+)/i)
+      if (m) {
+        return rampColor(m[1].trim())
+      }
+      n = n.parentElement
+    }
+    return false
+  }
+  const designed = (el: Element, fg: string, bg: string): boolean => {
+    if (el.closest('a, button')) {
+      return true
+    }
+    return neutralSurface(bg) && (themeRamp(el) || TONE.has(fg))
+  }
+  const push = (el: Element, fg: string, bg: string, ratio: number, need: string) => {
+    if (hits.length >= HITS_MAX) {
+      return
+    }
+    const rect = el.getBoundingClientRect()
+    if (rect.width < 1 || rect.height < 1) {
+      return
+    }
+    const text = snippet(el)
+    if (!text) {
+      return
+    }
+    const literal = literalColor(el)
+    const src = srcOf(el)
+    hits.push({
+      ...place(rect),
+      text,
+      fg,
+      bg,
+      ratio,
+      need,
+      ...(literal ? { literal } : {}),
+      ...(src ? { src } : {}),
+    })
+  }
+  const fromTarget = (target: unknown): Element | null => {
+    const last = Array.isArray(target) ? target[target.length - 1] : target
+    const sel = Array.isArray(last) ? last[last.length - 1] : last
+    if (typeof sel !== 'string') {
+      return null
+    }
+    try {
+      return document.querySelector(sel)
+    } catch {
+      return null
+    }
+  }
+
+  type AxeData = { fgColor?: string; bgColor?: string; contrastRatio?: number; expectedContrastRatio?: string }
+  type AxeNode = {
+    element?: Element;
+    target?: unknown;
+    any?: Array<{ data?: AxeData }>;
+    all?: Array<{ data?: AxeData }>;
+    none?: Array<{ data?: AxeData }>
+  }
+  const axe = (window as unknown as {
+    axe?: { run: (ctx: Element, options: unknown) => Promise<{ violations?: Array<{ nodes?: AxeNode[] }> }> }
+  }).axe
+  if (axe) {
+    const result = await axe.run(host, {
+      runOnly: ['color-contrast'],
+      resultTypes: ['violations'],
+      elementRef: true,
+    })
+    for (const node of result.violations?.flatMap(v => v.nodes ?? []) ?? []) {
+      const el = node.element ?? fromTarget(node.target)
+      if (!el || seen.has(el)) {
+        continue
+      }
+      seen.add(el)
+      if (hiddenDeep(el) || ellipsis(el) || imageBackground(el) || paintedPx(el) < smallTextPx || chartSvg(el)) {
+        continue
+      }
+      if (el.closest('svg') && (!solidFill(el) || !solidBackground(el))) {
+        continue
+      }
+      const data = [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])].find(c => c.data?.fgColor && c.data.bgColor)?.data
+      if (!data?.fgColor || !data.bgColor || typeof data.contrastRatio !== 'number') {
+        continue
+      }
+      const fg = asHex(data.fgColor)
+      const bg = asHex(data.bgColor)
+      if (!fg || !bg || designed(el, fg, bg)) {
+        continue
+      }
+      push(el, fg, bg, data.contrastRatio, data.expectedContrastRatio || '4.5:1')
+    }
+  }
+
+  for (const t of host.querySelectorAll('svg text')) {
+    if (seen.has(t) || hits.length >= HITS_MAX || chartSvg(t) || hiddenDeep(t) || ellipsis(t) || paintedPx(t) < smallTextPx) {
+      continue
+    }
+    const fg = solidFill(t)
+    const bg = solidBackground(t)
+    if (!fg || !bg || imageBackground(t)) {
+      continue
+    }
+    let n: Element | null = t
+    let faded = false
+    while (n) {
+      if (parseFloat(getComputedStyle(n).opacity) < 0.99) {
+        faded = true
+        break
+      }
+      n = n.parentElement
+    }
+    if (faded) {
+      continue
+    }
+    const px = paintedPx(t)
+    const w = getComputedStyle(t).fontWeight
+    const weight = w === 'bold' ? 700 : parseInt(w, 10) || 400
+    const large = px >= 24 || (weight >= 700 && px >= 18.66)
+    const needN = large ? 3 : 4.5
+    const ratio = Math.floor(ratioOf(fg, bg) * 100) / 100
+    if (ratio > needN || designed(t, fg, bg)) {
+      continue
+    }
+    seen.add(t)
+    push(t, fg, bg, ratio, large ? '3:1' : '4.5:1')
+  }
+  return hits
 }

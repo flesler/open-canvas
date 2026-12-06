@@ -9,7 +9,7 @@ One surface per session. The win is a later agent reading fewer bytes, or fixing
 
 ## Bar
 
-A finished canvas at export width (1280): `check` prints `OK` and nothing else. A problem line names the edit and the number (`fontSize ≥ 12.5`). Each outline `PAGE` is one story; heights stay within ~1.5×; the `PAGES` hint is the move. Markdown follows [md.md](../../../src/vendor/skill-bundle/references/md.md): the stand-in for the PNG. Open a PNG only for color, overlap, or a picture the file cannot hold, and only `--page N` (a full-height image gets downscaled when read).
+A finished canvas at export width (1280): `check` prints `OK` and nothing else. A problem line names the edit and the number (`fontSize ≥ 12.5`). Each outline `PAGE` is one story; heights stay within ~1.5×; the `PAGES` hint is the move. Markdown follows [md.md](../../../src/vendor/skill-bundle/references/md.md): the stand-in for the PNG. Open a PNG only for two series that look the same, overlap, or a picture the file cannot hold, and only `--page N` (a full-height image gets downscaled when read).
 
 Warnings stay warnings (`OK · N warnings`). A hit on a canvas that already reads fine is a false positive in the check.
 

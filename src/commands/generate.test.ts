@@ -132,4 +132,22 @@ export default function Pages() {
       vi.unstubAllEnvs()
     }
   }, 60_000)
+
+  it('pins document.md', async () => {
+    // Vite's single-file build duplicates scripts when NODE_ENV=test, so the page never mounts.
+    const prev = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    const canvas = path.join(pathInPkg('test', 'golden'), 'document.canvas.tsx')
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-golden-'))
+    try {
+      await generateCommand.run(generateCommand.input.parse({ canvas, formats: ['md'], out, quiet: true }))
+      await expect(fs.readFileSync(path.join(out, 'document.md'), 'utf8')).toMatchFileSnapshot(path.join(pathInPkg('test', 'golden'), 'document.md'))
+    } finally {
+      if (prev === undefined) {
+        delete process.env.NODE_ENV
+      } else {
+        process.env.NODE_ENV = prev
+      }
+    }
+  }, 90_000)
 })

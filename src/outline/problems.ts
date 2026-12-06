@@ -1,5 +1,7 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { DataImportSize } from '../export/viteConfig.js'
-import type { CanvasOutline, ChartData, ConsoleEntry, LinkInfo, MinFont, StagedOutline } from '../render/index.js'
+import type { CanvasOutline, ChartData, ConsoleEntry, ContrastHit, LinkInfo, MinFont, StagedOutline } from '../render/index.js'
 import { SMALL_TEXT_PX } from '../render/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
 
@@ -17,7 +19,8 @@ export type RenderProblems = {
   data: { lines: string[]; warnings: number };
   size: { lines: string[]; warnings: number };
   console: { lines: string[]; errors: number; warnings: number };
-  links: { lines: string[]; warnings: number }
+  links: { lines: string[]; warnings: number };
+  contrast: { lines: string[]; warnings: number }
 }
 
 /** `page` labels a `--page` subset with its real page number; `narrowed` subsets drop the targets of `#` links. */
@@ -32,10 +35,13 @@ export function renderProblems(m: StagedOutline, opts: { page?: number; narrowed
     size: { lines: size, warnings: size.length - 1 },
     console: { lines: formatConsole(m.console), errors: count('error'), warnings: count('warning') },
     links: formatLinkProblems(m.links ?? [], pageNum, opts.narrowed ?? false),
+    contrast: formatContrast(m.contrast, pageNum),
   }
 }
 
 const LINK_PROBLEMS_SHOWN = 10
+const CONTRAST_SHOWN = 20
+const IGNORE = /(\/\/|\/\*)\s*open-canvas-ignore\b/
 
 /** The fix for each dead link, shared with `outline --links`. */
 export const LINK_FIX: Record<NonNullable<LinkInfo['problem']>, string> = {
@@ -107,6 +113,66 @@ function formatSmall(m: CanvasOutline, pageNum: (p: number) => number): RenderPr
   }
   const body = [...rows.values()].map(r => `${r.where}${r.n > 1 ? ` ×${r.n}` : ''}: ${r.what}`)
   return { lines: [`SMALL TEXT · ${plural(body.length, 'warning')} (under ${SMALL_TEXT_PX}px)`, ...body], warnings: body.length }
+}
+
+/** `// open-canvas-ignore` on the source line or the line above, same as LINT. */
+export function contrastIgnored(source: string, line: number): boolean {
+  const lines = source.split('\n')
+  return [lines[line - 1], lines[line - 2]].some(l => !!l && IGNORE.test(l))
+}
+
+/** Identical text and colors print once with ×N. A tagged source line with `open-canvas-ignore` is dropped. */
+function formatContrast(hits: ContrastHit[] | undefined, pageNum: (p: number) => number): RenderProblems['contrast'] {
+  const at = atPage(pageNum)
+  const cache = new Map<string, string>()
+  const groups = new Map<string, { hit: ContrastHit; n: number }>()
+  for (const h of hits ?? []) {
+    if (sourceIgnored(h.src, cache)) {
+      continue
+    }
+    const key = `${h.text}\0${h.fg}\0${h.bg}\0${h.ratio}\0${h.need}\0${h.literal ?? ''}`
+    const row = groups.get(key)
+    if (row) {
+      row.n += 1
+    } else {
+      groups.set(key, { hit: h, n: 1 })
+    }
+  }
+  const all = [...groups.values()]
+  const body = all.slice(0, CONTRAST_SHOWN).map((r) => {
+    const h = r.hit
+    const src = h.src ? ` (${h.src})` : ''
+    const times = r.n > 1 ? ` ×${r.n}` : ''
+    const edit = h.literal ? `change ${h.literal}` : 'use a stronger text tone'
+    return `\t${at(h.page, h.y)}\t"${h.text}"${src}${times} ${h.fg} → ${h.bg} is ${h.ratio}:1 → ${edit} to reach ${h.need}`
+  })
+  if (all.length > body.length) {
+    body.push(`\t… ${all.length - body.length} more`)
+  }
+  return { lines: [`CONTRAST · ${plural(all.length, 'warning')}`, ...body], warnings: all.length }
+}
+
+function sourceIgnored(src: string | undefined, cache: Map<string, string>): boolean {
+  const parsed = parseSrc(src)
+  if (!parsed) {
+    return false
+  }
+  const file = path.isAbsolute(parsed.file) ? parsed.file : path.resolve(parsed.file)
+  let source = cache.get(file)
+  if (source === undefined) {
+    source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+    cache.set(file, source)
+  }
+  return source ? contrastIgnored(source, parsed.line) : false
+}
+
+/** `data-oc-src` is `file:line:col` (cwd-relative or absolute). */
+function parseSrc(src: string | undefined): { file: string; line: number } | undefined {
+  const m = src?.match(/^(.*):(\d+):\d+$/)
+  if (!m?.[1] || !m[2]) {
+    return undefined
+  }
+  return { file: m[1], line: Number(m[2]) }
 }
 
 /** `10 labels down to 7.2px ("0 %"), drawn ×0.72 → fontSize ≥ 11.5`: the one edit that clears them all. */

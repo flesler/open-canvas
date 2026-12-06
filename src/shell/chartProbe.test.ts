@@ -2,7 +2,7 @@ import { createElement, Fragment } from 'react'
 import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
-import { probeMantineCharts, probeRecharts } from '../shell/chartProbe.js'
+import { probeMantineCharts, probeRecharts } from './chartProbe.js'
 
 const target = { global: '__ocChartsTest', attr: 'data-oc-chart' }
 const flags = { fill: false, donut: false, horizontal: false }
