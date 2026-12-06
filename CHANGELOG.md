@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.6.0]
+#### 2026-12-06
+
+##### Added
+- `check` reports a `CONTRAST` warning section for low-contrast painted text under WCAG AA: axe-core `color-contrast` on HTML, solid fill/background pairs on hand-drawn SVG `<text>` outside charts, with skips for design-system ramps on the page surface, tiny/ellipsis text, gradients, and chart innards. Each line names foreground/background, the ratio, and the fix; `// open-canvas-ignore` on the `data-oc-src` line drops a hit. Identical hits collapse with `(×N)`.
+- Dependency `axe-core` (injected only during outline/contrast measurement).
+
+##### Changed
+- CI runs contract and smoke canvas checks in parallel; the redundant standalone showcase verify step is gone.
+- Fix E2E fixtures live in `fix.e2e.ts` (merged from the old fixtures-only file).
+
 ## [3.5.1]
 #### 2026-12-04
 
