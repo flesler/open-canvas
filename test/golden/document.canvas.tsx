@@ -1,8 +1,7 @@
 import { BarChart, Callout, DiffView, Grid, H1, H2, H3, Row, Stack, Stat, Table, Text, TodoList } from 'cursor/canvas'
 import type { ReactNode } from 'react'
 
-// Document-shaped canvas whose md, --text and --links exports are pinned in this folder
-// (generate.test.ts, outline.test.ts).
+// Document-shaped canvas whose md, --text and --links exports are pinned in this folder (document.test.ts).
 // Each block exercises a common export pattern; keep it small and extend when a bug slips through.
 
 const PR = 'https://github.com/acme/app/pull'

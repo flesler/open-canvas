@@ -2,22 +2,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { runOutline } from '../outline/index.js'
-import { outlineReferenceDocPath, pathInPkg } from '../util/paths.js'
+import { outlineReferenceDocPath } from '../util/paths.js'
 import outlineCommand, { forTests } from './outline.js'
 import type { CanvasOutline, ChartData, OutlineNode, SeriesStats } from '../render/index.js'
 
 const { formatOutline } = forTests
 
 const opts = { file: 'demo.canvas.tsx', maxLines: 200 }
-
-/** Fonts differ across OSes, so page heights, `+Y` and the page-size hint are reduced before comparing. */
-const stable = (text: string) => `${text
-  .replace(/\n\nEdge cases and heuristics: .*$/, '')
-  .replace(/\n+PAGES · .*/g, '')
-  .replace(/^(PAGE \d+) · \d+px tall.*$/gm, '$1')
-  .replace(/^( {2}\+)\d+ +/gm, '$1# ')
-  .trimEnd()}\n`
 
 function node(partial: Partial<OutlineNode>): OutlineNode {
   return { depth: 0, page: 1, y: 0, x: 0, kind: 'div', label: '', w: 100, h: 20, ...partial }
@@ -263,12 +254,4 @@ export default function Bare() {
     expect(text).toMatch(/x=\d+ bar chart[^\n]*\n\s+DATA · 2 categories · Right flat 0\n\s+⚠ "Right" is all zeros/)
     expect(text).not.toContain('without a block')
   }, 30_000)
-
-  it('pins document text and links', async () => {
-    const dir = pathInPkg('test', 'golden')
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-golden-'))
-    const { measure, format } = await runOutline({ ...outlineCommand.input.parse({ canvas: path.join(dir, 'document.canvas.tsx'), out }), text: true })
-    await expect(stable(formatOutline(measure, format))).toMatchFileSnapshot(path.join(dir, 'document.text.txt'))
-    await expect(stable(formatOutline(measure, { ...format, links: true }))).toMatchFileSnapshot(path.join(dir, 'document.links.txt'))
-  }, 90_000)
 })

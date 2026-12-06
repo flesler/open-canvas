@@ -62,6 +62,13 @@ function fixed(file: string, measure?: StagedOutline): { text: string; edits: Ed
   return { text: fs.readFileSync(file, 'utf8'), edits }
 }
 
+/** Measure-only fixes; skips the TS program unless LINT edits are under test. */
+function fixedMeasure(file: string, measure?: StagedOutline): { text: string; edits: Edit[] } {
+  const edits = planFixes({ lint: [], measure })
+  applyEdits(edits)
+  return { text: fs.readFileSync(file, 'utf8'), edits }
+}
+
 const SDK_LINE = 'import { LineChart } from \'cursor/canvas\'\n'
 const MANTINE_LINE = 'import { LineChart as Trend } from \'@mantine/charts\'\n'
 const series = 'categories={[\'a\']} series={[{ name: \'A\', data: [1] }]}'
@@ -130,7 +137,7 @@ export default function C() {
 }
 `)
     const first = src(file, '<LineChart', 0)
-    const { text } = fixed(file, outline({ overlaps: [overlap(first, 300), overlap(first, 440), overlap(src(file, '<LineChart', 1), 320)] }))
+    const { text } = fixedMeasure(file, outline({ overlaps: [overlap(first, 300), overlap(first, 440), overlap(src(file, '<LineChart', 1), 320)] }))
     expect(text).toContain('height={440} showValues')
     expect(text).toContain('height={320} showValues')
   })
@@ -146,7 +153,7 @@ export default function C() {
   )
 }
 `)
-    const { text } = fixed(file, outline({ overlaps: [overlap(src(file, '<LineChart'), 400), overlap(src(file, '<Trend'), 360)] }))
+    const { text } = fixedMeasure(file, outline({ overlaps: [overlap(src(file, '<LineChart'), 400), overlap(src(file, '<Trend'), 360)] }))
     expect(text).toContain('<LineChart height={400} ')
     expect(text).toContain('<Trend h={360} ')
   })
@@ -157,7 +164,7 @@ export default function C() {
   return <><LineChart ${series} height={200} /><LineChart ${series} height={200} /></>
 }
 `)
-    const { text } = fixed(file, outline({ overlaps: [overlap(src(file, '<LineChart', 1), 400)] }))
+    const { text } = fixedMeasure(file, outline({ overlaps: [overlap(src(file, '<LineChart', 1), 400)] }))
     expect(text).toContain(`<LineChart ${series} height={200} /><LineChart ${series} height={400} />`)
   })
 
@@ -213,7 +220,7 @@ export default function C() {
       { kind: 'bar chart', categories: 20, labelsShown: 10, src: src(file, '<BarChart', 1) },
       { kind: 'horizontal bar chart', categories: 20, labelsShown: 10, src: src(file, '<Bars') },
     ]
-    const { text, edits } = fixed(file, outline({ charts }))
+    const { text, edits } = fixedMeasure(file, outline({ charts }))
     expect(edits).toHaveLength(1)
     expect(text).toContain("series={[{ name: 'A', data: [1] }]} height={396} />\n      <BarChart categories")
   })
@@ -234,7 +241,7 @@ export default function C() {
   )
 }
 `)
-    const { text } = fixed(file, outline({ charts: [0, 1, 2].map(i => dotted(src(file, '<Trend', i))) }))
+    const { text } = fixedMeasure(file, outline({ charts: [0, 1, 2].map(i => dotted(src(file, '<Trend', i))) }))
     expect(text.match(/withDots=\{false\}/g)).toHaveLength(3)
     expect(text).not.toMatch(/withDots(=\{true\})? /)
   })
@@ -281,7 +288,7 @@ export default function C() {
   )
 }
 `)
-    const { text, edits } = fixed(file, outline({ fonts: [small(src(file, '<svg'))] }))
+    const { text, edits } = fixedMeasure(file, outline({ fonts: [small(src(file, '<svg'))] }))
     expect(edits).toHaveLength(3)
     expect(text).toContain('<text fontSize={16}>a</text>')
     expect(text).toContain('style={{ fontSize: 16 }}')
@@ -296,7 +303,7 @@ export default function C() {
   return <svg><text fontSize={6}>a</text></svg>
 }
 `)
-    const { text } = fixed(file, outline({ fonts: [{ src: src(file, '<svg'), px: 6, fontSize: 6, sample: 'a' }] }))
+    const { text } = fixedMeasure(file, outline({ fonts: [{ src: src(file, '<svg'), px: 6, fontSize: 6, sample: 'a' }] }))
     expect(text).toContain('fontSize={8}')
   })
 
@@ -324,7 +331,7 @@ export default function C() {
   )
 }
 `)
-    const { text, edits } = fixed(file, outline({ clipped: [{ ...tickClip(file, '<LineChart', '9.25 GiB'), text: '9.25 GiB' }] }))
+    const { text, edits } = fixedMeasure(file, outline({ clipped: [{ ...tickClip(file, '<LineChart', '9.25 GiB'), text: '9.25 GiB' }] }))
     expect(edits).toHaveLength(1)
     expect(text).not.toContain('valueSuffix')
     expect(text).toContain('peak RSS (GiB)')
@@ -341,7 +348,7 @@ export default function C() {
   )
 }
 `)
-    const { text, edits } = fixed(file, outline({ clipped: [tickClip(file, '<LineChart', CLIP)] }))
+    const { text, edits } = fixedMeasure(file, outline({ clipped: [tickClip(file, '<LineChart', CLIP)] }))
     expect(edits).toHaveLength(2)
     expect(text).toContain('Y-axis: values in MiB')
     expect(text).not.toContain('valueSuffix')
@@ -361,7 +368,7 @@ export default function C() {
   )
 }
 `)
-    const { text, edits } = fixed(file, outline({ clipped: [{ ...tickClip(file, '<LineChart', '2.1 GB'), text: '2.1 GB' }] }))
+    const { text, edits } = fixedMeasure(file, outline({ clipped: [{ ...tickClip(file, '<LineChart', '2.1 GB'), text: '2.1 GB' }] }))
     expect(edits).toHaveLength(1)
     expect(text).not.toContain('valueSuffix')
   })
