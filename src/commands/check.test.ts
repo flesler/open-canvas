@@ -3,12 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { RenderProblems } from '../outline/problems.js'
-import { textSnapshotPath } from '../outline/textSnapshot.js'
 import { formatCheck } from '../typecheck/report.js'
 import { pathInPkg } from '../util/paths.js'
-import checkCommand, { forTests } from './check.js'
-
-const { textChangeLines } = forTests
+import checkCommand from './check.js'
 
 const clean: RenderProblems = {
   text: { lines: ['TEXT · none'], errors: 0 },
@@ -92,17 +89,16 @@ describe('check', () => {
     expect(result.text).toBe('CONTRAST · 1 warning\n\tpage 1 +12\t"Muted" #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1\n\nOK · 1 warning')
   })
 
-  it('counts dead LINKS as warnings and shows PROSE NUMBERS as information', () => {
+  it('counts dead LINKS as warnings', () => {
     const result = formatCheck({
       typeErrors: [],
       lint: [],
       render: {
-        problems: { ...clean, links: { lines: ['LINKS · 1 warning', '\tpage 1 +10\t"x" → #gone: no element has this id'], warnings: 1 } },
-        proseNumbers: ['PROSE NUMBERS · data files changed; 1 number is typed into the text', '\ta.canvas.tsx:3:5\t81%\t"81% fine"'],
+        problems: { ...clean, links: { lines: ['LINKS · 1 warning', '\tpage 1, 10px down\t"x" → #gone: no element has this id'], warnings: 1 } },
       },
     })
     expect(result).toMatchObject({ errors: 0, warnings: 1 })
-    expect(result.text).toBe('LINKS · 1 warning\n\tpage 1 +10\t"x" → #gone: no element has this id\n\nPROSE NUMBERS · data files changed; 1 number is typed into the text\n\ta.canvas.tsx:3:5\t81%\t"81% fine"\n\nOK · 1 warning')
+    expect(result.text).toBe('LINKS · 1 warning\n\tpage 1, 10px down\t"x" → #gone: no element has this id\n\nOK · 1 warning')
   })
 
   it('--no-warns hides warnings but counts them in the verdict', () => {
@@ -119,21 +115,6 @@ describe('check', () => {
     }, { warns: false })
     expect(result).toMatchObject({ errors: 1, warnings: 3 })
     expect(result.text).toBe('CONSOLE · 2 messages\n\terror: boom\n\n1 error, 3 warnings hidden')
-  })
-
-  it('shows TEXT CHANGES as information only, and nothing when the text is unchanged', () => {
-    const lines = { lines: [{ page: 1, text: 'a' }] }
-    expect(textChangeLines(lines, 'out/x.check.txt', lines)).toBeUndefined()
-    expect(textChangeLines(lines, 'out/x.check.txt', undefined)).toEqual(['TEXT CHANGES · baseline saved (out/x.check.txt)'])
-    expect(textChangeLines(lines, undefined, undefined)).toEqual(['TEXT CHANGES · skipped under --page/--selector'])
-    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.check.txt', { ...lines, data: 'a1' })).toEqual([
-      'TEXT CHANGES · none, but chart data changed: recheck prose that describes it',
-    ])
-    expect(textChangeLines({ ...lines, data: 'b2' }, 'out/x.check.txt', lines)).toBeUndefined()
-    const changes = textChangeLines({ lines: [{ page: 1, text: 'b' }] }, 'out/x.check.txt', lines) ?? []
-    expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean, textChanges: changes } }).text)
-      
-      .toBe('TEXT CHANGES · -1 +1 lines vs out/x.check.txt: recheck prose that quotes them\n\tpage 1\t- a\n\tpage 1\t+ b\n\nOK')
   })
 
   it('reports a render failure as an error', () => {
@@ -154,8 +135,8 @@ describe('check', () => {
 }
 `)
     const { text } = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(text).toMatch(/svg \(\S*svg\.canvas\.tsx:3:5\): "Nov 27" overlaps "Nov 28"/)
-    expect(text).toMatch(/svg \(\S*svg\.canvas\.tsx:3:5\): "Nov 29 release" cut off by \d+px/)
+    expect(text).toMatch(/svg \(svg\.canvas\.tsx:3:5\): "Nov 27" overlaps "Nov 28"/)
+    expect(text).toMatch(/svg \(svg\.canvas\.tsx:3:5\): "Nov 29 release" cut off by \d+px/)
   }, 60_000)
 
   it('lets dates thin out and SDK x labels overhang the edge, as the IDE draws them', async () => {
@@ -177,45 +158,18 @@ export default function C() {
     expect(text).not.toMatch(/"Nov \d+" cut off/)
   }, 60_000)
 
-  it('renders, saves <out>/<stem>.check.txt, and lists text changes on the next run', async () => {
-    const source = (n: number, extra = 0) => `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
+  it('names a chart after the bold line above it, with paths relative to the canvas folder', async () => {
+    const canvas = tmpCanvas('open-canvas-check-', 'report.canvas.tsx', `import { BarChart, H1, Stack, Text } from 'cursor/canvas'
 export default function Report() {
-  return <Stack><H1>Report</H1><Text>Signups: ${n}</Text><BarChart categories={['a', 'b']} series={[{ name: 'Zero', data: [0, 0] }, { name: 'More', data: [1, ${1 + extra}] }]} showValues={false} /></Stack>
-}
-`
-    const canvas = tmpCanvas('open-canvas-check-', 'report.canvas.tsx', source(4))
-    const snapshot = textSnapshotPath(canvas, 'out')
-    const first = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(first.errors).toBe(0)
-    expect(first.text).toContain('⚠ "Zero" is all zeros')
-    expect(first.text).toMatch(/bar chart "Report" \(\S*report\.canvas\.tsx:3:\d+\) · 2 categories/)
-    expect(first.text).toContain('TEXT CHANGES · baseline saved (')
-    expect(fs.readFileSync(snapshot, 'utf8')).toContain('Signups: 4')
-    fs.writeFileSync(canvas, source(5))
-    const second = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(second.text).toMatch(/TEXT CHANGES · -0 \+0 ~1 lines[^\n]*\n\tpage 1\t~ Signups: \[4 → 5\]\n/)
-    expect(second.text.endsWith('OK · 1 warning')).toBe(true)
-    fs.writeFileSync(canvas, source(5, 1))
-    const third = await checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect(third.text).toContain('TEXT CHANGES · none, but chart data changed')
-  }, 60_000)
-
-  it('lists numbers typed into the prose only on the run after a data file changes', async () => {
-    const canvas = tmpCanvas('open-canvas-check-', 'facts.canvas.tsx', `import { Stack, Text } from 'cursor/canvas'
-import facts from './facts.json'
-export default function Facts() {
-  return <Stack><Text>{facts.n} PRs moved, 81% of the sample.</Text></Stack>
+  return <Stack><H1>Report</H1><Text weight="medium">Signups by plan</Text><BarChart categories={['a', 'b']} series={[{ name: 'Zero', data: [0, 0] }, { name: 'More', data: [1, 2] }]} showValues={false} /></Stack>
 }
 `)
-    const data = path.join(path.dirname(canvas), 'facts.json')
-    fs.writeFileSync(data, '{ "n": 12 }\n')
-    const run = () => checkCommand.run(checkCommand.input.parse({ canvas }))
-    expect((await run()).text).not.toContain('PROSE NUMBERS')
-    expect((await run()).text).not.toContain('PROSE NUMBERS')
-    fs.writeFileSync(data, '{ "n": 13 }\n')
-    expect((await run()).text).toMatch(/PROSE NUMBERS · data files changed; 1 number is typed[^\n]*\n\t\S*facts\.canvas\.tsx:4:\d+\t81%\t/)
-    expect((await run()).text).not.toContain('PROSE NUMBERS')
-  }, 90_000)
+    const { text, errors } = await checkCommand.run(checkCommand.input.parse({ canvas }))
+    expect(errors).toBe(0)
+    expect(text).toMatch(/\tpage 1, \d+px down\tbar chart "Signups by plan" \(report\.canvas\.tsx:3:\d+\) · 2 categories/)
+    expect(text).toContain('⚠ "Zero" is all zeros')
+    expect(text).toBe(text.replace(/TEXT CHANGES|\(ranges from props\)/g, ''))
+  }, 60_000)
 
   describe('--fast', () => {
     it('accepts the example canvas without rendering', async () => {

@@ -82,8 +82,6 @@ export type ChartData = {
   sdk?: boolean;
   /** Bare reference-line labels (no chip behind them) that a series line or a bar runs through. */
   covered?: Array<{ label: string; on: string }>;
-  /** Hash of the probed categories and series values, so `check` can tell the data changed. */
-  digest?: string;
   /** `file:line:col` of the chart's JSX in the canvas's own files. */
   src?: string
 }
@@ -185,20 +183,6 @@ export function outlineEval(opts: {
     return s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0'
   }
   const median = (xs: number[]): number | undefined => (xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1] : undefined)
-  /** FNV-1a of the JSON, with NaN and Infinity kept as strings so they still count. */
-  const digest = (value: unknown): string => {
-    let json: string
-    try {
-      json = JSON.stringify(value, (_, v: unknown) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)) ?? ''
-    } catch {
-      return ''
-    }
-    let h = 0x811c9dc5
-    for (let i = 0; i < json.length; i++) {
-      h = Math.imul(h ^ json.charCodeAt(i), 0x01000193)
-    }
-    return (h >>> 0).toString(16)
-  }
 
   function minFont(svg: SVGSVGElement): MinFont | undefined {
     const r = svg.getBoundingClientRect()
@@ -563,8 +547,7 @@ export function outlineEval(opts: {
       series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
       data?: Array<{ label?: unknown; value?: unknown }>;
       flags: { fill: boolean; donut: boolean; horizontal: boolean };
-      sdk?: boolean;
-      guides?: unknown
+      sdk?: boolean
     }
     const probe = opts.chartProbe
     const store = probe ? (window as unknown as Record<string, Record<string, Rec> | undefined>)[probe.global] : undefined
@@ -597,7 +580,11 @@ export function outlineEval(opts: {
       return s
     }
     const visible = (el: Element) => el.getClientRects().length > 0
-    const labels = Array.from(host.querySelectorAll('h1, h2, h3, h4, h5, h6, .mantine-Card-root'))
+    // A short bold line (`<Text weight="medium">`) titles the chart below it as much as an `<H3>` does.
+    const boldLine = (el: Element) => !el.children.length && !el.closest('.mantine-Card-root, table, svg, .recharts-wrapper')
+      && /\p{L}/u.test(el.textContent ?? '') && (el.textContent ?? '').trim().length <= 80 && Number(getComputedStyle(el).fontWeight) >= 500
+    const labels = Array.from(host.querySelectorAll('h1, h2, h3, h4, h5, h6, .mantine-Card-root, p, span, div, strong, b'))
+      .filter(el => /^H\d$/.test(el.tagName) || el.classList.contains('mantine-Card-root') || boldLine(el))
       .map(el => (el.classList.contains('mantine-Card-root') ? (el.children.length > 1 ? el.firstElementChild : null) : el))
       .filter((el): el is Element => el !== null && visible(el))
     const out: ChartData[] = []
@@ -665,7 +652,6 @@ export function outlineEval(opts: {
         ...(drawn.length && drawn.length < categoryCount && !timeLike && { labelsShown: drawn.length }),
         ...(cut.length && { labelsCut: { count: cut.length, sample: cut[0] } }),
         ...(covers.length && { covered: covers }),
-        digest: digest(rec.guides ? [rec.categories, rec.series, rec.data, rec.guides] : [rec.categories, rec.series, rec.data]),
         ...(rec.sdk && { sdk: true }),
         ...withSrc(chartSource(el)),
       })

@@ -29,7 +29,7 @@ open-canvas generate example/showcase.canvas.tsx
 
 |Command|Purpose|
 |---|---|
-|`check <canvas>`|Full gate: `TYPES` + `LINT`, then render problems (dead `LINKS` included) and `TEXT CHANGES` snapshot; after a data file changes, `PROSE NUMBERS` lists numbers typed into the text. Exits `1` on errors (`TEXT`, types, console errors, failed render).|
+|`check <canvas>`|Full gate: `TYPES` + `LINT`, then render problems (dead `LINKS` included). Exits `1` on errors (`TEXT`, types, console errors, failed render).|
 |`check --fast <canvas>`|Types + `LINT` only (no render)|
 |`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, SDK horizontal bar height so every label shows, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
 |`generate <canvas>`|Export artifacts; browser console errors/warnings go to stderr|

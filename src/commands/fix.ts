@@ -33,7 +33,7 @@ async function executeFix(opts: FixInput): Promise<CheckResult> {
   if (!edits.length) {
     return report([`FIX · nothing to fix automatically${opts.dryRun ? ' (dry run)' : ''}`])
   }
-  const lines = formatEdits(edits)
+  const lines = formatEdits(edits, path.dirname(path.resolve(opts.canvas)))
   if (opts.dryRun) {
     return report([`FIX · ${edits.length} edit${edits.length === 1 ? '' : 's'} (dry run, nothing written)`, ...lines])
   }

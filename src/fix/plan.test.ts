@@ -409,7 +409,7 @@ describe('applyEdits and formatEdits', () => {
     const edits = [at(8, 11, 'GHI'), at(0, 3, 'ABC'), at(4, 4, 'new ')]
     const originals = applyEdits(edits)
     expect(fs.readFileSync(file, 'utf8')).toBe('ABC new def GHI\n')
-    expect(formatEdits(edits).map(l => l.replace(file, 'x'))).toEqual(['\tx:1\tabc → ABC', '\tx:1\t+new ', '\tx:1\tghi → GHI'])
+    expect(formatEdits(edits, path.dirname(file)).map(l => l.replace(path.basename(file), 'x'))).toEqual(['\tx:1\tabc → ABC', '\tx:1\t+new ', '\tx:1\tghi → GHI'])
     restoreFiles(originals)
     expect(fs.readFileSync(file, 'utf8')).toBe(original)
   })

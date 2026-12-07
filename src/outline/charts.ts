@@ -70,7 +70,9 @@ export function chartWarnings(c: ChartData): string[] {
     out.push(`only ${c.labelsShown} of ${c.categories} bar labels drawn, the rest skipped to fit: ${fix}`)
   }
   if (c.labelsCut) {
-    out.push(`${c.labelsCut.count} bar label${c.labelsCut.count === 1 ? '' : 's'} cut short ("${c.labelsCut.sample}"): shorter category names`)
+    // The IDE cuts at a fixed length to `max - 3` characters and `…`, so the sample gives the limit on any OS.
+    const fit = c.sdk && c.labelsCut.sample.endsWith('…') ? ` of up to ${c.labelsCut.sample.length + 2} characters` : ''
+    out.push(`${c.labelsCut.count} bar label${c.labelsCut.count === 1 ? '' : 's'} cut short ("${c.labelsCut.sample}"): shorter category names${fit}`)
   }
   for (const k of c.covered ?? []) {
     out.push(`reference label "${k.label}" is crossed by ${k.on}: move it (labelPosition) or give it a background`)

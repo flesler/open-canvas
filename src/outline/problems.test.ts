@@ -48,7 +48,7 @@ describe('renderProblems', () => {
     const out = text.lines.join('\n')
     expect(text.errors).toBe(5)
     expect(out).toContain('TEXT · 5 errors')
-    expect(out).toMatch(/page 1 \+73\s+"First" overlaps "Second" \(67×18px\)/)
+    expect(out).toMatch(/page 1, 73px down\s+"First" overlaps "Second" \(67×18px\)/)
     expect(out).toContain('… 2 more overlaps')
     expect(out).toContain('"0.41 GB" cut off by 6px')
     expect(out).toContain('div "Long" 265px wider than its box (clipped)')
@@ -72,9 +72,9 @@ describe('renderProblems', () => {
     expect(contrast).toEqual({
       lines: [
         'CONTRAST · 3 warnings',
-        '\tpage 1 +12\t"Muted" ×2 #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
-        '\tpage 1 +80\t"Dim" (x.canvas.tsx:4:3) #777777 → #ffffff is 4.48:1 → change #777777 to reach 4.5:1',
-        '\tpage 1 +100\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
+        '\tpage 1, 12px down\t"Muted" ×2 #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
+        '\tpage 1, 80px down\t"Dim" (x.canvas.tsx:4:3) #777777 → #ffffff is 4.48:1 → change #777777 to reach 4.5:1',
+        '\tpage 1, 100px down\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
       ],
       warnings: 3,
     })
@@ -98,8 +98,8 @@ describe('renderProblems', () => {
     expect(small).toEqual({
       lines: [
         'SMALL TEXT · 2 warnings (under 8px)',
-        '\tpage 1 +80\tline chart 570×200: 7px ("120ms") → fontSize ≥ 8',
-        '\tpage 1 +300\tsvg 376×200 ×2: 4 labels down to 7.2px ("0%"), viewBox drawn ×0.72 → fontSize ≥ 11.5',
+        '\tpage 1, 80px down\tline chart 570×200: 7px ("120ms") → fontSize ≥ 8',
+        '\tpage 1, 300px down\tsvg 376×200 ×2: 4 labels down to 7.2px ("0%"), viewBox drawn ×0.72 → fontSize ≥ 11.5',
       ],
       warnings: 2,
     })
@@ -120,9 +120,9 @@ describe('renderProblems', () => {
       },
     }), { size })
     expect(text.lines.slice(1)).toEqual([
-      '\tpage 1 +497\tline chart: "250 MiB" overlaps "119.4 MiB" (10×8px)',
-      '\tpage 1 +515\tline chart "v1, v2": "119.4 MiB" overlaps "81.7 MiB" (49×8px): showValues={false} or height ≥ 690',
-      '\tpage 1 +600\tbar chart: "12" overlaps "14" (6×12px): showValues={false} or a wider chart',
+      '\tpage 1, 497px down\tline chart: "250 MiB" overlaps "119.4 MiB" (10×8px)',
+      '\tpage 1, 515px down\tline chart "v1, v2": "119.4 MiB" overlaps "81.7 MiB" (49×8px): showValues={false} or height ≥ 690',
+      '\tpage 1, 600px down\tbar chart: "12" overlaps "14" (6×12px): showValues={false} or a wider chart',
     ])
   })
 
@@ -141,8 +141,8 @@ describe('renderProblems', () => {
     }), { size })
     expect(text.lines).toEqual([
       'TEXT · 2 errors',
-      '\tpage 1 +502\tline chart: 3 y-axis ticks cut off up to 7px ("500 MiB"; 40px fit): move the unit from valueSuffix to the caption',
-      '\tpage 1 +443\t"511.3 MiB" cut off by 11px',
+      '\tpage 1, 502px down\tline chart: 3 y-axis ticks cut off up to 7px ("500 MiB"; 40px fit): move the unit from valueSuffix to the caption',
+      '\tpage 1, 443px down\t"511.3 MiB" cut off by 11px',
     ])
   })
 
@@ -158,7 +158,7 @@ describe('renderProblems', () => {
     }), { size })
     expect(text.lines).toEqual([
       'TEXT · 1 error',
-      '\tpage 1 +80\tbar chart: y-axis tick cut off up to 8px ("heap memory…"; 78px fit): shorten the category labels',
+      '\tpage 1, 80px down\tbar chart: y-axis tick cut off up to 8px ("heap memory…"; 78px fit): shorten the category labels',
     ])
   })
 
@@ -166,7 +166,7 @@ describe('renderProblems', () => {
     const { text } = renderProblems(measured({
       text: { overlaps: [{ page: 1, y: 5, a: 'A', b: 'B', w: 1, h: 1 }], overlapsTotal: 1, clipped: [], clippedTotal: 0, overflow: [] },
     }), { page: 2, size })
-    expect(text.lines.join('\n')).toMatch(/page 2 \+5\s+"A" overlaps "B"/)
+    expect(text.lines.join('\n')).toMatch(/page 2, 5px down\s+"A" overlaps "B"/)
   })
 
   it('lists deduplicated console errors and warnings', () => {
@@ -196,9 +196,9 @@ describe('renderProblems', () => {
     }), { size })
     const out = data.lines.join('\n')
     expect(data.warnings).toBe(6)
-    expect(data.lines[0]).toBe('DATA · 6 warnings (ranges from props)')
+    expect(data.lines[0]).toBe('DATA · 6 warnings')
     expect(out).not.toContain('Fine')
-    expect(out).toMatch(/page 1 \+40\s+bar chart "Deploys" · 3 categories · A 1–9 · Z flat 0\n\t\t⚠ "A" has 1 NaN, 2 null of 3 values: they drop/)
+    expect(out).toMatch(/page 1, 40px down\s+bar chart "Deploys" · 3 categories · A 1–9 · Z flat 0\n\t\t⚠ "A" has 1 NaN, 2 null of 3 values: they drop/)
     expect(out).toContain('⚠ "Z" is all zeros')
     expect(out).toContain('⚠ one category only')
     expect(out).toContain('⚠ series differ 40× in scale ("Minutes" ≤1200, "Orders" ≤30): split or normalize')

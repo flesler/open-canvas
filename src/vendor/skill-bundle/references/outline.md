@@ -32,7 +32,6 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 |`⚠ bars are Npx thick`|Median painted bar width (height on horizontal bars) under 3px: too many categories × series for the chart's width.|
 |`⚠ dots Npx apart`|Median gap between neighboring dots of one series under 6px. The SDK `LineChart` hides dots past 20 categories, as Cursor does; library charts need `withDots={false}`.|
 |`⚠ reference label … is crossed by …`|A bare reference-line label's glyphs (minus ascent and descent padding) cross a series line or cover half their height of a bar. Labels on a filled chip (SDK charts draw them, like Cursor) stay readable and are skipped; so are bar value and point labels, which sit on their data by design.|
-|Chart data changed, no text did|`check` stores a fingerprint of every chart's probed data in the text snapshot; when it changes but no visible line does, prose that quotes the data may be stale.|
 |`x=`|Px from the parent block's left edge; under 24px (8px at the top level) counts as padding and is omitted.|
 |`CONSOLE`|`console.error`/`console.warn` and React warnings (NaN attributes, missing `key`), deduplicated with counts. Outline builds React in development mode to surface them; exports use production React.|
 

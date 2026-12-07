@@ -23,20 +23,31 @@ export type RenderProblems = {
   contrast: { lines: string[]; warnings: number }
 }
 
-/** `page` labels a `--page` subset with its real page number; `narrowed` subsets drop the targets of `#` links. */
-export function renderProblems(m: StagedOutline, opts: { page?: number; narrowed?: boolean; size: SizeReport }): RenderProblems {
+/** `page` labels a `--page` subset with its real page number; `narrowed` subsets drop the targets of `#` links; `dir` (the canvas folder) shortens source paths. */
+export function renderProblems(m: StagedOutline, opts: { page?: number; narrowed?: boolean; size: SizeReport; dir?: string }): RenderProblems {
   const pageNum = (p: number) => opts.page ?? p
   const count = (type: ConsoleEntry['type']) => m.console.filter(e => e.type === type).reduce((sum, e) => sum + e.count, 0)
   const size = formatSize(opts.size)
+  const short = <T extends { lines: string[] }>(p: T): T => ({ ...p, lines: shortSrc(p.lines, opts.dir) })
   return {
-    text: formatText(m, pageNum),
-    small: formatSmall(m, pageNum),
-    data: formatFlaggedData(m.charts ?? [], pageNum),
+    text: short(formatText(m, pageNum)),
+    small: short(formatSmall(m, pageNum)),
+    data: short(formatFlaggedData(m.charts ?? [], pageNum)),
     size: { lines: size, warnings: size.length - 1 },
     console: { lines: formatConsole(m.console), errors: count('error'), warnings: count('warning') },
     links: formatLinkProblems(m.links ?? [], pageNum, opts.narrowed ?? false),
-    contrast: formatContrast(m.contrast, pageNum),
+    contrast: short(formatContrast(m.contrast, pageNum)),
   }
+}
+
+/** Each `(file:line:col)` a line quotes (cwd-relative or absolute) made relative to the canvas folder. */
+function shortSrc(lines: string[], dir: string | undefined): string[] {
+  if (!dir) {
+    return lines
+  }
+  const real = (p: string) => (fs.existsSync(p) ? fs.realpathSync(p) : p)
+  const base = real(dir)
+  return lines.map(l => l.replace(/\(([^()"]+?):(\d+:\d+)\)/g, (_, file: string, at: string) => `(${path.relative(base, real(path.resolve(file)))}:${at})`))
 }
 
 const LINK_PROBLEMS_SHOWN = 10
@@ -63,7 +74,7 @@ export function shortHref(href: string): string {
 
 function formatLinkProblems(links: LinkInfo[], pageNum: (p: number) => number, narrowed: boolean): RenderProblems['links'] {
   const dead = links.filter(l => l.problem && !(narrowed && l.problem === 'anchor'))
-  const body = dead.slice(0, LINK_PROBLEMS_SHOWN).map(l => `\tpage ${pageNum(l.page)} +${l.y}\t"${l.text}"${l.href ? ` → ${shortHref(l.href)}` : ''}: ${LINK_FIX[l.problem!]}`)
+  const body = dead.slice(0, LINK_PROBLEMS_SHOWN).map(l => `\t${atPage(pageNum)(l.page, l.y)}\t"${l.text}"${l.href ? ` → ${shortHref(l.href)}` : ''}: ${LINK_FIX[l.problem!]}`)
   if (dead.length > body.length) {
     body.push(`\t… ${dead.length - body.length} more (outline --links)`)
   }
@@ -197,7 +208,7 @@ function overlapFix(o: CanvasOutline['text']['overlaps'][number]): string {
 }
 
 function atPage(pageNum: (p: number) => number) {
-  return (page: number, y: number) => `page ${pageNum(page)} +${y}`
+  return (page: number, y: number) => `page ${pageNum(page)}, ${y}px down`
 }
 
 function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number): RenderProblems['data'] {
@@ -206,13 +217,13 @@ function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number):
     const warnings = chartWarnings(c)
     if (warnings.length) {
       body.push(
-        `\tpage ${pageNum(c.page)} +${c.y}\t${c.kind}${c.label ? ` "${c.label}"` : ''}${c.src ? ` (${c.src})` : ''} · ${chartSummary(c)}`,
+        `\t${atPage(pageNum)(c.page, c.y)}\t${c.kind}${c.label ? ` "${c.label}"` : ''}${c.src ? ` (${c.src})` : ''} · ${chartSummary(c)}`,
         ...warnings.map(w => `\t\t⚠ ${w}`),
       )
     }
   }
   const warnings = body.filter(l => l.startsWith('\t\t⚠')).length
-  return { lines: [`DATA · ${plural(warnings, 'warning')} (ranges from props)`, ...body], warnings }
+  return { lines: [`DATA · ${plural(warnings, 'warning')}`, ...body], warnings }
 }
 
 function formatSize(size: SizeReport): string[] {

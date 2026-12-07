@@ -73,7 +73,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   }
   if (opts.check) {
     const { errors, lint } = typecheckCanvas(opts.canvas)
-    const result = formatCheck({ typeErrors: errors, lint })
+    const result = formatCheck({ typeErrors: errors, lint, dir: path.dirname(canvasPath) })
     if (result.errors) {
       throw new Error(`check --fast failed\n${result.text}`)
     }

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Bytes an agent reads for one canvas: check verdict, outline, markdown, optional page-1 PNG.
 # Usage: probe.sh <file.canvas.tsx> [--png] [--width N]
-# One check. The snapshot stays in <repo>/.cache/optimize/probe/<id>/, so the first run prints
-# `TEXT CHANGES · baseline saved` and later runs are the stable verdict. --out is absolute:
+# One check, writing into <repo>/.cache/optimize/probe/<id>/. --out is absolute:
 # a relative one is resolved next to the canvas. --width defaults to 1280.
 # Stdout: the check text, then `outline`, `md`, and (with --png) `png` lines: `<bytes> <path>`.
 # Exit 1 when check does.

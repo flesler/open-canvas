@@ -46,7 +46,7 @@ export function typecheckCanvas(canvas: string): CanvasTypecheck {
     const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n')
     if (d.file && d.start !== undefined) {
       const { line, character } = d.file.getLineAndCharacterOfPosition(d.start)
-      const rel = path.relative(process.cwd(), d.file.fileName)
+      const rel = path.relative(path.dirname(abs), d.file.fileName)
       return `${rel}:${line + 1}:${character + 1} - ${msg}`
     }
     return msg

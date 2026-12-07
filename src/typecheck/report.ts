@@ -3,7 +3,7 @@ import { formatLint } from './lint.js'
 import type { LintWarning } from './lint.js'
 
 export type CheckResult = {
-  /** Only problems and changes, ending with the verdict line. */
+  /** Only problems, ending with the verdict line. */
   text: string;
   errors: number;
   warnings: number
@@ -12,14 +12,15 @@ export type CheckResult = {
 export type CheckReport = {
   typeErrors: string[];
   lint: LintWarning[];
-  /** Absent with `--fast`. `textChanges`: information lines (changed text, first baseline, or why there is no snapshot). */
-  render?: { problems: RenderProblems; textChanges?: string[]; proseNumbers?: string[] } | { failed: string }
+  /** Absent with `--fast`. */
+  render?: { problems: RenderProblems } | { failed: string };
+  /** The canvas folder: printed paths are relative to it. */
+  dir?: string
 }
 
 /**
  * Errors: type errors, render failure, TEXT problems, console errors.
  * Warnings: LINT, SMALL TEXT, CONTRAST, DATA ⚠, SIZE ⚠, console warnings, LINKS; `warns: false` counts them without printing.
- * TEXT CHANGES and PROSE NUMBERS (only after the data files changed) are information.
  */
 export function formatCheck(report: CheckReport, { warns = true }: { warns?: boolean } = {}): CheckResult {
   const blocks: string[][] = []
@@ -29,7 +30,7 @@ export function formatCheck(report: CheckReport, { warns = true }: { warns?: boo
     blocks.push([`TYPES · ${errors} error${errors === 1 ? '' : 's'}`, ...report.typeErrors])
   }
   if (warns && report.lint.length) {
-    blocks.push(formatLint(report.lint).split('\n'))
+    blocks.push(formatLint(report.lint, report.dir).split('\n'))
   }
   const { render } = report
   if (render && 'failed' in render) {
@@ -59,12 +60,6 @@ export function formatCheck(report: CheckReport, { warns = true }: { warns?: boo
     }
     if (warns && links.warnings) {
       blocks.push(links.lines)
-    }
-    if (render.textChanges) {
-      blocks.push(render.textChanges)
-    }
-    if (render.proseNumbers?.length) {
-      blocks.push(render.proseNumbers)
     }
   }
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`

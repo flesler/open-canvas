@@ -147,11 +147,11 @@ export function restoreFiles(originals: Map<string, string>): void {
   }
 }
 
-/** `\tx.canvas.tsx:47\t{280} → {550}`, cwd-relative. */
-export function formatEdits(edits: Edit[]): string[] {
+/** `\tx.canvas.tsx:47\t{280} → {550}`, relative to `dir`, the canvas folder. */
+export function formatEdits(edits: Edit[], dir = process.cwd()): string[] {
+  const real = (p: string) => (fs.existsSync(p) ? fs.realpathSync(p) : p)
   return [...edits].sort((a, b) => a.file.localeCompare(b.file) || a.start - b.start).map((e) => {
-    const rel = path.relative(process.cwd(), e.file)
-    const where = `${rel.startsWith('..') ? e.file : rel}:${e.line}`
+    const where = `${path.relative(real(dir), real(e.file))}:${e.line}`
     return `\t${where}\t${e.before ? `${e.before} → ${e.text}` : `+${e.text}`}`
   })
 }
