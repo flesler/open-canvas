@@ -4,11 +4,18 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.7.0]
+#### 2026-12-07
+
+##### Removed
+- `check` `TEXT CHANGES`, the `<out>/<stem>.check.txt` text baseline, the "chart data changed" note, and `PROSE NUMBERS`.
+
 ##### Changed
-- `check` is stateless and prints only errors and warnings: `TEXT CHANGES`, its `<out>/<stem>.check.txt` snapshot, the "chart data changed" note and `PROSE NUMBERS` are gone.
+- `check` is stateless and prints only errors and warnings (no diff against a prior run).
 - Charts are named after the nearest heading or short bold line above them (`<Text weight="medium">`), not only `h1`–`h6`.
 - Paths in `check` and `fix` output are relative to the canvas folder; positions read `page 1, 340px down`; `DATA` drops "(ranges from props)".
 - A cut SDK bar label says how many characters fit (the IDE's fixed cut, the same on every OS).
+- Unit tests: faster defaults where safe; heavier typecheck tests get a longer timeout for loaded CI runners.
 
 ## [3.6.0]
 #### 2026-12-06
