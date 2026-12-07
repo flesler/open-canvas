@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Changed
+- Skill `references/pdf.md`: opt-in `--render-options` snippet for PDF bookmarks (`outline` + `tagged` together), ~30% size note.
+
 ## [3.7.0]
 #### 2026-12-07
 
