@@ -95,7 +95,7 @@ export type TextLine = { page: number; text: string }
  */
 export type LinkInfo = { page: number; y: number; text: string; href: string; problem?: 'empty' | 'javascript' | 'anchor' | 'relative' }
 
-/** Painted text under WCAG AA. `need` is `4.5:1` or `3:1` (large text). `literal` is an inline color or fill. */
+/** Painted text under 3:1. `need` is `3:1`. `literal` is an inline color or fill. */
 export type ContrastHit = {
   page: number;
   y: number;
@@ -957,10 +957,12 @@ export function outlineEval(opts: {
 
 /**
  * Runs in the page (Playwright `evaluate`) after axe-core is injected.
- * HTML text is axe's `color-contrast` violations only. SVG `<text>` is measured here when its
- * fill and an ancestor background are both solid. Skipped: text under `smallTextPx` (SMALL TEXT),
- * ellipsis, gradients, images, SVG text inside a chart, and the SDK's own colors on the page
- * surface (text ramp, stat tones, links, buttons). A tinted background still counts.
+ * HTML text is axe's `color-contrast` violations only. SVG `<text>` is measured here when an
+ * ancestor background is solid. A fill with alpha is composited onto that background, the way axe
+ * composites HTML color (palette colors such as `#0D855AE0`). An SVG's fill is its color, not a
+ * parent's theme `color`. Skipped: text under `smallTextPx`
+ * (SMALL TEXT), ellipsis, gradients, images, SVG text inside a chart, and the SDK's own colors on
+ * the page surface (text ramp, stat tones, links, buttons). A tinted background still counts.
  * Must stay self-contained: no imports or outer references at runtime.
  */
 export async function contrastEval(opts: {
@@ -970,6 +972,8 @@ export async function contrastEval(opts: {
 }): Promise<ContrastHit[]> {
   const { bounds, pageTopPadPx, smallTextPx } = opts
   const HITS_MAX = 200
+  const MIN_RATIO = 3
+  const NEED = `${MIN_RATIO}:1`
   const host = document.getElementById('root') ?? document.body
   const hits: ContrastHit[] = []
   const seen = new Set<Element>()
@@ -1075,13 +1079,28 @@ export async function contrastEval(opts: {
     const scale = vb && vb.width > 0 && drawn > 0 ? drawn / vb.width : 1
     return px * scale
   }
-  const solidFill = (el: Element): string | undefined => {
+  const fillRgb = (el: Element): Rgb | undefined => {
     const fill = getComputedStyle(el).fill
     if (!fill || fill === 'none' || fill.startsWith('url')) {
       return undefined
     }
-    const rgb = parseRgb(fill)
-    return rgb && rgb[3] >= 0.99 ? hex(rgb) : undefined
+    return parseRgb(fill)
+  }
+  const composite = (fg: Rgb, bg: Rgb): Rgb => {
+    const a = fg[3]
+    return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1]
+  }
+  /** Opaque fill as-is, or a translucent fill painted on `bg`. */
+  const paintedFill = (el: Element, bg: string): string | undefined => {
+    const rgb = fillRgb(el)
+    if (!rgb || rgb[3] <= 0.02) {
+      return undefined
+    }
+    if (rgb[3] >= 0.99) {
+      return hex(rgb)
+    }
+    const base = parseRgb(`rgb(${parseInt(bg.slice(1, 3), 16)}, ${parseInt(bg.slice(3, 5), 16)}, ${parseInt(bg.slice(5, 7), 16)})`)
+    return base ? hex(composite(rgb, base)) : undefined
   }
   /** First opaque CSS background. A gradient or image on the way up is not a solid color. */
   const solidBackground = (el: Element): string | undefined => {
@@ -1156,6 +1175,10 @@ export async function contrastEval(opts: {
     return a < 255 && Math.max(r, g, b) - Math.min(r, g, b) <= 12 && (light >= 230 || light <= 30)
   }
   const themeRamp = (el: Element): boolean => {
+    // SVG text is painted with `fill`. HTML text uses the nearest inline `color`.
+    if (el.namespaceURI === 'http://www.w3.org/2000/svg') {
+      return rampColor(getComputedStyle(el).fill)
+    }
     let n: Element | null = el
     while (n) {
       const m = (n.getAttribute('style') || '').match(/(?:^|;)\s*color\s*:\s*([^;]+)/i)
@@ -1236,8 +1259,11 @@ export async function contrastEval(opts: {
       if (hiddenDeep(el) || ellipsis(el) || imageBackground(el) || paintedPx(el) < smallTextPx || chartSvg(el)) {
         continue
       }
-      if (el.closest('svg') && (!solidFill(el) || !solidBackground(el))) {
-        continue
+      if (el.closest('svg')) {
+        const bg = solidBackground(el)
+        if (!bg || !paintedFill(el, bg)) {
+          continue
+        }
       }
       const data = [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])].find(c => c.data?.fgColor && c.data.bgColor)?.data
       if (!data?.fgColor || !data.bgColor || typeof data.contrastRatio !== 'number') {
@@ -1245,10 +1271,10 @@ export async function contrastEval(opts: {
       }
       const fg = asHex(data.fgColor)
       const bg = asHex(data.bgColor)
-      if (!fg || !bg || designed(el, fg, bg)) {
+      if (!fg || !bg || designed(el, fg, bg) || data.contrastRatio > MIN_RATIO) {
         continue
       }
-      push(el, fg, bg, data.contrastRatio, data.expectedContrastRatio || '4.5:1')
+      push(el, fg, bg, data.contrastRatio, NEED)
     }
   }
 
@@ -1256,8 +1282,8 @@ export async function contrastEval(opts: {
     if (seen.has(t) || hits.length >= HITS_MAX || chartSvg(t) || hiddenDeep(t) || ellipsis(t) || paintedPx(t) < smallTextPx) {
       continue
     }
-    const fg = solidFill(t)
     const bg = solidBackground(t)
+    const fg = bg ? paintedFill(t, bg) : undefined
     if (!fg || !bg || imageBackground(t)) {
       continue
     }
@@ -1273,17 +1299,12 @@ export async function contrastEval(opts: {
     if (faded) {
       continue
     }
-    const px = paintedPx(t)
-    const w = getComputedStyle(t).fontWeight
-    const weight = w === 'bold' ? 700 : parseInt(w, 10) || 400
-    const large = px >= 24 || (weight >= 700 && px >= 18.66)
-    const needN = large ? 3 : 4.5
     const ratio = Math.floor(ratioOf(fg, bg) * 100) / 100
-    if (ratio > needN || designed(t, fg, bg)) {
+    if (ratio > MIN_RATIO || designed(t, fg, bg)) {
       continue
     }
     seen.add(t)
-    push(t, fg, bg, ratio, large ? '3:1' : '4.5:1')
+    push(t, fg, bg, ratio, NEED)
   }
   return hits
 }

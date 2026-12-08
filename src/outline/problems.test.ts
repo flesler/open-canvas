@@ -55,7 +55,7 @@ describe('renderProblems', () => {
   })
 
   it('warns on low contrast, collapses identical hits, and drops an ignored source line', () => {
-    const hit = (partial: Partial<ContrastHit>): ContrastHit => ({ page: 1, y: 12, text: 'Muted', fg: '#777777', bg: '#ffffff', ratio: 4.48, need: '4.5:1', ...partial })
+    const hit = (partial: Partial<ContrastHit>): ContrastHit => ({ page: 1, y: 12, text: 'Muted', fg: '#999999', bg: '#ffffff', ratio: 2.85, need: '3:1', ...partial })
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-contrast-'))
     const file = path.join(dir, 'x.canvas.tsx')
     fs.writeFileSync(file, '{/* open-canvas-ignore */}\n<p>Muted</p>\n')
@@ -63,20 +63,23 @@ describe('renderProblems', () => {
       contrast: [
         hit({}),
         hit({ y: 40 }),
-        hit({ y: 80, text: 'Dim', literal: '#777777', src: 'x.canvas.tsx:4:3' }),
+        hit({ y: 80, text: 'Dim', literal: '#999999', src: 'x.canvas.tsx:4:3' }),
         hit({ y: 90, text: 'Skip', src: `${file}:2:1` }),
         hit({ y: 100, text: 'Keep', src: '/tmp/does-not-exist-oc.tsx:1:1' }),
+        hit({ y: 110, text: 'On', fg: '#bbbbbb', ratio: 2.4, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
+        hit({ y: 140, text: '+2.40 pts', fg: '#bbbbbb', ratio: 2.4, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
       ],
     }), { size })
     expect(text.errors).toBe(0)
     expect(contrast).toEqual({
       lines: [
-        'CONTRAST · 3 warnings',
-        '\tpage 1, 12px down\t"Muted" ×2 #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
-        '\tpage 1, 80px down\t"Dim" (x.canvas.tsx:4:3) #777777 → #ffffff is 4.48:1 → change #777777 to reach 4.5:1',
-        '\tpage 1, 100px down\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #777777 → #ffffff is 4.48:1 → use a stronger text tone to reach 4.5:1',
+        'CONTRAST · 4 warnings',
+        '\tpage 1, 12px down\t"Muted" ×2 #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
+        '\tpage 1, 80px down\t"Dim" (x.canvas.tsx:4:3) #999999 → #ffffff is 2.85:1 → change #999999 to reach 3:1',
+        '\tpage 1, 100px down\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
+        '\tpage 1, 110px down\t"On" (hand.tsx:12:3) ×2 #bbbbbb → #ffffff is 2.4:1 → change #bbbbbb to reach 3:1',
       ],
-      warnings: 3,
+      warnings: 4,
     })
   })
 

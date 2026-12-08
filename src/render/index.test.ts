@@ -502,13 +502,13 @@ describe('outlineEval charts', () => {
     await page.close()
   })
 
-  it('flags solid text under WCAG AA and skips small, large, ellipsis, gradient, and chart-mark text', async () => {
+  it('flags text under 3:1, including translucent SVG fill, and skips small, ellipsis, gradient, and chart-mark text', async () => {
     const page = await browser.newPage()
     await page.setContent(`
       <body style="margin:0;background:#fff">
         <div id="root">
           <p style="color:#111111;background:#fff">Readable title</p>
-          <p style="color:#777777;background:#fff">Muted label</p>
+          <p style="color:#999999;background:#fff">Muted label</p>
           <p style="color:rgba(20, 20, 20, 0.54);background:#fff">Tertiary caption</p>
           <p style="color:rgba(240, 240, 240, 0.36);background:#181818">Dark quaternary</p>
           <p style="color:#ffffff;background:#8eb4f0">White on tint</p>
@@ -517,10 +517,21 @@ describe('outlineEval charts', () => {
           <p style="color:#777777;background:#fff;font-size:6px">Tiny muted</p>
           <p style="color:#777777;background:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:48px">Ellipsis label that is cut</p>
           <p style="color:#777777;background-image:linear-gradient(#fff,#eee)">Faded wash</p>
-          <svg width="220" height="40" style="background:#fff">
-            <text x="4" y="24" fill="#111111" font-size="16">Clear svg</text>
-            <text x="100" y="24" fill="#777777" font-size="16">Dim svg</text>
-          </svg>
+          <div style="color:rgba(20, 20, 20, 0.54);background:#fff">
+            <svg width="420" height="70" data-oc-src="hand.tsx:12:3" style="background:#fff">
+              <text x="4" y="24" fill="#111111" font-size="16">Clear svg</text>
+              <text x="100" y="24" fill="#999999" font-size="16">Dim svg</text>
+              <text x="200" y="24" fill="rgba(20, 20, 20, 0.74)" font-size="14">0 pts</text>
+              <text x="4" y="52" fill="#999999E0" font-size="14" font-weight="600">+2.40 pts</text>
+            </svg>
+          </div>
+          <div class="recharts-wrapper">
+            <svg width="200" height="40" style="background:#fff">
+              <g class="recharts-cartesian-axis-tick"><text x="8" y="24" fill="#0D855AE0" font-size="12" font-weight="600">tick</text></g>
+              <g class="recharts-tooltip"><text x="40" y="24" fill="#0D855AE0" font-size="12">tip</text></g>
+              <g class="recharts-label-list"><text x="80" y="24" fill="#0D855AE0" font-size="12">5</text></g>
+            </svg>
+          </div>
           <div data-oc-chart="bars">
             <svg width="200" height="40" style="background:#fff">
               <rect x="0" y="0" width="90" height="40" fill="#111111"/>
@@ -533,10 +544,13 @@ describe('outlineEval charts', () => {
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
     const height = await page.evaluate(() => document.documentElement.scrollHeight)
     const contrast = await page.evaluate(contrastEval, { bounds: [0, height], pageTopPadPx: 0, smallTextPx: 8 })
-    expect(contrast.map(c => c.text).sort()).toEqual(['Dim svg', 'Muted label', 'White on tint'])
+    expect(contrast.map(c => c.text).sort()).toEqual(['+2.40 pts', 'Dim svg', 'Muted label', 'White on tint'])
     const muted = contrast.find(c => c.text === 'Muted label')
-    expect(muted).toMatchObject({ fg: '#777777', bg: '#ffffff', need: '4.5:1', literal: '#777777' })
-    expect(muted && muted.ratio).toBeLessThan(4.5)
+    expect(muted).toMatchObject({ fg: '#999999', bg: '#ffffff', need: '3:1', literal: '#999999' })
+    expect(muted && muted.ratio).toBeLessThanOrEqual(3)
+    const gain = contrast.find(c => c.text === '+2.40 pts')
+    expect(gain).toMatchObject({ need: '3:1', literal: '#999999E0', src: 'hand.tsx:12:3' })
+    expect(gain && gain.ratio).toBeLessThanOrEqual(3)
     await page.close()
   })
 

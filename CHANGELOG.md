@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Fixed
+- `check` `CONTRAST` measures hand-drawn SVG `<text>` whose fill carries alpha (palette colors such as `#0D855AE0`) by compositing it onto the solid background, the same way HTML text is measured. The measured color is that fill. Labels of one color on the same source line print once with ×N. Library chart ticks, tooltips, and label lists stay skipped.
+
+##### Changed
+- `check` `CONTRAST` warns below 3:1.
+
 ## [3.9.0]
 #### 2026-12-08
 

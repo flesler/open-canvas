@@ -132,7 +132,7 @@ export function contrastIgnored(source: string, line: number): boolean {
   return [lines[line - 1], lines[line - 2]].some(l => !!l && IGNORE.test(l))
 }
 
-/** Identical text and colors print once with ×N. A tagged source line with `open-canvas-ignore` is dropped. */
+/** Identical text and colors print once with ×N. So do labels on one `data-oc-src` line that share a color. `open-canvas-ignore` on that line drops the hit. */
 function formatContrast(hits: ContrastHit[] | undefined, pageNum: (p: number) => number): RenderProblems['contrast'] {
   const at = atPage(pageNum)
   const cache = new Map<string, string>()
@@ -141,7 +141,8 @@ function formatContrast(hits: ContrastHit[] | undefined, pageNum: (p: number) =>
     if (sourceIgnored(h.src, cache)) {
       continue
     }
-    const key = `${h.text}\0${h.fg}\0${h.bg}\0${h.ratio}\0${h.need}\0${h.literal ?? ''}`
+    const text = h.src ? '' : h.text
+    const key = `${text}\0${h.src ?? ''}\0${h.fg}\0${h.bg}\0${h.ratio}\0${h.need}\0${h.literal ?? ''}`
     const row = groups.get(key)
     if (row) {
       row.n += 1
