@@ -141,11 +141,14 @@ function formatContrast(hits: ContrastHit[] | undefined, pageNum: (p: number) =>
     if (sourceIgnored(h.src, cache)) {
       continue
     }
-    const text = h.src ? '' : h.text
-    const key = `${text}\0${h.src ?? ''}\0${h.fg}\0${h.bg}\0${h.ratio}\0${h.need}\0${h.literal ?? ''}`
+    // One cause, one line: a source line and its color, or the same color pair anywhere. Backgrounds vary across striped or toned rows.
+    const key = h.src ? `${h.src}\0${h.literal ?? h.fg}\0${h.need}` : `${h.fg}\0${h.bg}\0${h.need}`
     const row = groups.get(key)
     if (row) {
       row.n += 1
+      if (h.ratio < row.hit.ratio) {
+        row.hit = h
+      }
     } else {
       groups.set(key, { hit: h, n: 1 })
     }

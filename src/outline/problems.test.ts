@@ -54,7 +54,7 @@ describe('renderProblems', () => {
     expect(out).toContain('div "Long" 265px wider than its box (clipped)')
   })
 
-  it('warns on low contrast, collapses identical hits, and drops an ignored source line', () => {
+  it('warns on low contrast, collapses hits by cause showing the worst, and drops an ignored source line', () => {
     const hit = (partial: Partial<ContrastHit>): ContrastHit => ({ page: 1, y: 12, text: 'Muted', fg: '#999999', bg: '#ffffff', ratio: 2.85, need: '3:1', ...partial })
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-contrast-'))
     const file = path.join(dir, 'x.canvas.tsx')
@@ -68,16 +68,18 @@ describe('renderProblems', () => {
         hit({ y: 100, text: 'Keep', src: '/tmp/does-not-exist-oc.tsx:1:1' }),
         hit({ y: 110, text: 'On', fg: '#bbbbbb', ratio: 2.4, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
         hit({ y: 140, text: '+2.40 pts', fg: '#bbbbbb', ratio: 2.4, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
+        hit({ y: 150, text: 'Toned row', fg: '#bbbbbb', bg: '#eeeeee', ratio: 2.2, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
+        hit({ y: 160, text: 'Other cell' }),
       ],
     }), { size })
     expect(text.errors).toBe(0)
     expect(contrast).toEqual({
       lines: [
         'CONTRAST · 4 warnings',
-        '\tpage 1, 12px down\t"Muted" ×2 #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
+        '\tpage 1, 12px down\t"Muted" ×3 #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
         '\tpage 1, 80px down\t"Dim" (x.canvas.tsx:4:3) #999999 → #ffffff is 2.85:1 → change #999999 to reach 3:1',
         '\tpage 1, 100px down\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
-        '\tpage 1, 110px down\t"On" (hand.tsx:12:3) ×2 #bbbbbb → #ffffff is 2.4:1 → change #bbbbbb to reach 3:1',
+        '\tpage 1, 150px down\t"Toned row" (hand.tsx:12:3) ×3 #bbbbbb → #eeeeee is 2.2:1 → change #bbbbbb to reach 3:1',
       ],
       warnings: 4,
     })

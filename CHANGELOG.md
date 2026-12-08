@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - `check` `CONTRAST` measures hand-drawn SVG `<text>` against the filled shape painted under it (badge circles, bars, cells), compositing the shape's alpha and opacity onto the page, instead of against the page behind the SVG. White labels on dark shapes no longer warn.
 
 ##### Changed
+- `check` `CONTRAST` prints one line per cause with the worst ratio and ×N: a source line and its color, whatever the background (striped or toned rows), or a color pair without a source line, whatever the text.
 - `check` `CONTRAST` lets bold text (weight 600+) pass at 2.5:1, and a ratio exactly at the minimum passes.
 
 ## [3.10.0]
