@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.8.0]
+#### 2026-12-08
+
 ##### Added
 - `./data/*.svg`: default import → markup string (`--formats cursor`); `?react` → SVG React component (`vite-plugin-svgr`). Skill [svg.md](src/vendor/skill-bundle/references/svg.md). Showcase: `GithubLogo` beside the repo link.
 
