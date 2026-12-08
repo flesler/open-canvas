@@ -183,6 +183,18 @@ run_local_dist() {
   run_with_open_canvas "local dist" node "$ROOT/dist/cli.js"
 }
 
+# vite → rollup needs a platform `@rollup/rollup-*` optional dep; npm/cli#4828 can skip it on `npm install *.tgz --omit=dev`.
+ensure_rollup_native() {
+  if node -e "require('rollup/dist/native.js')" >/dev/null 2>&1; then
+    return 0
+  fi
+  npm install --omit=dev
+  if ! node -e "require('rollup/dist/native.js')" >/dev/null 2>&1; then
+    echo "smoke: rollup platform binary still missing after npm install retry (npm/cli#4828)" >&2
+    exit 1
+  fi
+}
+
 run_pack_install() {
   echo "== smoke: npm pack + install (--omit=dev) =="
   local tarball_dir tarball pack_dir
@@ -212,6 +224,7 @@ run_pack_install() {
       npm install "$shim_tgz" --omit=dev
     fi
     npm install "$tarball" --omit=dev
+    ensure_rollup_native
 
     printf '%s\n' \
       'import { Stack } from "cursor/canvas"' \
