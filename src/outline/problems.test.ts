@@ -70,18 +70,20 @@ describe('renderProblems', () => {
         hit({ y: 140, text: '+2.40 pts', fg: '#bbbbbb', ratio: 2.4, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
         hit({ y: 150, text: 'Toned row', fg: '#bbbbbb', bg: '#eeeeee', ratio: 2.2, literal: '#bbbbbb', src: 'hand.tsx:12:3' }),
         hit({ y: 160, text: 'Other cell' }),
+        hit({ y: 170, text: 'Live', fg: '#66c0a2', bg: '#fcfcfc', ratio: 2.12, literal: '#52B896E0', src: 'badge.tsx:3:1' }),
       ],
     }), { size })
     expect(text.errors).toBe(0)
     expect(contrast).toEqual({
       lines: [
-        'CONTRAST · 4 warnings',
+        'CONTRAST · 5 warnings',
         '\tpage 1, 12px down\t"Muted" ×3 #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
         '\tpage 1, 80px down\t"Dim" (x.canvas.tsx:4:3) #999999 → #ffffff is 2.85:1 → change #999999 to reach 3:1',
         '\tpage 1, 100px down\t"Keep" (/tmp/does-not-exist-oc.tsx:1:1) #999999 → #ffffff is 2.85:1 → use a stronger text tone to reach 3:1',
         '\tpage 1, 150px down\t"Toned row" (hand.tsx:12:3) ×3 #bbbbbb → #eeeeee is 2.2:1 → change #bbbbbb to reach 3:1',
+        '\tpage 1, 170px down\t"Live" (badge.tsx:3:1) #66c0a2 → #fcfcfc is 2.12:1 → use chart.palette.green (3.62:1) instead of #52B896E0',
       ],
-      warnings: 4,
+      warnings: 5,
     })
   })
 

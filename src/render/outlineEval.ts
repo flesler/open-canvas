@@ -1173,7 +1173,7 @@ export async function contrastEval(opts: {
     if (styled && /^(#|rgb|hsl)/i.test(styled)) {
       // React writes `#2b6cb0` back as `rgb(43, 108, 176)`; hex is what the source has.
       const rgb = parseRgb(styled)
-      return rgb && rgb[3] >= 0.99 ? hex(rgb) : styled
+      return !rgb ? styled : rgb[3] >= 0.99 ? hex(rgb) : `${hex(rgb)}${Math.round(rgb[3] * 255).toString(16).padStart(2, '0')}`
     }
     for (const attr of ['fill', 'color']) {
       const v = el.getAttribute(attr)

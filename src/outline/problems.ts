@@ -4,6 +4,7 @@ import type { DataImportSize } from '../export/viteConfig.js'
 import type { CanvasOutline, ChartData, ConsoleEntry, ContrastHit, LinkInfo, MinFont, StagedOutline } from '../render/index.js'
 import { SMALL_TEXT_PX } from '../render/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
+import { paletteHint } from './paletteHint.js'
 
 /** Inlined data above this makes the HTML slow to open (the runtime alone is about 1 MB). */
 const DATA_BYTES_MAX = 1_000_000
@@ -158,8 +159,9 @@ function formatContrast(hits: ContrastHit[] | undefined, pageNum: (p: number) =>
     const h = r.hit
     const src = h.src ? ` (${h.src})` : ''
     const times = r.n > 1 ? ` ×${r.n}` : ''
-    const edit = h.literal ? `change ${h.literal}` : 'use a stronger text tone'
-    return `\t${at(h.page, h.y)}\t"${h.text}"${src}${times} ${h.fg} → ${h.bg} is ${h.ratio}:1 → ${edit} to reach ${h.need}`
+    const swap = paletteHint(h.literal, h.bg, h.need)
+    const edit = swap ? `use ${swap} instead of ${h.literal}` : `${h.literal ? `change ${h.literal}` : 'use a stronger text tone'} to reach ${h.need}`
+    return `\t${at(h.page, h.y)}\t"${h.text}"${src}${times} ${h.fg} → ${h.bg} is ${h.ratio}:1 → ${edit}`
   })
   if (all.length > body.length) {
     body.push(`\t… ${all.length - body.length} more`)
