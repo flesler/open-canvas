@@ -19,9 +19,10 @@ describe('parseDataContent', () => {
     expect(rows[0].a).toBe('1')
   })
 
-  it('returns txt and md as strings', () => {
+  it('returns txt, md, and svg as strings', () => {
     expect(parseDataContent('.txt', 'hello')).toBe('hello')
     expect(parseDataContent('.md', '# Title\n\nbody')).toBe('# Title\n\nbody')
+    expect(parseDataContent('.svg', '<svg></svg>')).toBe('<svg></svg>')
   })
 })
 
@@ -84,6 +85,24 @@ describe('formatCursorCanvasEmit', () => {
 })
 
 describe('emitCursorCanvas', () => {
+  it('inlines svg as a string const', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-svg-'))
+    fs.writeFileSync(path.join(dir, 'icon.svg'), '<svg><title>x</title></svg>')
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(canvas, 'import icon from \'./icon.svg\'\nexport default function Mini() { return icon }\n')
+    const out = path.join(dir, 'mini-out.canvas.tsx')
+    emitCursorCanvas(canvas, out)
+    expect(fs.readFileSync(out, 'utf8')).toContain('const icon = "<svg><title>x</title></svg>"')
+  })
+
+  it('rejects svg?react on cursor emit', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-svg-react-'))
+    fs.writeFileSync(path.join(dir, 'logo.svg'), '<svg/>')
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(canvas, 'import Logo from \'./logo.svg?react\'\nexport default function Mini() { return <Logo /> }\n')
+    expect(() => emitCursorCanvas(canvas, path.join(dir, 'out.canvas.tsx'))).toThrow(/web-only/)
+  })
+
   it('inlines md as a string const', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
     fs.writeFileSync(path.join(dir, 'note.md'), '# Hi\n')

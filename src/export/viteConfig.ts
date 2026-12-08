@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin, UserConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import svgr from 'vite-plugin-svgr'
 import type { CanvasStateSidecar } from '../canvas/stateSidecar.js'
 import { canvasStateSeedPreamble } from '../canvas/stateSidecar.js'
 import { pkgRoot } from '../pkg.js'
@@ -64,6 +65,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       ...(input.chartProbe ? [chartSourcePlugin()] : []),
       canvasStateSeedPlugin(absCanvas, input.canvasState),
       react(),
+      svgr(),
       dataImportsPlugin(),
       ...(input.chartProbe ? [chartProbePlugin(shimEntry, canvasAlias)] : []),
       htmlTitlePlugin(input.title),
@@ -192,7 +194,20 @@ function exportShellThemePlugin(theme: 'light' | 'dark'): Plugin {
 function dataImportsPlugin(): Plugin {
   return {
     name: 'canvas-data-imports',
+    enforce: 'pre',
+    load(id) {
+      const file = id.split('?')[0] ?? id
+      if (!/\.svg$/i.test(file) || file.includes(`${path.sep}node_modules${path.sep}`) || !fs.existsSync(file)) {
+        return
+      }
+      // `viteDataModule` returns nothing for `?url`, `?raw`, and `?react` (SVGR owns `?react`).
+      return viteDataModule(id, fs.readFileSync(file, 'utf8'))?.code
+    },
     transform(src, id) {
+      const file = id.split('?')[0] ?? id
+      if (/\.svg$/i.test(file)) {
+        return
+      }
       const mod = viteDataModule(id, src)
       if (!mod) {
         return
@@ -322,9 +337,10 @@ function chartSourcePlugin(): Plugin {
       if (!/\.[jt]sx$/.test(file) || file.includes('/node_modules/')) {
         return
       }
-      // `import { LineChart as Trend }` tags `<Trend`.
+      // `import { LineChart as Trend }` tags `<Trend`; `import Logo from '…svg?react'` tags `<Logo`.
       const aliases = [...src.matchAll(new RegExp(`\\b(?:${SOURCE_TAGS.join('|')})\\s+as\\s+(\\w+)`, 'g'))].map(m => m[1])
-      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases].join('|')})(?=[\\s/>])`, 'g')
+      const svgReact = [...src.matchAll(/import\s+(?:type\s+)?(\w+)\s+from\s+['"][^'"]+\.svg\?react['"]/g)].map(m => m[1])
+      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases, ...svgReact].join('|')})(?=[\\s/>])`, 'g')
       if (!tags.test(src)) {
         return
       }

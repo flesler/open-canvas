@@ -7,9 +7,9 @@ import { canvasStateSeedPreamble, readCanvasStateSidecar } from '../canvas/state
 export { canvasStem } from './canvasStem.js'
 
 /** Relative data imports beside a canvas (json handled by Vite natively). */
-export const DATA_FILE_EXT = /\.(jsonl|json|csv|tsv|ya?ml|txt|md)$/i
+export const DATA_FILE_EXT = /\.(jsonl|json|csv|tsv|ya?ml|txt|md|svg)$/i
 
-const VITE_DATA_EXT = /\.(jsonl|csv|tsv|ya?ml|txt|md)$/i
+const VITE_DATA_EXT = /\.(jsonl|csv|tsv|ya?ml|txt|md|svg)$/i
 
 export function parseJsonl(raw: string): unknown[] {
   const lines = raw.split(/\r?\n/).filter(line => line.trim() !== '')
@@ -37,6 +37,7 @@ export function parseDataContent(ext: string, raw: string): unknown {
       return parseYaml(raw)
     case '.txt':
     case '.md':
+    case '.svg':
       return raw
     default:
       throw new Error(`unsupported data file extension: ${ext}`)
@@ -51,6 +52,9 @@ export function loadDataFile(filePath: string): unknown {
 
 /** Vite transform for non-JSON data imports; JSON uses Vite's built-in handling. */
 export function viteDataModule(filePath: string, raw: string): { code: string } | undefined {
+  if (/\?(?:url|raw|react)\b/.test(filePath)) {
+    return undefined
+  }
   const file = filePath.split('?')[0] ?? filePath
   if (!VITE_DATA_EXT.test(file)) {
     return undefined
@@ -160,6 +164,9 @@ export function emitCursorCanvas(
     }
     if (!spec.startsWith('.')) {
       throw new Error(`cursor emit: only cursor/canvas and relative data imports allowed (got ${spec}, a web-only library import; export html/png/pdf/jpg instead)`)
+    }
+    if (/\.svg\?react/i.test(spec)) {
+      throw new Error(`cursor emit: ${spec} is web-only; import the .svg without ?react to inline markup`)
     }
     const resolved = path.resolve(canvasDir, spec)
     if (!DATA_FILE_EXT.test(resolved)) {

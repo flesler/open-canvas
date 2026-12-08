@@ -1,5 +1,5 @@
 /**
- * SDK showcase — `cursor/canvas`, one raw Mantine/recharts line chart, and ./data/.
+ * SDK showcase — `cursor/canvas`, one raw Mantine/recharts line chart, and ./data/*.
  *
  * Single example for check, smoke, contract, and the README screenshot.
  */
@@ -12,6 +12,7 @@ import daily from './data/daily.tsv'
 import deployEvents from './data/deploy-events.jsonl'
 import outlierRows from './data/outliers.csv'
 import phaseRssMb from './data/phase-rss.yaml'
+import GithubLogo from './data/github-mark.svg?react'
 import report from './data/report.json'
 
 type PhaseRssMb = {
@@ -582,7 +583,15 @@ export default function ShowcaseCanvas() {
             <H1>Cursor Canvas SDK showcase</H1>
             <Spacer />
             <ExportThemeToggleLink />
-            <Link href={repoUrl}>open-canvas</Link>
+            <Row gap={6} align="center">
+              <GithubLogo
+                width={16}
+                height={16}
+                style={{ color: theme.text.link, flexShrink: 0 }}
+                aria-hidden
+              />
+              <Link href={repoUrl}>open-canvas</Link>
+            </Row>
           </Row>
           <Text tone="secondary">
             <Code>cursor/canvas</Code> gallery — shim <Code>{shimDep}</Code>,{' '}

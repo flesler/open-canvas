@@ -46,6 +46,17 @@ declare module '*.md' {
   export default text
 }
 
+declare module '*.svg' {
+  const markup: string
+  export default markup
+}
+
+declare module '*.svg?react' {
+  import type { FC, SVGProps } from 'react'
+  const ReactComponent: FC<SVGProps<SVGSVGElement>>
+  export default ReactComponent
+}
+
 declare module '*.css' {
   const href: string
   export default href

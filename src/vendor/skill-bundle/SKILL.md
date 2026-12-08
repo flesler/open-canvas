@@ -16,7 +16,7 @@ Types: [typing](references/typing.md) when authoring props. Beyond the SDK, impo
 |Topic|open-canvas|
 |---|---|
 |Canvas file path|Any `*.canvas.tsx` — not only IDE `…/canvases/`|
-|Data|Sibling `./data/*` (json, jsonl as an array of rows, yaml, tsv, csv, txt, md); optional `<stem>.canvas.data.json`|
+|Data|Sibling `./data/*` (json, jsonl as an array of rows, yaml, tsv, csv, txt, md, svg — [svg](references/svg.md)); optional `<stem>.canvas.data.json`|
 |Check after each change|`open-canvas check <file>` — types, `LINT` and render problems; `--fast` for types and `LINT` only (`cursor/canvas` + bundled libraries — [libraries](references/libraries.md))|
 |See the page|`open-canvas outline <file>` — what each PDF page holds, sizes, chart `DATA` and `⚠` under their blocks; `--text` for the visible text, `--grep <regex>` for matching lines (`p<page>:<line>`; grep's `-i -F -v -C`), `--links` for links|
 |Export|`open-canvas generate <file>` → `./out`|

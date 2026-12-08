@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Added
+- `./data/*.svg`: default import → markup string (`--formats cursor`); `?react` → SVG React component (`vite-plugin-svgr`). Skill [svg.md](src/vendor/skill-bundle/references/svg.md). Showcase: `GithubLogo` beside the repo link.
+
 ##### Changed
 - Skill `references/pdf.md`: opt-in `--render-options` snippet for PDF bookmarks (`outline` + `tagged` together), ~30% size note.
 

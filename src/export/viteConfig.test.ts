@@ -72,6 +72,16 @@ function runTransform(plugin: Plugin, code: string, id: string) {
   return (fn as (code: string, id: string) => TransformResult | undefined)(code, id)
 }
 
+function runLoad(plugin: Plugin, id: string): string | undefined {
+  const hook = plugin.load
+  if (!hook) {
+    return undefined
+  }
+  const fn = typeof hook === 'function' ? hook : hook.handler
+  const result = (fn as (id: string) => string | undefined)(id)
+  return typeof result === 'string' ? result : undefined
+}
+
 function runTransformIndexHtml(plugin: Plugin, html: string) {
   const hook = plugin.transformIndexHtml
   if (!hook || typeof hook !== 'function') {
@@ -161,6 +171,27 @@ describe('dataImportsPlugin', () => {
     const plugin = dataImportsPlugin()
     const out = runTransform(plugin, 'export copy', txt)
     expect(out?.code).toBe('export default "export copy"')
+  })
+
+  it('loads a plain svg as a markup string', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-data-plugin-svg-'))
+    const svg = path.join(dir, 'pipe.svg')
+    fs.writeFileSync(svg, '<svg></svg>')
+    const plugin = dataImportsPlugin()
+    expect(runLoad(plugin, svg)).toBe('export default "<svg></svg>"')
+    expect(runTransform(plugin, '<svg></svg>', svg)).toBeUndefined()
+  })
+
+  it('leaves svg?url and svg?react to Vite and SVGR', () => {
+    const plugin = dataImportsPlugin()
+    expect(runLoad(plugin, '/foo/pipe.svg?url')).toBeUndefined()
+    expect(runLoad(plugin, '/foo/pipe.svg?react')).toBeUndefined()
+  })
+
+  it('leaves node_modules svg to Vite', () => {
+    const plugin = dataImportsPlugin()
+    const id = `/pkg${path.sep}node_modules${path.sep}ui${path.sep}icon.svg`
+    expect(runLoad(plugin, id)).toBeUndefined()
   })
 })
 
@@ -299,6 +330,7 @@ describe('buildExportViteConfig', () => {
     const config = buildExportViteConfig(defaultInput())
     const names = flattenPlugins(config.plugins).map(p => p.name)
     expect(names).toContain('canvas-state-seed')
+    expect(names).toContain('vite-plugin-svgr')
     expect(names).toContain('canvas-data-imports')
     expect(names).toContain('html-title')
     expect(names).toContain('vite:singlefile')
