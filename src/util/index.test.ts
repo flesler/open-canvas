@@ -95,12 +95,20 @@ describe('emitCursorCanvas', () => {
     expect(fs.readFileSync(out, 'utf8')).toContain('const icon = "<svg><title>x</title></svg>"')
   })
 
-  it('rejects svg?react on cursor emit', () => {
+  it('inlines svg?react as a one-line component', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-svg-react-'))
-    fs.writeFileSync(path.join(dir, 'logo.svg'), '<svg/>')
+    fs.writeFileSync(
+      path.join(dir, 'logo.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" d="M0 0h1v1H0z" /></svg>',
+    )
     const canvas = path.join(dir, 'mini.canvas.tsx')
     fs.writeFileSync(canvas, 'import Logo from \'./logo.svg?react\'\nexport default function Mini() { return <Logo /> }\n')
-    expect(() => emitCursorCanvas(canvas, path.join(dir, 'out.canvas.tsx'))).toThrow(/web-only/)
+    const out = path.join(dir, 'out.canvas.tsx')
+    emitCursorCanvas(canvas, out)
+    const text = fs.readFileSync(out, 'utf8')
+    expect(text).toBe(
+      'const Logo = (props: any) => <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" {...props}><path fillRule="evenodd" d="M0 0h1v1H0z" /></svg>;\nexport default function Mini() { return <Logo /> }\n',
+    )
   })
 
   it('inlines md as a string const', () => {

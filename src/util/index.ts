@@ -1,3 +1,4 @@
+import { transform } from '@svgr/core'
 import { csvParse, tsvParse } from 'd3-dsv'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -165,8 +166,15 @@ export function emitCursorCanvas(
     if (!spec.startsWith('.')) {
       throw new Error(`cursor emit: only cursor/canvas and relative data imports allowed (got ${spec}, a web-only library import; export html/png/pdf/jpg instead)`)
     }
-    if (/\.svg\?react/i.test(spec)) {
-      throw new Error(`cursor emit: ${spec} is web-only; import the .svg without ?react to inline markup`)
+    if (/\.svg\?react$/i.test(spec)) {
+      const binding = imp.getDefaultImport()
+      if (!binding) {
+        throw new Error(`cursor emit: use default import for data: ${spec}`)
+      }
+      const svgPath = path.resolve(canvasDir, spec.replace(/\?react$/i, ''))
+      inlines.push(svgReactInline(binding.getText(), fs.readFileSync(svgPath, 'utf8')))
+      imp.remove()
+      continue
     }
     const resolved = path.resolve(canvasDir, spec)
     if (!DATA_FILE_EXT.test(resolved)) {
@@ -210,4 +218,15 @@ export function formatCursorCanvasEmit(parts: {
   }
   out += `${parts.body}\n`
   return out
+}
+
+// Cursor's canvas stubs expose `React` as a value, not a namespace, so `React.SVGProps` fails there.
+// `any` accepts width, fill, and style in that check and in open-canvas.
+function svgReactInline(name: string, svg: string): string {
+  return transform.sync(svg, {
+    plugins: ['@svgr/plugin-jsx'],
+    jsxRuntime: 'automatic',
+    typescript: true,
+    template: ({ componentName, jsx }, { tpl }) => tpl`const ${componentName} = (props: any) => ${jsx};`,
+  }, { componentName: name }).trim()
 }

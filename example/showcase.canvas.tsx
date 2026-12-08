@@ -31,7 +31,7 @@ function ExportThemeToggleLink() {
   const dark = kind === 'dark'
   const link = { color: text.link }
   return (
-    <div className="hide-for-pdf">
+    <div className="hide-for-pdf" style={{ display: 'contents' }}>
       <Row gap={12} align="center">
         <a href={dark ? './' : './dark.html'} target="_self" style={link}>
           {dark ? 'Light mode' : 'Dark mode'}
@@ -579,18 +579,19 @@ export default function ShowcaseCanvas() {
       <style>{'@media print { .hide-for-pdf { display: none !important; } }'}</style>
       <Section id="section-intro">
         <Stack gap={12}>
-          <Row gap={12} align="center">
+          <Row gap={12} align="center" justify="space-between" style={{ width: '100%' }}>
             <H1>Cursor Canvas SDK showcase</H1>
-            <Spacer />
-            <ExportThemeToggleLink />
-            <Row gap={6} align="center">
-              <GithubLogo
-                width={16}
-                height={16}
-                style={{ color: theme.text.link, flexShrink: 0 }}
-                aria-hidden
-              />
-              <Link href={repoUrl}>open-canvas</Link>
+            <Row gap={12} align="center">
+              <ExportThemeToggleLink />
+              <Row gap={6} align="center">
+                <GithubLogo
+                  width={16}
+                  height={16}
+                  style={{ color: theme.text.link, flexShrink: 0 }}
+                  aria-hidden
+                />
+                <Link href={repoUrl}>open-canvas</Link>
+              </Row>
             </Row>
           </Row>
           <Text tone="secondary">
