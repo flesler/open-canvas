@@ -9,6 +9,7 @@ import type { RenderOptions } from './options.js'
 import { markdownEval, renderMarkdown } from './markdown.js'
 import { CHART_PROBE, contrastEval, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
+import type { InspectResult } from './inspectEval.js'
 
 const require = createRequire(pathInPkg('package.json'))
 
@@ -54,6 +55,50 @@ export type StagedMeasureInput = Narrowing & {
   slackPx?: number;
   /** Also collect visible text per page (`outline --text`). */
   withText?: boolean
+}
+
+export type StagedInspectInput = Omit<Narrowing, 'selectors'> & {
+  htmlPath: string;
+  options: RenderOptions;
+  minHeightPx?: number;
+  uniformPageHeight?: boolean;
+  inspect: string[]
+}
+
+export async function measureStagedInspect(input: StagedInspectInput): Promise<InspectResult> {
+  if (!fs.existsSync(input.htmlPath)) {
+    throw new Error(`HTML artifact missing: ${input.htmlPath}`)
+  }
+  if (!input.inspect.length) {
+    throw new Error('--inspect requires a CSS selector')
+  }
+  return withChromiumPage(input.options.launch, input.options.page, async (page) => {
+    const watch = watchPage(page)
+    await loadCanvas(page, input.htmlPath, watch)
+    await narrow(page, { page: input.page }, watch)
+    await page.emulateMedia({ media: 'print' })
+    const widthPx = input.options.page.viewport.width
+    const layout = await page.evaluate(canvasPrintEval, {
+      mode: 'layout' as const,
+      widthPx,
+      bodyPaddingFallback: 48,
+      minHeightPx: input.minHeightPx,
+      uniformPageHeight: input.uniformPageHeight,
+    }) as PrintLayout
+    const result = await runInspectEval(page, {
+      selectors: input.inspect,
+      bounds: layout.bounds,
+      pageTopPadPx: layout.pageTopPadPx,
+      widthPx,
+    })
+    if (!result.matches.length) {
+      throw new Error(`selector not matched: ${input.inspect.join(', ')}`)
+    }
+    if (watch.errors.length) {
+      throw new Error(watch.errors.join('\n'))
+    }
+    return result
+  })
 }
 
 export async function measureStagedExport(input: StagedMeasureInput): Promise<StagedOutline> {
@@ -600,4 +645,50 @@ export const forTests = {
   narrow,
   watchPage,
   writePdf,
+  runInspectEval,
+}
+
+const INSPECT_LOADED = '__ocInspectEvalLoaded'
+
+let inspectBundleJs: string | undefined
+let inspectBundlePromise: Promise<string> | undefined
+
+async function runInspectEval(
+  page: Page,
+  opts: { selectors: string[]; bounds: number[]; pageTopPadPx: number; widthPx: number },
+): Promise<InspectResult> {
+  const loaded = await page.evaluate(flag => Boolean((globalThis as Record<string, unknown>)[flag]), INSPECT_LOADED)
+  if (!loaded) {
+    await page.addScriptTag({ content: await loadInspectBrowserBundle() })
+    await page.evaluate((flag) => {
+      (globalThis as Record<string, unknown>)[flag] = true
+    }, INSPECT_LOADED)
+  }
+  return page.evaluate(async (input) => {
+    const fn = (globalThis as typeof globalThis & { __ocInspectEval?: (o: typeof input) => Promise<InspectResult> }).__ocInspectEval
+    if (!fn) {
+      throw new Error('inspect eval bundle missing')
+    }
+    return await fn(input)
+  }, opts)
+}
+
+function loadInspectBrowserBundle(): Promise<string> {
+  if (inspectBundleJs) {
+    return Promise.resolve(inspectBundleJs)
+  }
+  if (!inspectBundlePromise) {
+    inspectBundlePromise = readOrBuildInspectBrowserBundle()
+  }
+  return inspectBundlePromise
+}
+
+async function readOrBuildInspectBrowserBundle(): Promise<string> {
+  const outFile = pathInPkg('dist', 'inspectEval.browser.js')
+  if (!fs.existsSync(outFile)) {
+    const { writeInspectBrowserBundle } = await import('./buildInspectBundle.js')
+    await writeInspectBrowserBundle(path.dirname(outFile))
+  }
+  inspectBundleJs = fs.readFileSync(outFile, 'utf8')
+  return inspectBundleJs
 }

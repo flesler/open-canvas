@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { grepMatcher } from '../outline/grep.js'
-import { DEFAULT_MAX_LINES, DEFAULT_SLACK_PX, formatOutline, runOutline } from '../outline/index.js'
+import { DEFAULT_MAX_LINES, DEFAULT_SLACK_PX, formatInspect, formatOutline, runInspect, runOutline } from '../outline/index.js'
 import { defineCommand } from '../util/defineCommand.js'
 import { sharedCliExportOptionsSchema, sharedRuntimeExportFields } from './generate.js'
 
@@ -19,6 +19,7 @@ const outlineInput = sharedCliExportOptionsSchema.extend({
   beforeContext: z.coerce.number().int().nonnegative().optional().describe('with --grep: lines of context before each match').meta({ alias: 'B' }),
   afterContext: z.coerce.number().int().nonnegative().optional().describe('with --grep: lines of context after each match').meta({ alias: 'A' }),
   links: z.boolean().default(false).describe('list the links per page with their href and ⚠ for ones that go nowhere'),
+  inspect: z.array(z.string()).default([]).describe('deep in-place measurements for matched elements (repeatable; comma-separated ok); cannot combine with --selector'),
   ...sharedRuntimeExportFields,
 })
 
@@ -39,6 +40,7 @@ export const OUTLINE_VIEW_ONLY = {
   beforeContext: true,
   afterContext: true,
   links: true,
+  inspect: true,
 } as const
 
 export type OutlineViewKey = keyof typeof OUTLINE_VIEW_ONLY
@@ -54,6 +56,16 @@ export default defineCommand({
 })
 
 async function executeOutline(opts: OutlineInput): Promise<string> {
+  if (opts.inspect.length && opts.selector.length) {
+    throw new Error('cannot combine --inspect with --selector (--inspect measures in place; --selector re-parents matches)')
+  }
+  if (opts.inspect.length) {
+    if (opts.text || opts.grep.length || opts.links) {
+      throw new Error('--inspect cannot combine with --text, --grep, or --links')
+    }
+    const { measure, format } = await runInspect(opts)
+    return formatInspect(measure, format)
+  }
   const grep = opts.grep.length
     ? {
       patterns: opts.grep,

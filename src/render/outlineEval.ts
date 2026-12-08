@@ -333,9 +333,10 @@ export function outlineEval(opts: {
       const texts = Array.from(el.querySelectorAll('text'), svgTextOf).map(t => t.trim()).filter(Boolean)
       const font = texts.length ? minFont(el) : undefined
       const tooSmall = font !== undefined && font.px < smallTextPx
-      if ((tooSmall || (r.width >= 48 && r.height >= 48)) && r.width > 0 && !hidden(el)) {
-        const title = el.getAttribute('aria-label') || el.querySelector(':scope > title')?.textContent
-        const label = title ? clean(title) : texts.length ? clean(`text: ${texts.slice(0, 4).join(' · ')}${texts.length > 4 ? ` +${texts.length - 4}` : ''}`) : ''
+      const title = el.getAttribute('aria-label') || el.querySelector(':scope > title')?.textContent
+      const named = Boolean(title?.trim())
+      if ((named || tooSmall || (r.width >= 48 && r.height >= 48)) && r.width > 0 && r.height > 0 && !hidden(el)) {
+        const label = named ? clean(title) : texts.length ? clean(`text: ${texts.slice(0, 4).join(' · ')}${texts.length > 4 ? ` +${texts.length - 4}` : ''}`) : ''
         push(r, depth, { kind: 'svg', label, minFont: font })
       }
       return

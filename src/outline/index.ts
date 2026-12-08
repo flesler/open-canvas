@@ -7,8 +7,9 @@ import { buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../exp
 import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, Narrowing, OutlineNode, StagedOutline } from '../render/index.js'
+import type { InspectMatch, InspectResult } from '../render/inspectEval.js'
 import { outlineReferenceDocPath } from '../util/paths.js'
-import { isNarrowed, measureStagedExport, SMALL_TEXT_PX } from '../render/index.js'
+import { isNarrowed, measureStagedExport, measureStagedInspect, SMALL_TEXT_PX } from '../render/index.js'
 import { canvasStem, parseSelectors, titleCaseFromStem } from '../util/index.js'
 import { chartSummary, chartWarnings } from './charts.js'
 import { formatGrep } from './grep.js'
@@ -21,13 +22,81 @@ import { outlineReactDev } from './reactDev.js'
 export const DEFAULT_SLACK_PX = 80
 export const DEFAULT_MAX_LINES = 200
 
-export const forTests = { formatOutline }
-
 /** `outline` flags; `check` renders with the defaults for the view-only ones. */
 export type RunOutlineInput = Omit<OutlineInput, OutlineViewKey> & Partial<Pick<OutlineInput, 'maxLines' | 'slack' | 'text'>>
 
 /** A measured canvas, what `formatOutline` needs to print it, and the staged HTML size for `check`. */
 export type OutlineRun = { measure: StagedOutline; format: FormatOpts; size: SizeReport }
+
+export type InspectRun = { measure: InspectResult; format: FormatInspectOpts }
+
+export type RunInspectInput = Omit<OutlineInput, OutlineViewKey | 'selector' | 'text' | 'maxLines' | 'slack' | 'grep' | 'links'> & {
+  inspect: string[]
+}
+
+/** Staged build + in-place inspect (no outline block list). */
+export async function runInspect(opts: RunInspectInput): Promise<InspectRun> {
+  const canvasPath = path.resolve(opts.canvas)
+  if (!fs.existsSync(canvasPath)) {
+    throw new Error(`canvas not found: ${canvasPath}`)
+  }
+  const inspect = parseSelectors(opts.inspect)
+  if (!inspect?.length) {
+    throw new Error('--inspect requires a CSS selector')
+  }
+  const title = opts.title ?? titleCaseFromStem(canvasStem(canvasPath))
+  const outDir = path.resolve(path.dirname(canvasPath), opts.out ?? 'out')
+  const { theme, brand } = opts
+  const options = resolveRenderOptions({
+    theme,
+    width: opts.width,
+    minHeight: opts.minHeight,
+    renderOptions: opts.renderOptions,
+  })
+  const minHeight = options.page.minHeight
+  fs.mkdirSync(outDir, { recursive: true })
+  const buildDir = viteBuildDir(outDir, canvasPath)
+  const stagedHtml = path.join(buildDir, 'index.html')
+  const formatOpts: FormatInspectOpts = {
+    file: path.basename(canvasPath),
+    selectors: inspect,
+    page: opts.page,
+  }
+  const canvasState = resolveCanvasState(canvasPath, opts.state)
+  const debug = process.env.OPEN_CANVAS_DEBUG === '1' || process.env.OPEN_CANVAS_DEBUG === 'true'
+  try {
+    await build({
+      ...buildExportViteConfig({
+        canvasPath,
+        outDir,
+        theme,
+        brand,
+        title,
+        canvasState,
+        basePath: process.env.BASE_PATH,
+        reactDev: outlineReactDev(),
+        chartProbe: true,
+      }),
+      logLevel: debug ? 'info' : 'silent',
+    })
+    if (!fs.existsSync(stagedHtml)) {
+      throw new Error('vite build did not produce _build/index.html')
+    }
+    const measure = await measureStagedInspect({
+      htmlPath: stagedHtml,
+      options,
+      page: opts.page,
+      minHeightPx: typeof minHeight === 'number' ? minHeight : undefined,
+      uniformPageHeight: minHeight === 'max',
+      inspect,
+    })
+    return { measure, format: formatOpts }
+  } finally {
+    cleanupViteBuildDir(buildDir)
+  }
+}
+
+export const forTests = { formatOutline, formatInspect }
 
 /** Builds the outline bundle (React development build, chart probe) and measures it in Chromium. */
 export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
@@ -133,6 +202,11 @@ export type FormatOpts = Narrowing & {
   links?: boolean
 }
 
+export type FormatInspectOpts = Narrowing & {
+  file: string;
+  selectors: string[]
+}
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** The view: each page's blocks (chart DATA and ⚠ marks under their block), or its text with `--text`. */
@@ -204,6 +278,41 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
     lines.push('', hint)
   }
   lines.push('', `Edge cases and heuristics: ${outlineReferenceDocPath()}`)
+  return lines.join('\n')
+}
+
+/** Inspect stdout: legend once, then each match and pairwise deltas (first vs the rest). */
+export function formatInspect(result: InspectResult, opts: FormatInspectOpts): string {
+  const lines = [
+    `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
+    'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)',
+  ]
+  const subset = [
+    opts.page ? `--page ${opts.page}` : '',
+    opts.selectors?.length ? `--inspect ${opts.selectors.join(' · ')}` : '',
+  ].filter(Boolean)
+  if (subset.length) {
+    lines.push(`Scope · ${subset.join(' · ')}`)
+  }
+  lines.push('', 'Matches')
+  for (const m of result.matches) {
+    lines.push(
+      '',
+      `${m.selector} · ${m.label}${m.src ? ` · ${m.src}` : ''}`,
+      ...inspectBoxLines(m),
+      ...inspectTextLines(m),
+      ...inspectSvgLines(m),
+      ...(m.color ? [`  color ${m.color.fg} on ${m.color.bg} · ${inspectPx(m.color.ratio)}:1`] : []),
+    )
+  }
+  if (result.omitted) {
+    lines.push('', `… ${result.omitted} more match${result.omitted === 1 ? '' : 'es'} not shown (cap 20)`)
+  }
+  if (result.pairs.length) {
+    lines.push('', 'Pairs · first match vs each other')
+    lines.push(...result.pairs.map(inspectPairLine))
+  }
+  lines.push('', `Deep measurements: ${outlineReferenceDocPath()}#inspect`)
   return lines.join('\n')
 }
 
@@ -357,4 +466,68 @@ function unevenHint(m: CanvasOutline, max: number, min: number): string {
   const label = last && last.label.length > 40 ? `${last.label.slice(0, 39)}…` : last?.label
   const what = last ? `; its last block is ${last.kind}${label ? ` "${label}"` : ''} at +${last.y}, ${last.h}px` : ''
   return `  ⚠ page ${tall} (${max}px) is over ${PAGE_SPREAD_MAX}x page ${short} (${min}px)${what}: move it to the next page or split the page.`
+}
+
+function inspectPx(n: number): string {
+  return (Math.round(n * 10) / 10).toFixed(1)
+}
+
+function inspectBoxLines(m: InspectMatch): string[] {
+  const b = m.box
+  return [
+    `  box p${b.page} top ${inspectPx(b.top)} left ${inspectPx(b.left)} ${inspectPx(b.width)}×${inspectPx(b.height)}`,
+    `    parent Δx ${inspectPx(b.parentDx)} Δy ${inspectPx(b.parentDy)} · padding ${b.padding} · margin ${b.margin}`,
+  ]
+}
+
+function inspectTextLines(m: InspectMatch): string[] {
+  if (!m.text) {
+    return []
+  }
+  const t = m.text
+  const family = t.renderedFamily ? ` rendered ${t.renderedFamily}` : ''
+  const out = [
+    `  text font ${t.font}${family} · ${inspectPx(t.sizePx)}px · weight ${t.weight} · line-height ${t.lineHeight} · letter-spacing ${t.letterSpacing}`,
+  ]
+  for (const line of t.lines) {
+    out.push(
+      `    line top ${inspectPx(line.lineTop)} bottom ${inspectPx(line.lineBottom)} · cap ${inspectPx(line.capTop)} x-height ${inspectPx(line.xHeightTop)} baseline ${inspectPx(line.baseline)} desc ${inspectPx(line.descenderBottom)}`,
+    )
+  }
+  if (t.extraLines) {
+    out.push(`    +${t.extraLines} line${t.extraLines === 1 ? '' : 's'}`)
+  }
+  return out
+}
+
+function inspectSvgLines(m: InspectMatch): string[] {
+  if (!m.svg) {
+    return []
+  }
+  const s = m.svg
+  const out = [
+    `  svg viewBox ${s.viewBox} · scale ${inspectPx(s.scale)}`,
+    `    ink union top ${inspectPx(s.union.top)} left ${inspectPx(s.union.left)} right ${inspectPx(s.union.right)} bottom ${inspectPx(s.union.bottom)}`,
+  ]
+  if (s.first) {
+    out.push(`    first shape top ${inspectPx(s.first.top)} bottom ${inspectPx(s.first.bottom)}`)
+  }
+  if (s.largest && s.largest !== s.first) {
+    out.push(`    tallest shape top ${inspectPx(s.largest.top)} bottom ${inspectPx(s.largest.bottom)}`)
+  }
+  return out
+}
+
+function inspectPairLine(p: InspectResult['pairs'][number]): string {
+  const parts = [
+    `top Δ${inspectPx(p.top)}`,
+    p.capTop !== undefined ? `cap-top Δ${inspectPx(p.capTop)}` : '',
+    p.baseline !== undefined ? `baseline Δ${inspectPx(p.baseline)}` : '',
+    `v-center Δ${inspectPx(p.vCenter)}`,
+    `bottom Δ${inspectPx(p.bottom)}`,
+    `left Δ${inspectPx(p.left)}`,
+    `right Δ${inspectPx(p.right)}`,
+    `h-center Δ${inspectPx(p.hCenter)}`,
+  ].filter(Boolean)
+  return `  ${p.a} ↔ ${p.b}: ${parts.join(' · ')} (B−A, page px; ink edges when measured)`
 }

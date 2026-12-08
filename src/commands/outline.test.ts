@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { outlineReferenceDocPath } from '../util/paths.js'
 import outlineCommand, { forTests } from './outline.js'
 import type { CanvasOutline, ChartData, OutlineNode, SeriesStats } from '../render/index.js'
+import type { InspectResult } from '../render/inspectEval.js'
 
-const { formatOutline } = forTests
+const { formatOutline, formatInspect } = forTests
 
 const opts = { file: 'demo.canvas.tsx', maxLines: 200 }
 
@@ -254,4 +255,29 @@ export default function Bare() {
     expect(text).toMatch(/x=\d+ bar chart[^\n]*\n\s+DATA · 2 categories · Right flat 0\n\s+⚠ "Right" is all zeros/)
     expect(text).not.toContain('without a block')
   }, 30_000)
+
+  it('prints pairwise inspect deltas from the first match', () => {
+    const result: InspectResult = {
+      widthPx: 1280,
+      contentLeft: 32,
+      matches: [],
+      omitted: 0,
+      pairs: [{
+        a: 'h1 "Title"',
+        b: 'svg "Logo"',
+        top: 0,
+        capTop: 0,
+        baseline: 0.1,
+        vCenter: -0.4,
+        bottom: 0.1,
+        left: 100,
+        right: 0,
+        hCenter: 50,
+      }],
+    }
+    const text = formatInspect(result, { file: 'x.canvas.tsx', selectors: ['h1', 'svg'] })
+    expect(text).toContain('cap-top Δ0.0')
+    expect(text).toContain('baseline Δ0.1')
+    expect(text).toContain('h1 "Title" ↔ svg "Logo"')
+  })
 })

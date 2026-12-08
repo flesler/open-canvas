@@ -16,7 +16,7 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 ## Not shown
 
 - Series colors, fonts, images, chart data points, table cells. Text contrast is a `check` warning. Use `generate --formats png --page N` when two series look the same or the page holds a picture.
-- Unnamed wrappers (layout `div`s with no id, heading, or problem), elements hidden with `display:none`, `visibility:hidden` or `opacity:0`, and icon SVGs under 48px with no text.
+- Unnamed wrappers (layout `div`s with no id, heading, or problem), elements hidden with `display:none`, `visibility:hidden` or `opacity:0`, and unnamed icon SVGs under 48×48 with no text (named logos with `aria-label` or a `<title>` are listed).
 - Only the current `useCanvasState` view.
 
 ## How the checks decide
@@ -45,6 +45,18 @@ open-canvas outline report.canvas.tsx --selector '#section-charts' --state tab=o
 
 Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--page n` keeps only PDF page `n`, measured as a standalone page and labeled with its real number; selectors then match within it. The first line after the legend names the subset; drop both for a full pass before the final export.
 
+`--inspect` does **not** combine with `--selector` (inspect measures in the real layout; `--selector` re-parents matches). Page narrowing with `--page` still applies before inspect.
+
+## Inspect
+
+`outline --inspect <css>` is the deep pass: rich, in-place measurements for a few elements. Repeatable; commas ok. Same `--width`, `--theme`, `--state`, `--min-height`, and `--page` as `generate`. Cap ~20 matches; extra matches are counted, not printed.
+
+Per match: border box on the PDF page, offset from the parent's content box, padding and margin; **text ink** per line (line box, cap top, x-height, baseline, descender) from canvas `measureText` with the computed font; **SVG ink** as the union of painted shape bounds plus first/tallest shapes when they differ; **color** (foreground, solid background, contrast ratio). With 2+ matches, **pairs** print Δ between the **first** selector and each other match (top, cap-top, baseline, vertical center, bottom, left, right, horizontal center), using ink edges when available. Values are page px, rounded to 0.1.
+
+```bash
+open-canvas outline page.canvas.tsx --inspect h1 --inspect 'svg[aria-label=Logo]'
+```
+
 ## CLI
 
 |Flag|Default|
@@ -54,6 +66,7 @@ Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--p
 |`--text`|Print the visible text per page instead of blocks|
 |`--grep <regex>`, `-e`|Only matching text lines, as `p<page>:<line>: text` (line = position in that page's `--text` view); implies `--text`. Repeatable (any matches). `-i`, `-S` smart case, `-F` literal, `--word-regexp` (`-w` is `--width`), `-v`, `-C`/`-A`/`-B` context, leading `(?i)`|
 |`--links`|Links per page with their href; `⚠` with the fix for ones that go nowhere once exported (no href, `javascript:`, missing `#id`, relative path). `check` reports the same as `LINKS` warnings|
+|`--inspect <css>`|Deep in-place measurements for matched elements (repeatable; no `--selector`)|
 |`--width`, `--min-height`, `--state`, `--page`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
 
 `open-canvas skill <dir>` installs this file at `<dir>/references/outline.md`; the path on the last line of the stdout points at the npm bundle.

@@ -33,7 +33,7 @@ open-canvas generate example/showcase.canvas.tsx
 |`check --fast <canvas>`|Types + `LINT` only (no render)|
 |`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, SDK horizontal bar height so every label shows, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
 |`generate <canvas>`|Export artifacts; browser console errors/warnings go to stderr|
-|`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints. `--text` for the visible text, `--grep <regex>` for matching lines (`-i -F -v -C` as in grep), `--links` for links per page|
+|`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints. `--text` for the visible text, `--grep <regex>` for matching lines (`-i -F -v -C` as in grep), `--links` for links per page, `--inspect <css>` for in-place ink and alignment measurements|
 
 |Flag|Default|
 |---|---|

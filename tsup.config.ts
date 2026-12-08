@@ -1,4 +1,5 @@
 import { defineConfig } from 'tsup'
+import { writeInspectBrowserBundle } from './src/render/buildInspectBundle.ts'
 
 export default defineConfig((options) => {
   const dts = options.dts !== false
@@ -25,8 +26,8 @@ export default defineConfig((options) => {
       options.drop = ['debugger']
     },
     async onSuccess() {
+      await writeInspectBrowserBundle()
       if (!dts) {
-        console.log(`Build success in ${Date.now() - started}ms`)
       }
     },
   }
