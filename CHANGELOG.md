@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Changed
+- Showcase: cursor-emit-safe (SDK latency chart), richer hues instead of `neutral` on main series, 2× README strips (`example:screenshot`).
+- `@flesler/cursor-canvas-web@^2.3.0` (brand-aware chart tones on Grok).
+
 ## [3.8.0]
 #### 2026-12-08
 

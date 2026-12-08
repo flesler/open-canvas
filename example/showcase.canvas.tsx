@@ -1,11 +1,9 @@
 /**
- * SDK showcase — `cursor/canvas`, one raw Mantine/recharts line chart, and ./data/*.
+ * SDK showcase — `cursor/canvas` and ./data/* (cursor-emit source for shim demo).
  *
  * Single example for check, smoke, contract, and the README screenshot.
+ * Bundled-library smoke: `example/recipes.canvas.tsx`.
  */
-import { LineChart as MantineLineChart } from '@mantine/charts'
-import '@mantine/charts/styles.css'
-import { ReferenceLine } from 'recharts'
 import { BarChart, Button, Callout, Card, CardBody, CardHeader, Checkbox, Code, CollapsibleSection, DiffStats, DiffView, Divider, Grid, H1, H2, H3, LineChart, Link, PieChart, Pill, Row, Select, Spacer, Stack, Stat, Swatch, Table, Text, TextArea, TextInput, TodoList, TodoListCard, Toggle, UsageBar, canvasPaletteGrokDark, canvasPaletteGrokLight, computeDAGLayout, mergeStyle, usageColorSequence, useCanvasAction, useCanvasState, useEffect, useHostTheme, useMemo, useRef, useState, type ChartSeries, type Color, type DiffLineData, type StackProps, type TableRowTone, type TodoItem } from 'cursor/canvas'
 import pkg from '../package.json'
 import daily from './data/daily.tsv'
@@ -68,15 +66,9 @@ const LATENCY: ChartSeries[] = [
 const REQUESTS: ChartSeries[] = [
   { name: 'IDE', data: [40, 52, 48, 61, 55, 67], tone: 'info' },
   { name: 'CLI', data: [12, 18, 15, 20, 22, 19], tone: 'success' },
-  { name: 'Cloud', data: [8, 9, 14, 11, 16, 21], tone: 'neutral' },
+  { name: 'Cloud', data: [8, 9, 14, 11, 16, 21] },
 ]
 const CATEGORIES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const LATENCY_POINTS = CATEGORIES.map((category, i) => ({
-  category,
-  p50: LATENCY[0].data[i],
-  p95: LATENCY[1].data[i],
-}))
-
 const UPTIME: ChartSeries[] = [
   {
     name: 'uptime %',
@@ -87,7 +79,7 @@ const UPTIME: ChartSeries[] = [
 const TRAFFIC_SHARE: ChartSeries[] = [
   { name: 'Web', data: [40, 45, 50], tone: 'info' },
   { name: 'API', data: [35, 30, 25], tone: 'success' },
-  { name: 'Batch', data: [25, 25, 25], tone: 'neutral' },
+  { name: 'Batch', data: [25, 25, 25] },
 ]
 const SHARE_WEEKS = ['W1', 'W2', 'W3']
 
@@ -658,20 +650,14 @@ export default function ShowcaseCanvas() {
                 <Card>
                   <CardHeader>Latency (ms)</CardHeader>
                   <CardBody>
-                    <MantineLineChart
-                      h={SHOWCASE_CHART_HEIGHT}
-                      data={LATENCY_POINTS}
-                      dataKey="category"
-                      series={[
-                        { name: 'p50', color: 'blue.6' },
-                        { name: 'p95', color: 'yellow.6' },
+                    <LineChart
+                      categories={CATEGORIES}
+                      series={LATENCY}
+                      height={SHOWCASE_CHART_HEIGHT}
+                      referenceLines={[
+                        { value: 200, label: '200ms', tone: 'neutral' },
                       ]}
-                      curveType="linear"
-                      withDots={false}
-                      valueFormatter={value => `${value} ms`}
-                    >
-                      <ReferenceLine y={200} label="200ms" />
-                    </MantineLineChart>
+                    />
                   </CardBody>
                 </Card>
                 <Card>
@@ -902,13 +888,7 @@ export default function ShowcaseCanvas() {
             <CardBody>
               <BarChart
                 categories={SHARE_WEEKS}
-                series={[
-                  {
-                    name: 'Builds',
-                    data: [42, 51, 48],
-                    tone: 'neutral',
-                  },
-                ]}
+                series={[{ name: 'Builds', data: [42, 51, 48] }]}
                 height={160}
                 showValues={false}
               />
@@ -1427,7 +1407,6 @@ export default function ShowcaseCanvas() {
                     {
                       name: 'deploys',
                       data: daily.map(d => Number(d.deploys)),
-                      tone: 'neutral',
                     },
                   ]}
                   height={220}
