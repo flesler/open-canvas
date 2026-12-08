@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { RenderProblems } from '../outline/problems.js'
 import { formatCheck } from '../typecheck/report.js'
 import { pathInPkg } from '../util/paths.js'
-import checkCommand, { checkFailed } from './check.js'
+import checkCommand, { canvasesUnder, checkFailed } from './check.js'
 
 const clean: RenderProblems = {
   text: { lines: ['TEXT · none'], errors: 0 },
@@ -182,6 +182,22 @@ export default function Report() {
   describe('--fast', () => {
     it('accepts the example canvas without rendering', async () => {
       expect(await fastCheck(exampleCanvas)).toEqual({ text: 'OK', errors: 0, warnings: 0 })
+    })
+
+    it('checks every canvas under a directory and prints only the ones with problems', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-check-dir-'))
+      fs.mkdirSync(path.join(dir, 'nested'))
+      fs.mkdirSync(path.join(dir, 'node_modules'))
+      const good = 'import { Stack } from \'cursor/canvas\'\nexport default function Good() { return <Stack>ok</Stack> }\n'
+      fs.writeFileSync(path.join(dir, 'good.canvas.tsx'), good)
+      fs.writeFileSync(path.join(dir, 'nested', 'bad.canvas.tsx'), 'export default function Bad() { const n: number = \'x\'; return <div>{n}</div> }\n')
+      fs.writeFileSync(path.join(dir, 'node_modules', 'skip.canvas.tsx'), 'nope')
+      expect(canvasesUnder(dir).map(f => path.relative(dir, f))).toEqual(['good.canvas.tsx', path.join('nested', 'bad.canvas.tsx')])
+      const result = await fastCheck(dir)
+      expect(result.errors).toBe(1)
+      expect(result.text).toMatch(/^== .*nested\/bad\.canvas\.tsx\nTYPES · 1 error\n/)
+      expect(result.text).not.toContain('good.canvas.tsx')
+      expect(result.text.split('\n').at(-1)).toBe('2 canvases: 1 OK · 1 failing')
     })
 
     it('accepts DOM attrs on layout primitives', async () => {
