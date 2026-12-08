@@ -173,9 +173,20 @@ export function lintCanvas(program: ts.Program, fileName: string): LintWarning[]
   const pies = pieChartNames(sf)
   const warnings: LintWarning[] = []
 
+  const ignoredAt = (line: number) => IGNORE.test(lines[line] ?? '') || line > 0 && IGNORE.test(lines[line - 1] ?? '')
+  /** An ignore covers the node starting on its line or the next, whole: a multi-line object, array or statement. A JSX element's children stay checked. */
+  const ignored = (node: ts.Node) => {
+    for (let n: ts.Node | undefined = node; n && !ts.isSourceFile(n); n = n.parent) {
+      if (!ts.isJsxElement(n) && !ts.isJsxFragment(n) && ignoredAt(sf.getLineAndCharacterOfPosition(n.getStart(sf)).line)) {
+        return true
+      }
+    }
+    return false
+  }
+
   const warn = (rule: LintRule, node: ts.Node, message: string) => {
     const { line, character } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-    if (IGNORE.test(lines[line] ?? '') || line > 0 && IGNORE.test(lines[line - 1] ?? '')) {
+    if (ignored(node)) {
       return
     }
     warnings.push({ rule, file: fileName, line: line + 1, col: character + 1, message })
@@ -262,6 +273,6 @@ export function formatLint(warnings: LintWarning[], cwd = process.cwd()): string
     }
     out.push(`\tfix: ${FIXES[rule]}`)
   }
-  out.push('ignore: // open-canvas-ignore on the line above ({/* */} in JSX)')
+  out.push('ignore: // open-canvas-ignore above the line or the block ({/* */} in JSX)')
   return out.join('\n')
 }

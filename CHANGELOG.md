@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file. Dates are d
 ##### Changed
 - `check` `CONTRAST` prints one line per cause with the worst ratio and ×N: a source line and its color, whatever the background (striped or toned rows), or a color pair without a source line, whatever the text.
 - `check` `CONTRAST` names a fix when the text color is a chart palette color: the closest-hue palette color that passes, with its ratio (`use chart.palette.green (3.62:1) instead of #52B896E0`). Grays, and hues with no passing sibling, keep the generic edit. Literals with alpha print as 8-digit hex.
+- `LINT`: `// open-canvas-ignore` above a multi-line object, array or statement covers all of it, so a block of mock colors needs one ignore. Above a JSX element it covers the element's own props; its children stay checked.
 - `check` `CONTRAST` lets bold text (weight 600+) pass at 2.5:1, and a ratio exactly at the minimum passes.
 
 ## [3.10.0]

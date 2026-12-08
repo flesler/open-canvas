@@ -71,6 +71,28 @@ export default function Colors() {
     expect(out).toContain('open-canvas-ignore')
   })
 
+  it('lets one ignore cover a multi-line block but not a JSX element\'s children', () => {
+    const out = checkCanvas(`// open-canvas-ignore
+const MOCK = {
+  bg: '#252830',
+  link: '#6a5acd',
+}
+
+export default function Mock() {
+  return (
+    <svg>
+      {/* open-canvas-ignore */}
+      <g
+        fill="#111111">
+        <rect fill="#222222" />
+      </g>
+    </svg>
+  )
+}
+`)
+    expect(lintLines(out)).toEqual(['13:20 - hard-coded color \'#222222\''])
+  })
+
   it('flags PieChart labels that already contain a percent', () => {
     const out = checkCanvas(`import { PieChart as Pie } from 'cursor/canvas'
 
