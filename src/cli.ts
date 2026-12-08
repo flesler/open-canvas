@@ -1,6 +1,6 @@
 import { createCli, t } from 'trpc-cli'
 import { formatCanvasSdkContractLine } from './canvas/sdkContract.js'
-import checkCommand from './commands/check.js'
+import checkCommand, { checkFailed } from './commands/check.js'
 import fixCommand from './commands/fix.js'
 import generateCommand from './commands/generate.js'
 import outlineCommand from './commands/outline.js'
@@ -49,7 +49,7 @@ const cliRouter = t.router({
         process.stdout.write(`${result.text}\n`, () => resolve())
       })
       // trpc-cli exits 0 after a handler returns, so exit here (stdout is flushed above).
-      if (result.errors) {
+      if (checkFailed(result, input.maxWarnings)) {
         process.exit(1)
       }
     }),

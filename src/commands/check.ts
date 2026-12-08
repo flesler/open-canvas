@@ -14,15 +14,21 @@ import outlineCommand, { OUTLINE_VIEW_ONLY } from './outline.js'
 const checkInput = outlineCommand.input.omit(OUTLINE_VIEW_ONLY).extend({
   fast: z.boolean().default(false).describe('typecheck and LINT only, no render (no TEXT, CONTRAST, DATA, SIZE or CONSOLE)'),
   warns: z.boolean().default(true).describe('print warnings; --no-warns prints errors only and counts warnings in the verdict'),
+  maxWarnings: z.coerce.number().int().nonnegative().optional().describe('exit 1 when warnings exceed this count; omit and warnings stay non-blocking'),
 })
 
 export type CheckInput = z.infer<typeof checkInput>
 
 export type { CheckResult } from '../typecheck/report.js'
 
+/** Default `check` exits only on errors. `--max-warnings 0` also exits when warnings exceed the cap. */
+export function checkFailed(result: CheckResult, maxWarnings?: number): boolean {
+  return result.errors > 0 || (maxWarnings !== undefined && result.warnings > maxWarnings)
+}
+
 export default defineCommand({
   meta: {
-    description: 'Is it right? Typecheck + LINT, then render and report TEXT, CONTRAST, DATA, SIZE, CONSOLE and LINKS problems; prints only problems, then OK or N errors; exit 1 on errors. --fast: typecheck + LINT only',
+    description: 'Is it right? Typecheck + LINT, then render and report TEXT, CONTRAST, DATA, SIZE, CONSOLE and LINKS problems; prints only problems, then OK or N errors; exit 1 on errors (--max-warnings also exits above that count). --fast: typecheck + LINT only',
   },
   input: checkInput,
   run: executeCheck,

@@ -146,7 +146,7 @@ run_recipes_smoke() {
   rm -rf "$external"
 }
 
-# Full check (render problems, not only types) so the examples cannot drift into errors unnoticed.
+# Full check (render problems, not only types). Our examples must be warning-free; user canvases stay exit 0 on warnings.
 run_examples_check() {
   local label="$1"
   shift
@@ -161,7 +161,7 @@ run_examples_check() {
   done
   for canvas in "$ROOT"/example/*.canvas.tsx; do
     stem="$(basename "$canvas" .canvas.tsx)"
-    "${OC[@]}" check "$canvas" -o "$out/$stem" &
+    "${OC[@]}" check "$canvas" --max-warnings 0 -o "$out/$stem" &
     pids+=($!)
   done
   for pid in "${pids[@]}"; do

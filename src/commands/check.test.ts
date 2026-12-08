@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { RenderProblems } from '../outline/problems.js'
 import { formatCheck } from '../typecheck/report.js'
 import { pathInPkg } from '../util/paths.js'
-import checkCommand from './check.js'
+import checkCommand, { checkFailed } from './check.js'
 
 const clean: RenderProblems = {
   text: { lines: ['TEXT · none'], errors: 0 },
@@ -31,6 +31,14 @@ async function fastCheck(canvas: string) {
 }
 
 describe('check', () => {
+  it('fails on warnings only when --max-warnings is set', () => {
+    const result = { text: 'OK · 1 warning', errors: 0, warnings: 1 }
+    expect(checkFailed(result)).toBe(false)
+    expect(checkFailed(result, 0)).toBe(true)
+    expect(checkFailed(result, 1)).toBe(false)
+    expect(checkFailed({ text: '1 error', errors: 1, warnings: 0 }, 0)).toBe(true)
+  })
+
   it('prints only OK when nothing is wrong or changed', () => {
     expect(formatCheck({ typeErrors: [], lint: [], render: { problems: clean } })).toEqual({ text: 'OK', errors: 0, warnings: 0 })
   })
