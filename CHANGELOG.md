@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. Dates are d
 ## [Unreleased]
 
 ##### Fixed
+- `check` `CONTRAST` on HTML text names the source line of the inline `style` that sets the color, prints that literal as hex, and honors `// open-canvas-ignore` there.
 - `check` `CONTRAST` measures hand-drawn SVG `<text>` against the filled shape painted under it (badge circles, bars, cells), compositing the shape's alpha and opacity onto the page, instead of against the page behind the SVG. White labels on dark shapes no longer warn.
 
 ##### Changed

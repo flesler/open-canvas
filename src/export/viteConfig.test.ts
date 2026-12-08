@@ -9,6 +9,7 @@ import { buildExportViteConfig, forTests, type ExportViteBuildInput } from './vi
 
 const {
   canvasStateSeedPlugin,
+  chartSourcePlugin,
   dataImportsPlugin,
   escapeHtmlForExportTitle,
   htmlTitlePlugin,
@@ -144,6 +145,28 @@ describe('canvasStateSeedPlugin', () => {
     const body = 'export {}'
     const id = `${SHOWCASE}?t=1`
     expect(runTransform(plugin, body, id)?.code).toContain('__canvasJsonState')
+  })
+})
+
+describe('chartSourcePlugin', () => {
+  it('tags charts, svg, and lowercase elements with an inline style, leaving the rest', () => {
+    const body = [
+      '<Stack gap={4}>',
+      '  <span style={{ color: "#2b6cb0" }}>@mention</span>',
+      '  <div className="x">plain</div>',
+      '  <svg width={20}><text style={{ fill: "#fff" }}>1</text></svg>',
+      '  <BarChart categories={[]} series={[]} />',
+      '  {list.map((v: Array<string>) => v)}',
+      '</Stack>',
+    ].join('\n')
+    const code = runTransform(chartSourcePlugin(), body, '/tmp/x.canvas.tsx')?.code ?? ''
+    expect(code).toContain('<span data-oc-src="/tmp/x.canvas.tsx:2:3" style=')
+    expect(code).toContain('<div className="x">')
+    expect(code).toContain('<svg data-oc-src="/tmp/x.canvas.tsx:4:3" width')
+    expect(code).toContain('<text data-oc-src="/tmp/x.canvas.tsx:4:19" style=')
+    expect(code).toContain('<BarChart data-oc-src="/tmp/x.canvas.tsx:5:3"')
+    expect(code).toContain('Array<string>')
+    expect(code).not.toContain('<Stack data-oc-src')
   })
 })
 

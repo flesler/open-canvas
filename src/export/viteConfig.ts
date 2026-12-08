@@ -159,6 +159,7 @@ export const forTests = {
   dataImportsPlugin,
   canvasStateSeedPlugin,
   chartProbePlugin,
+  chartSourcePlugin,
   dataImportSizesPlugin,
   viteResolveAliases,
 }
@@ -340,13 +341,14 @@ function chartSourcePlugin(): Plugin {
       // `import { LineChart as Trend }` tags `<Trend`; `import Logo from '…svg?react'` tags `<Logo`.
       const aliases = [...src.matchAll(new RegExp(`\\b(?:${SOURCE_TAGS.join('|')})\\s+as\\s+(\\w+)`, 'g'))].map(m => m[1])
       const svgReact = [...src.matchAll(/import\s+(?:type\s+)?(\w+)\s+from\s+['"][^'"]+\.svg\?react['"]/g)].map(m => m[1])
-      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases, ...svgReact].join('|')})(?=[\\s/>])`, 'g')
+      // Lowercase HTML/SVG elements with an inline `style` too, where hard-coded text colors live (CONTRAST points at them).
+      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases, ...svgReact].join('|')})(?=[\\s/>])|<(?!svg\\b)([a-z][a-z0-9]*)(?=\\s[^<>]*?\\bstyle=)`, 'g')
       if (!tags.test(src)) {
         return
       }
       const rel = path.relative(process.cwd(), file).startsWith('..') ? file : path.relative(process.cwd(), file)
       tags.lastIndex = 0
-      const code = src.replace(tags, (tag, _name, at: number) => {
+      const code = src.replace(tags, (tag, _name, _html, at: number) => {
         const before = src.slice(0, at).split('\n')
         return `${tag} data-oc-src=${JSON.stringify(`${rel}:${before.length}:${before[before.length - 1].length + 1}`)}`
       })

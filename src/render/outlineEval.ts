@@ -1171,7 +1171,9 @@ export async function contrastEval(opts: {
   const literalColor = (el: Element): string | undefined => {
     const styled = (el.getAttribute('style') || '').match(/(?:^|;)\s*(?:color|fill)\s*:\s*([^;]+)/i)?.[1]?.trim()
     if (styled && /^(#|rgb|hsl)/i.test(styled)) {
-      return styled
+      // React writes `#2b6cb0` back as `rgb(43, 108, 176)`; hex is what the source has.
+      const rgb = parseRgb(styled)
+      return rgb && rgb[3] >= 0.99 ? hex(rgb) : styled
     }
     for (const attr of ['fill', 'color']) {
       const v = el.getAttribute(attr)
@@ -1181,7 +1183,18 @@ export async function contrastEval(opts: {
     }
     return undefined
   }
-  const srcOf = (el: Element): string | undefined => el.closest('[data-oc-src]')?.getAttribute('data-oc-src') || undefined
+  /** SVG text: its tagged `<svg>`. HTML text: the nearest tagged element whose inline style sets a color or background. */
+  const colorSource = (el: Element): Element | undefined => {
+    if (el.closest('svg')) {
+      return el.closest('[data-oc-src]') ?? undefined
+    }
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      if (n.hasAttribute('data-oc-src') && /(?:^|;)\s*(?:color|background(?:-color)?)\s*:/i.test(n.getAttribute('style') || '')) {
+        return n
+      }
+    }
+    return undefined
+  }
   const snippet = (el: Element): string => {
     const raw = el instanceof HTMLElement ? el.innerText : el.textContent || ''
     return clean(raw)
@@ -1254,8 +1267,9 @@ export async function contrastEval(opts: {
     if (!text) {
       return
     }
-    const literal = literalColor(el)
-    const src = srcOf(el)
+    const source = colorSource(el)
+    const literal = literalColor(el) ?? (source && !el.closest('svg') ? literalColor(source) : undefined)
+    const src = source?.getAttribute('data-oc-src') || undefined
     hits.push({
       ...place(rect),
       text,
