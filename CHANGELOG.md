@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.11.0]
+#### 2026-12-08
+
 ##### Added
 - `open-canvas check <dir>` checks every `*.canvas.tsx` under the directory, 4 at a time. Only canvases with problems print their report, under a `== path` header, then one tally line (`29 canvases: 28 OK · 2 warnings`). Exit codes and `--max-warnings` apply to the totals.
 
