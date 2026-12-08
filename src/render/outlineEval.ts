@@ -958,8 +958,8 @@ export function outlineEval(opts: {
 /**
  * Runs in the page (Playwright `evaluate`) after axe-core is injected.
  * HTML text is axe's `color-contrast` violations only. SVG `<text>` is measured here when an
- * ancestor background is solid. A fill with alpha is composited onto that background, the way axe
- * composites HTML color (palette colors such as `#0D855AE0`). An SVG's fill is its color, not a
+ * ancestor background is solid, against the filled shape painted under it if any. A fill with
+ * alpha is composited onto that background, the way axe composites HTML color (palette colors such as `#0D855AE0`). An SVG's fill is its color, not a
  * parent's theme `color`. Skipped: text under `smallTextPx`
  * (SMALL TEXT), ellipsis, gradients, images, SVG text inside a chart, and the SDK's own colors on
  * the page surface (text ramp, stat tones, links, buttons). A tinted background still counts.
@@ -972,8 +972,8 @@ export async function contrastEval(opts: {
 }): Promise<ContrastHit[]> {
   const { bounds, pageTopPadPx, smallTextPx } = opts
   const HITS_MAX = 200
-  const MIN_RATIO = 3
-  const NEED = `${MIN_RATIO}:1`
+  // Bold strokes stay legible at lower contrast; white bold labels on mid-tone fills read fine.
+  const minRatio = (el: Element): number => (parseInt(getComputedStyle(el).fontWeight, 10) >= 600 ? 2.5 : 3)
   const host = document.getElementById('root') ?? document.body
   const hits: ContrastHit[] = []
   const seen = new Set<Element>()
@@ -1121,6 +1121,53 @@ export async function contrastEval(opts: {
     }
     return undefined
   }
+  /** Topmost filled shape under the text's center, painted before it in the same svg. */
+  const shapeBehind = (t: Element): SVGGeometryElement | undefined => {
+    const svg = t instanceof SVGElement ? t.ownerSVGElement : null
+    if (!svg) {
+      return undefined
+    }
+    const r = t.getBoundingClientRect()
+    const center = new DOMPoint(r.left + r.width / 2, r.top + r.height / 2)
+    let found: SVGGeometryElement | undefined
+    for (const s of svg.querySelectorAll('rect, circle, ellipse, path, polygon')) {
+      if (!(s instanceof SVGGeometryElement) || !(s.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        continue
+      }
+      const fill = getComputedStyle(s).fill
+      if (!fill || fill === 'none' || s.closest('defs, clipPath, mask, marker, pattern') || hiddenDeep(s)) {
+        continue
+      }
+      const m = s.getScreenCTM()
+      if (m && s.isPointInFill(center.matrixTransform(m.inverse()))) {
+        found = s
+      }
+    }
+    return found
+  }
+  /** What the text is painted on: the shape under it composited onto the page, else the page. Gradient: unknown. */
+  const backdrop = (t: Element, page: string): string | undefined => {
+    const s = shapeBehind(t)
+    if (!s) {
+      return page
+    }
+    const cs = getComputedStyle(s)
+    if (cs.fill.startsWith('url')) {
+      return undefined
+    }
+    const rgb = parseRgb(cs.fill)
+    if (!rgb) {
+      return undefined
+    }
+    const fillOpacity = parseFloat(cs.fillOpacity)
+    let alpha = rgb[3] * (Number.isNaN(fillOpacity) ? 1 : fillOpacity)
+    const stop = s.ownerSVGElement?.parentElement
+    for (let n: Element | null = s; n && n !== stop; n = n.parentElement) {
+      alpha *= parseFloat(getComputedStyle(n).opacity)
+    }
+    const base = parseRgb(`rgb(${parseInt(page.slice(1, 3), 16)}, ${parseInt(page.slice(3, 5), 16)}, ${parseInt(page.slice(5, 7), 16)})`)
+    return base ? hex(composite([rgb[0], rgb[1], rgb[2], alpha], base)) : undefined
+  }
   const literalColor = (el: Element): string | undefined => {
     const styled = (el.getAttribute('style') || '').match(/(?:^|;)\s*(?:color|fill)\s*:\s*([^;]+)/i)?.[1]?.trim()
     if (styled && /^(#|rgb|hsl)/i.test(styled)) {
@@ -1252,18 +1299,13 @@ export async function contrastEval(opts: {
     })
     for (const node of result.violations?.flatMap(v => v.nodes ?? []) ?? []) {
       const el = node.element ?? fromTarget(node.target)
-      if (!el || seen.has(el)) {
+      // axe measures SVG text against CSS backgrounds only; the SVG pass below sees shapes under it.
+      if (!el || seen.has(el) || el.closest('svg')) {
         continue
       }
       seen.add(el)
-      if (hiddenDeep(el) || ellipsis(el) || imageBackground(el) || paintedPx(el) < smallTextPx || chartSvg(el)) {
+      if (hiddenDeep(el) || ellipsis(el) || imageBackground(el) || paintedPx(el) < smallTextPx) {
         continue
-      }
-      if (el.closest('svg')) {
-        const bg = solidBackground(el)
-        if (!bg || !paintedFill(el, bg)) {
-          continue
-        }
       }
       const data = [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])].find(c => c.data?.fgColor && c.data.bgColor)?.data
       if (!data?.fgColor || !data.bgColor || typeof data.contrastRatio !== 'number') {
@@ -1271,10 +1313,11 @@ export async function contrastEval(opts: {
       }
       const fg = asHex(data.fgColor)
       const bg = asHex(data.bgColor)
-      if (!fg || !bg || designed(el, fg, bg) || data.contrastRatio > MIN_RATIO) {
+      const need = minRatio(el)
+      if (!fg || !bg || designed(el, fg, bg) || data.contrastRatio >= need) {
         continue
       }
-      push(el, fg, bg, data.contrastRatio, NEED)
+      push(el, fg, bg, data.contrastRatio, `${need}:1`)
     }
   }
 
@@ -1282,7 +1325,8 @@ export async function contrastEval(opts: {
     if (seen.has(t) || hits.length >= HITS_MAX || chartSvg(t) || hiddenDeep(t) || ellipsis(t) || paintedPx(t) < smallTextPx) {
       continue
     }
-    const bg = solidBackground(t)
+    const page = solidBackground(t)
+    const bg = page ? backdrop(t, page) : undefined
     const fg = bg ? paintedFill(t, bg) : undefined
     if (!fg || !bg || imageBackground(t)) {
       continue
@@ -1300,11 +1344,12 @@ export async function contrastEval(opts: {
       continue
     }
     const ratio = Math.floor(ratioOf(fg, bg) * 100) / 100
-    if (ratio > MIN_RATIO || designed(t, fg, bg)) {
+    const need = minRatio(t)
+    if (ratio >= need || designed(t, fg, bg)) {
       continue
     }
     seen.add(t)
-    push(t, fg, bg, ratio, NEED)
+    push(t, fg, bg, ratio, `${need}:1`)
   }
   return hits
 }

@@ -549,8 +549,38 @@ describe('outlineEval charts', () => {
     expect(muted).toMatchObject({ fg: '#999999', bg: '#ffffff', need: '3:1', literal: '#999999' })
     expect(muted && muted.ratio).toBeLessThanOrEqual(3)
     const gain = contrast.find(c => c.text === '+2.40 pts')
-    expect(gain).toMatchObject({ need: '3:1', literal: '#999999E0', src: 'hand.tsx:12:3' })
+    expect(gain).toMatchObject({ need: '2.5:1', literal: '#999999E0', src: 'hand.tsx:12:3' })
     expect(gain && gain.ratio).toBeLessThanOrEqual(3)
+    await page.close()
+  })
+
+  it('measures SVG text against the filled shape under it, compositing its alpha, and lets bold text pass at 2.5:1', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body style="margin:0;background:#fff">
+        <div id="root">
+          <svg width="420" height="40" style="background:#fff">
+            <circle cx="20" cy="20" r="14" fill="#0D855AE0"/>
+            <text x="20" y="25" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">1</text>
+            <rect x="60" y="0" width="60" height="40" fill="#F0A040"/>
+            <text x="90" y="25" text-anchor="middle" fill="#fff" font-size="12">2</text>
+            <rect x="140" y="0" width="60" height="40" fill="#111" opacity="0.05"/>
+            <text x="170" y="25" text-anchor="middle" fill="#fff" font-size="12">3</text>
+            <text x="260" y="25" fill="#111" font-size="12">After</text>
+            <rect x="250" y="0" width="80" height="40" fill="#111"/>
+            <rect x="340" y="0" width="60" height="40" fill="#5fab91"/>
+            <text x="345" y="16" fill="#fff" font-size="12" font-weight="700">Bold</text>
+            <text x="345" y="34" fill="#fff" font-size="12">Thin</text>
+          </svg>
+        </div>
+      </body>
+    `)
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const contrast = await page.evaluate(contrastEval, { bounds: [0, height], pageTopPadPx: 0, smallTextPx: 8 })
+    expect(contrast.map(c => c.text).sort()).toEqual(['2', '3', 'Thin'])
+    expect(contrast.find(c => c.text === '2')).toMatchObject({ fg: '#ffffff', bg: '#f0a040' })
+    expect(contrast.find(c => c.text === '3')?.bg).toMatch(/^#f[0-9a-f]/)
     await page.close()
   })
 
