@@ -823,9 +823,9 @@ export default function ShowcaseCanvas() {
             <CardBody>
               <BarChart
                 categories={[
-                  'Aurora north intake',
+                  'Aurora intake',
                   'heap',
-                  'Local-vs-CI divergence label',
+                  'Divergence',
                   'ship',
                 ]}
                 series={[

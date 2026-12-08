@@ -29,7 +29,7 @@ const BAND = DAYS.map((day, i) => ({ day, p50: LATENCY[i], lo: LATENCY[i] - 20 -
 
 const PHASES = ['build', 'test', 'rollout'] as const
 const EVENTS = Array.from({ length: 240 }, (_, i) => ({
-  id: `d${i + 1}`,
+  id: String(i + 1),
   build: Math.round(3 + 4 * rand()),
   test: Math.round(5 + 10 * rand()),
   rollout: Math.round(2 + (i % 37 === 0 ? 30 : 6) * rand()),
