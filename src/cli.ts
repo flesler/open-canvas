@@ -10,6 +10,7 @@ import vendorPathCommand from './commands/vendor-path.js'
 import pkg from './pkg.js'
 import { tolerateAgentArgv } from './util/agentTolerance.js'
 import { bindArrayFlags, bindBooleanFlags } from './util/booleanFlags.js'
+import { shimCanvasTypesPath } from './util/paths.js'
 
 const cliRouter = t.router({
   'vendor-path': t.procedure
@@ -18,9 +19,7 @@ const cliRouter = t.router({
     .handler(({ input }) => {
       console.log(vendorPathCommand.run(input))
       console.error(formatCanvasSdkContractLine())
-      if (!input.superset) {
-        console.error('check types against `open-canvas vendor-path --superset` (SDK plus id, className, role, aria-*, data-*)')
-      }
+      console.error(`cursor/canvas types: ${shimCanvasTypesPath()}`)
     }),
   skill: t.procedure
     .meta(skillCommand.meta)

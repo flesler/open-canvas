@@ -86,7 +86,7 @@ Additional CLI commands:
 |`source <name...>`|Print a `cursor/canvas` wrapper and library import for a name|
 |`source --eject <Name...>`|Write wrappers to edit locally (web formats only)|
 |`skill [dir]`|Print or install agent `SKILL.md`|
-|`vendor-path`|Print bundled `cursor/canvas` reference and SDK types|
+|`vendor-path`|Print the shim vendor directory|
 
 Theme in canvas code: `useHostTheme()` — same hook in Cursor and in export. Use `generate --theme` / `--brand` for a fixed light/dark or Cursor/Grok look in png/html/pdf.
 
