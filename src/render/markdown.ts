@@ -72,6 +72,7 @@ export function markdownEval(opts: {
   }
   const clusterSvgLabels = (svg: SVGSVGElement): string | undefined => {
     const nodes = [...svg.querySelectorAll('text')]
+      .filter(n => !n.closest('[data-oc-md="skip"]'))
       .map((n) => {
         const t = (n.textContent || '').replace(/\s+/g, ' ').trim()
         if (!t) {
@@ -134,6 +135,12 @@ export function markdownEval(opts: {
   const external = (a: Element) => /^(https?:|mailto:)/i.test(a.getAttribute('href') ?? '') && Boolean((a.textContent || '').trim())
   const linkText = (text: string) => text.replace(/[[\]]/g, '\\$&')
   const plain = (el: Element, lines = ' '): string => {
+    const bolds = [...el.querySelectorAll('b, strong')]
+      .filter(b => !b.parentElement?.closest('b, strong') && !b.querySelector('a[href]') && (b.textContent || '').trim())
+    const boldKept = bolds.map(b => [...b.childNodes])
+    bolds.forEach((b) => {
+      b.replaceChildren(document.createTextNode(`**${(b.textContent || '').replace(/\s+/g, ' ').trim()}**`))
+    })
     const links = [...el.querySelectorAll('a[href]')].filter(external)
     const kept = links.map(a => [...a.childNodes])
     links.forEach((a) => {
@@ -142,6 +149,7 @@ export function markdownEval(opts: {
     })
     const text = (el instanceof HTMLElement ? el.innerText : el.textContent || '').trim().replace(/\s*\n\s*/g, lines).replace(/\s+/g, ' ')
     links.forEach((a, i) => a.replaceChildren(...kept[i]))
+    bolds.forEach((b, i) => b.replaceChildren(...boldKept[i]))
     return text
   }
   /** Text typed directly into a container next to its children (`Name <a>↗</a>`) would be lost walking only the children. */
@@ -684,7 +692,8 @@ function referenceLineText(rec: MarkdownChart): string | undefined {
   const lines = (rec.guides ?? []).flatMap((guide) => {
     const label = guide.label == null ? '' : String(guide.label).trim()
     const value = guide.value == null || guide.value === '' ? '' : String(guide.value).trim()
-    const text = label && value && label !== value ? `${label} ${value}` : label || value
+    const named = value !== '' && new RegExp(`(^|[^\\d.])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\d.])`).test(label)
+    const text = label && value && !named ? `${label} ${value}` : label || value
     return text ? [text] : []
   })
   return lines.length ? lines.join(' · ') : undefined

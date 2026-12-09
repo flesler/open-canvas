@@ -53,6 +53,12 @@ describe(toModule(__filename), () => {
     expect(md).toBe('**Uptime** — line chart\nSLO\n\n|category|Mon|\n|---|---|\n|uptime %|99|\n')
   })
 
+  it('states a reference value once when its label already names it', () => {
+    const rec = (label: string) => ({ type: 'bar', categories: ['a'], series: [{ name: 'n', data: [1] }], guides: [{ label, value: 155 }] }) satisfies MarkdownChart
+    expect(chartMarkdown('Demand', rec('busy-day demand, 155')).split('\n')[1]).toBe('busy-day demand, 155')
+    expect(chartMarkdown('Demand', rec('target 1550')).split('\n')[1]).toBe('target 1550 155')
+  })
+
   it('keeps a unit the caption only spells out in a word', () => {
     const noted = renderMarkdown([{
       page: 1,
@@ -186,6 +192,8 @@ export default function Links() {
       <a href="https://x.dev/thread"><div><span>“Quote”</span><div>Ann Lee <span>↗</span></div></div></a>
       <div>Bo Chen <span>↗</span></div>
       <Table headers={['PR', 'Why']} rows={[[<a href="https://x.dev/pull/2">#2</a>, 'schema']]} />
+      <Text><b>Data.</b> Threads give each deploy's PRs.</Text>
+      <Table headers={['Outcome', 'p']} rows={[['Build failed', <b>0.009</b>]]} />
     </Stack>
   )
 }
@@ -197,6 +205,39 @@ export default function Links() {
       expect(md).toContain('[“Quote” · Ann Lee ↗](https://x.dev/thread)')
       expect(md).toContain('\nBo Chen ↗\n')
       expect(md).toContain('|[#2](https://x.dev/pull/2)|schema|')
+      expect(md).toContain("**Data.** Threads give each deploy's PRs.")
+      expect(md).toContain('|Build failed|**0.009**|')
+    } finally {
+      if (prev === undefined) {
+        delete process.env.NODE_ENV
+      } else {
+        process.env.NODE_ENV = prev
+      }
+    }
+  }, 90_000)
+
+  it('drops hand-built svg text marked skip and keeps the rest', async () => {
+    const prev = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-md-svg-skip-'))
+    const canvas = path.join(dir, 'svgskip.canvas.tsx')
+    fs.writeFileSync(canvas, `export default function SvgSkip() {
+  return (
+    <svg viewBox="0 0 200 100" width="200" role="img" aria-label="Deploys: 3 bars, largest 9">
+      <text x="10" y="20" data-oc-md="skip">20</text>
+      <text x="10" y="60" data-oc-md="skip">Nov 30</text>
+      <text x="120" y="40">12-PR cap</text>
+    </svg>
+  )
+}
+`)
+    try {
+      await generateCommand.run(generateCommand.input.parse({ canvas, formats: ['md'], quiet: true }))
+      const md = fs.readFileSync(path.join(dir, 'out', 'svgskip.md'), 'utf8')
+      expect(md).toContain('Deploys: 3 bars, largest 9')
+      expect(md).toContain('12-PR cap')
+      expect(md).not.toContain('Nov 30')
+      expect(md).not.toMatch(/^20$/m)
     } finally {
       if (prev === undefined) {
         delete process.env.NODE_ENV
