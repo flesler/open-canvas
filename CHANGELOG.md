@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.11.2]
+#### 2026-12-09
+
+##### Fixed
+- Markdown export keeps inline bold, and drops hand-built SVG text marked `data-oc-md="skip"`.
+- A reference line states its value once when the label already contains that number (`busy-day demand, 155`). A different number still gets the value appended (`target 1550` → `target 1550 155`).
+
+##### Changed
+- Agent skill: set PDF page breaks, then look at the PNGs once `fix` prints `OK`.
+
 ## [3.11.1]
 #### 2026-12-09
 
