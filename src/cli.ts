@@ -18,6 +18,9 @@ const cliRouter = t.router({
     .handler(({ input }) => {
       console.log(vendorPathCommand.run(input))
       console.error(formatCanvasSdkContractLine())
+      if (!input.superset) {
+        console.error('check types against `open-canvas vendor-path --superset` (SDK plus id, className, role, aria-*, data-*)')
+      }
     }),
   skill: t.procedure
     .meta(skillCommand.meta)
