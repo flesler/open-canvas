@@ -155,7 +155,7 @@ To mark the pick in an SDK `Table`, tint its row with `rowTone` and put an activ
 
 ## Contents that jump to sections in the PDF
 
-`#id` links become internal links in the exported PDF. Put the `id` on an empty element right after the section's page break, so the jump lands at the top of the page. That also keeps the anchor in `--formats cursor`, which drops `id` on SDK components (`<Stack id>` works in web exports only):
+`#id` links become internal links in the exported PDF. Put the `id` on an empty element right after the section's page break, so the jump lands at the top of the page:
 
 ```tsx
 <Row gap={6} wrap>

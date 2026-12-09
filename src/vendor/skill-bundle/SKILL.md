@@ -11,6 +11,25 @@ VENDOR=$(open-canvas vendor-path)
 
 Types: [typing](references/typing.md) when authoring props. Beyond the SDK, import the library directly or eject a wrapper (`open-canvas source --eject LineChart`): [libraries](references/libraries.md), [recipes](references/recipes.md) for markers, bands, dual axes, dense bars, legends, interval cells, number and date formatting, long bar labels, close reference lines, and a recommended table row.
 
+## Check loop (before calling it done)
+
+1. While editing, `open-canvas check --fast x.canvas.tsx` (types and `LINT`, about a second). Batch edits; do not render after each one.
+2. When a draft is complete, `open-canvas fix x.canvas.tsx` with your export flags (`--theme`, `--width`, `--min-height`). It is the full `check` (types, `LINT`, render; prints only problems, then `OK`, `OK · W warnings`, or `E errors, W warnings`) plus in-place edits for problems with one safe answer, each printed as `file:line before → after`, then a fresh check. With nothing to edit it costs the same as `check`. Use `check` when files must not change; `fix --dry-run` lists the edits, `--stage` (git) stages first so `git diff` shows only its edits.
+3. Errors (types, `TEXT`, console errors; exit 1) must go. Warnings exit 0: fix the real flaws, using the edit the message names, and leave the rest. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX); above a multi-line object, array or statement it covers all of it (a JSX element's children stay checked). Repeat step 2 until it prints `OK`, or only warnings you chose to keep remain.
+4. When a problem needs context, `outline x.canvas.tsx` shows the blocks at those positions with chart `DATA` and `⚠` inline; `--text` the visible text per page; `--grep <regex>` the page and line holding a phrase or number; `--inspect <css>` (repeatable) measures elements that look misaligned, instead of a measurement script.
+5. `check` and exports render only the default state: rerun step 2 once per tab/select value with `--state key=value`.
+6. If you can view images, look once `check` passes, and again only after layout changes: `generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes `p-p1.png`, `p-p2.png`, … (one page stays legible; a full-height PNG is downscaled when read). `--selector '<css>'` with `-n slice` crops one region, e.g. to embed in chat. Without vision, `check`, `outline` and `outline --text` are the review.
+7. Multi-page PDF: move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` in `outline` is one story of similar height, pick `--min-height` from its `PAGES` hint, then `generate` with the same flags (`-f pdf`, or only the formats you need, so `out/` keeps no HTML you did not ask for).
+
+Data-driven canvases (`./data/*` built by a script): rebuild the data, then rerun from step 2. Targets and limits: [outline](references/outline.md).
+
+## Data-heavy reports
+
+- Import `./data/*.json` directly and index rows without casts: uniform rows (same length, same primitive per column) are typed as tuples, recursively. Cast only what JSON cannot prove (flat arrays, nullable or mixed columns, narrowing a string to a union).
+- `check` lists chart `DATA ⚠` after every data rebuild; `outline` shows each chart's `DATA` line (SDK, ejected, `@mantine/charts` and `recharts` charts, each once) under its block. A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
+- `check` `SIZE ⚠`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
+- Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, `pct`/`duration`/date formatters, long bar labels, close reference lines, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only; the recommended table row uses only the SDK.
+
 ## Where open-canvas differs from the vendor reference
 
 |Topic|open-canvas|
@@ -46,22 +65,3 @@ open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme
 PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md). Markdown of the page: [md](references/md.md).
 
 `--page` and `--selector` work on every format; `--out`/`--name` route the file. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. `--render-options` Playwright JSON (`'{"page":{"deviceScaleFactor":2}}'` exports at 2x). `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
-
-## Check loop (before calling it done)
-
-1. While editing, `open-canvas check --fast x.canvas.tsx` (types and `LINT`, about a second). Batch edits; do not render after each one.
-2. When a draft is complete, `open-canvas fix x.canvas.tsx` with your export flags (`--theme`, `--width`, `--min-height`). It is the full `check` (types, `LINT`, render; prints only problems, then `OK`, `OK · W warnings`, or `E errors, W warnings`) plus in-place edits for problems with one safe answer, each printed as `file:line before → after`, then a fresh check. With nothing to edit it costs the same as `check`. Use `check` when files must not change; `fix --dry-run` lists the edits, `--stage` (git) stages first so `git diff` shows only its edits.
-3. Errors (types, `TEXT`, console errors; exit 1) must go. Warnings exit 0: fix the real flaws, using the edit the message names, and leave the rest. For an intentional hit put `// open-canvas-ignore` on the line above (`{/* open-canvas-ignore */}` in JSX); above a multi-line object, array or statement it covers all of it (a JSX element's children stay checked). Repeat step 2 until it prints `OK`, or only warnings you chose to keep remain.
-4. When a problem needs context, `outline x.canvas.tsx` shows the blocks at those positions with chart `DATA` and `⚠` inline; `--text` the visible text per page; `--grep <regex>` the page and line holding a phrase or number; `--inspect <css>` (repeatable) measures elements that look misaligned, instead of a measurement script.
-5. `check` and exports render only the default state: rerun step 2 once per tab/select value with `--state key=value`.
-6. If you can view images, look once `check` passes, and again only after layout changes: `generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes `p-p1.png`, `p-p2.png`, … (one page stays legible; a full-height PNG is downscaled when read). `--selector '<css>'` with `-n slice` crops one region, e.g. to embed in chat. Without vision, `check`, `outline` and `outline --text` are the review.
-7. Multi-page PDF: move blocks with `<div style={{ breakBefore: 'page' }} />` until each `PAGE` in `outline` is one story of similar height, pick `--min-height` from its `PAGES` hint, then `generate` with the same flags (`-f pdf`, or only the formats you need, so `out/` keeps no HTML you did not ask for).
-
-Data-driven canvases (`./data/*` built by a script): rebuild the data, then rerun from step 2. Targets and limits: [outline](references/outline.md).
-
-## Data-heavy reports
-
-- Import `./data/*.json` directly and index rows without casts: uniform rows (same length, same primitive per column) are typed as tuples, recursively. Cast only what JSON cannot prove (flat arrays, nullable or mixed columns, narrowing a string to a union).
-- `check` lists chart `DATA ⚠` after every data rebuild; `outline` shows each chart's `DATA` line (SDK, ejected, `@mantine/charts` and `recharts` charts, each once) under its block. A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
-- `check` `SIZE ⚠`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
-- Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, `pct`/`duration`/date formatters, long bar labels, close reference lines, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only; the recommended table row uses only the SDK.

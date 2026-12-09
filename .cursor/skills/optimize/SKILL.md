@@ -24,7 +24,7 @@ Skill and SDK: the next action is one sentence. Do not restate a flag the CLI pr
 | `src/render/markdown.ts` | One holistic fix per bug; extend `test/golden/document.canvas.tsx` + `vitest -u`. No domain-specific category strings, dates, or figures from outside canvases |
 | `src/vendor/skill-bundle/references/md.md` | Only what `check` / outline / `--help` do not say. Delete bullets that restate normal output |
 | `src/vendor/skill-bundle/` (else) | Cut a sentence that repeats the CLI, a `.d.ts`, or outline stdout |
-| SDK `.d.ts` | `VENDOR=$(open-canvas vendor-path)` and open that component's file. A shim change belongs in `cursor-canvas-web`; stop and say so |
+| SDK `.d.ts` | Open the `cursor/canvas types:` path from `open-canvas vendor-path`. A shim change belongs in `cursor-canvas-web`; stop and say so |
 
 ## Untracked canvases
 
