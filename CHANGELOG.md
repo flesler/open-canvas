@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.11.1]
+#### 2026-12-09
+
+##### Changed
+- `@flesler/cursor-canvas-web@^2.3.1` (`cursor/canvas` barrels lead with the component exports).
+- `vendor-path` prints the `cursor/canvas` typings path on stderr of the same call (`cursor/canvas types: <path>`). Stdout stays the vendor directory, so `VENDOR=$(open-canvas vendor-path)` is unchanged.
+- Agent skill leads with the check loop. Flag defaults and command samples sit at the bottom.
+- `check` names both limits when category labels are cut to a character count and clipped to the axis width.
+
 ## [3.11.0]
 #### 2026-12-08
 
