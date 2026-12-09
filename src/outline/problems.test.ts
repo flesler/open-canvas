@@ -169,6 +169,21 @@ describe('renderProblems', () => {
     ])
   })
 
+  it('names both limits on one line when the same chart cuts and clips its categories', () => {
+    const { text, data } = renderProblems(measured({
+      text: {
+        overlaps: [],
+        overlapsTotal: 0,
+        clipped: [{ page: 1, y: 80, text: 'Recommended', px: 7, chart: 'bar chart', ticks: 1, fitPx: 78, category: true, src: 'x.canvas.tsx:3:5' }],
+        clippedTotal: 1,
+        overflow: [],
+      },
+      charts: [chart({ kind: 'horizontal bar chart', label: 'Rules', categories: 4, series: [series({ count: 4 })], labelsCut: { count: 1, sample: 'NP free, 15…' }, sdk: true, src: 'x.canvas.tsx:3:5' })],
+    }), { size })
+    expect(text.lines[1]).toBe('\tpage 1, 80px down\tbar chart: y-axis tick cut off up to 7px ("Recommended"; 78px fit): shorten the category labels to fit 78px and 14 characters')
+    expect(data.warnings).toBe(0)
+  })
+
   it('labels a --page subset with the real page number', () => {
     const { text } = renderProblems(measured({
       text: { overlaps: [{ page: 1, y: 5, a: 'A', b: 'B', w: 1, h: 1 }], overlapsTotal: 1, clipped: [], clippedTotal: 0, overflow: [] },

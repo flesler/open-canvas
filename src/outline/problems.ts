@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { DataImportSize } from '../export/viteConfig.js'
 import type { CanvasOutline, ChartData, ConsoleEntry, ContrastHit, LinkInfo, MinFont, StagedOutline } from '../render/index.js'
 import { SMALL_TEXT_PX } from '../render/index.js'
-import { chartSummary, chartWarnings } from './charts.js'
+import { chartSummary, chartWarnings, labelCharLimit } from './charts.js'
 import { paletteHint } from './paletteHint.js'
 
 /** Inlined data above this makes the HTML slow to open (the runtime alone is about 1 MB). */
@@ -30,10 +30,17 @@ export function renderProblems(m: StagedOutline, opts: { page?: number; narrowed
   const count = (type: ConsoleEntry['type']) => m.console.filter(e => e.type === type).reduce((sum, e) => sum + e.count, 0)
   const size = formatSize(opts.size)
   const short = <T extends { lines: string[] }>(p: T): T => ({ ...p, lines: shortSrc(p.lines, opts.dir) })
+  const charts = m.charts ?? []
+  // One chart's category names can be cut by the SDK (characters) and clipped by the axis (pixels): one line names both limits.
+  const clippedCategories = new Set(m.text.clipped.filter(c => c.category && c.src).map(c => c.src))
+  const charLimits = new Map(charts.flatMap((c) => {
+    const limit = labelCharLimit(c)
+    return c.src && limit ? [[c.src, limit] as const] : []
+  }))
   return {
-    text: short(formatText(m, pageNum)),
+    text: short(formatText(m, pageNum, charLimits)),
     small: short(formatSmall(m, pageNum)),
-    data: short(formatFlaggedData(m.charts ?? [], pageNum)),
+    data: short(formatFlaggedData(charts, pageNum, clippedCategories)),
     size: { lines: size, warnings: size.length - 1 },
     console: { lines: formatConsole(m.console), errors: count('error'), warnings: count('warning') },
     links: formatLinkProblems(m.links ?? [], pageNum, opts.narrowed ?? false),
@@ -84,7 +91,7 @@ function formatLinkProblems(links: LinkInfo[], pageNum: (p: number) => number, n
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderProblems['text'] {
+function formatText(m: CanvasOutline, pageNum: (p: number) => number, charLimits: Map<string, number>): RenderProblems['text'] {
   const { overlaps, overlapsTotal, clipped, clippedTotal, overflow } = m.text
   const at = atPage(pageNum)
   const total = overlapsTotal + clippedTotal + overflow.length
@@ -96,8 +103,10 @@ function formatText(m: CanvasOutline, pageNum: (p: number) => number): RenderPro
     lines.push(`\t… ${overlapsTotal - overlaps.length} more overlaps`)
   }
   for (const c of clipped) {
+    const limit = c.src ? charLimits.get(c.src) : undefined
+    const shorten = `shorten the category labels${limit ? ` to fit ${c.fitPx}px and ${limit} characters` : ''}`
     lines.push(c.ticks
-      ? `\t${at(c.page, c.y)}\t${c.chart}: ${c.ticks === 1 ? 'y-axis tick' : `${c.ticks} y-axis ticks`} cut off up to ${c.px}px ("${c.text}"; ${c.fitPx}px fit): ${c.category ? 'shorten the category labels' : 'move the unit from valueSuffix to the caption'}`
+      ? `\t${at(c.page, c.y)}\t${c.chart}: ${c.ticks === 1 ? 'y-axis tick' : `${c.ticks} y-axis ticks`} cut off up to ${c.px}px ("${c.text}"; ${c.fitPx}px fit): ${c.category ? shorten : 'move the unit from valueSuffix to the caption'}`
       : `\t${at(c.page, c.y)}\t${c.chart ? `${c.chart}: ` : ''}"${c.text}" cut off by ${c.px}px`)
   }
   if (clippedTotal > clipped.length) {
@@ -217,10 +226,10 @@ function atPage(pageNum: (p: number) => number) {
   return (page: number, y: number) => `page ${pageNum(page)}, ${y}px down`
 }
 
-function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number): RenderProblems['data'] {
+function formatFlaggedData(charts: ChartData[], pageNum: (p: number) => number, clippedCategories: Set<string | undefined>): RenderProblems['data'] {
   const body: string[] = []
   for (const c of charts) {
-    const warnings = chartWarnings(c)
+    const warnings = chartWarnings(c, { skipLabelsCut: !!c.src && clippedCategories.has(c.src) })
     if (warnings.length) {
       body.push(
         `\t${atPage(pageNum)(c.page, c.y)}\t${c.kind}${c.label ? ` "${c.label}"` : ''}${c.src ? ` (${c.src})` : ''} · ${chartSummary(c)}`,
