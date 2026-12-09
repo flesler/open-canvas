@@ -1,9 +1,9 @@
 # SVG (any relative path)
 
-| Import | Result | When |
+|Import|Result|When|
 |---|---|---|
-| `import markup from './diagram.svg'` | `string` | `--formats cursor` inlines it. On the web, embed the string yourself. |
-| `import Logo from '../assets/logo.svg?react'` | React component (`SVGProps<SVGSVGElement>`) | Web export and `--formats cursor` (inlined). Several canvases can share one file. |
+|`import markup from './diagram.svg'`|`string`|`--formats cursor` inlines it. On the web, embed the string yourself.|
+|`import Logo from '../assets/logo.svg?react'`|React component (`SVGProps<SVGSVGElement>`)|Web export and `--formats cursor` (inlined). Several canvases can share one file.|
 
 ```tsx
 import Logo from '../assets/logo.svg?react'

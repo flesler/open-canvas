@@ -17,14 +17,14 @@ Skill and SDK: the next action is one sentence. Do not restate a flag the CLI pr
 
 ## Pick
 
-| Surface | Edit |
-| --- | --- |
-| `example/*.canvas.tsx` | One story per page; `check` is `OK`; the markdown states the takeaway |
-| `check` / `outline` copy | The line names the edit. Run it on the examples before shipping |
-| `src/render/markdown.ts` | One holistic fix per bug; extend `test/golden/document.canvas.tsx` + `vitest -u`. No domain-specific category strings, dates, or figures from outside canvases |
-| `src/vendor/skill-bundle/references/md.md` | Only what `check` / outline / `--help` do not say. Delete bullets that restate normal output |
-| `src/vendor/skill-bundle/` (else) | Cut a sentence that repeats the CLI, a `.d.ts`, or outline stdout |
-| SDK `.d.ts` | Open the `cursor/canvas types:` path from `open-canvas vendor-path`. A shim change belongs in `cursor-canvas-web`; stop and say so |
+|Surface|Edit|
+|---|---|
+|`example/*.canvas.tsx`|One story per page; `check` is `OK`; the markdown states the takeaway|
+|`check` / `outline` copy|The line names the edit. Run it on the examples before shipping|
+|`src/render/markdown.ts`|One holistic fix per bug; extend `test/golden/document.canvas.tsx` + `vitest -u`. No domain-specific category strings, dates, or figures from outside canvases|
+|`src/vendor/skill-bundle/references/md.md`|Only what `check` / outline / `--help` do not say. Delete bullets that restate normal output|
+|`src/vendor/skill-bundle/` (else)|Cut a sentence that repeats the CLI, a `.d.ts`, or outline stdout|
+|SDK `.d.ts`|Open the `cursor/canvas types:` path from `open-canvas vendor-path`. A shim change belongs in `cursor-canvas-web`; stop and say so|
 
 ## Untracked canvases
 
