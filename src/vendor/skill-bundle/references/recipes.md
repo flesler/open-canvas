@@ -153,6 +153,49 @@ To mark the pick in an SDK `Table`, tint its row with `rowTone` and put an activ
   ])} />
 ```
 
+## Flag cells that cross a threshold
+
+`open-canvas icon <terms>` searches the pinned Lucide set; `open-canvas icon <name> --jsx` prints an inline `<svg>` (no import, so the canvas still renders in Cursor). Put the icon before the number so a right-aligned column stays aligned (`inline-flex`, gap 4, `nowrap`). One `useHostTheme()` color per meaning. The snippet already has `role="img"` and a `<title>`. Repeat those icons in a legend under the table, and put a sort arrow in the sorted column's header.
+
+```tsx
+const theme = useHostTheme()
+
+function Icon({ color, children }: { color: string; children: JSX.Element }) {
+  return <span style={{ display: 'inline-flex', color }}>{children}</span>
+}
+
+function Flagged({ icon, value, color }: { icon: JSX.Element; value: string; color: string }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+      <Icon color={color}>{icon}</Icon>
+      {value}
+    </span>
+  )
+}
+
+function Legend() {
+  const theme = useHostTheme()
+  return (
+    <Row gap={16}>
+      <Flagged icon={clock} value="over a day" color={theme.category.orange} />
+      <Flagged icon={check} value="within a day" color={theme.category.green} />
+    </Row>
+  )
+}
+
+<Table
+  columnAlign={['left', 'right']}
+  headers={['Review', <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>Hours {arrowDown}</span>]}
+  rows={[
+    ['api', <Flagged icon={clock} value="30" color={theme.category.orange} />],
+    ['docs', '4'],
+  ]}
+/>
+<Legend />
+```
+
+`clock`, `check`, and `arrowDown` are the `--jsx` snippets (`--size 12`). Stroke stays `currentColor`, so the wrapper's `color` paints them. No emoji as icons.
+
 ## Contents that jump to sections in the PDF
 
 `#id` links become internal links in the exported PDF. Put the `id` on an empty element right after the section's page break, so the jump lands at the top of the page:

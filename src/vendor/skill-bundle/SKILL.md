@@ -35,6 +35,7 @@ Data-driven canvases (`./data/*` built by a script): rebuild the data, then reru
 This skill replaces `$VENDOR/canvas/SKILL.md`; its file-path, import and single-file rules do not apply here. These do:
 
 - Colors from `useHostTheme()` tokens only, no hex; accent used sparingly. No gradients, box shadows, emoji icons, rainbow coloring, or text larger than `H1`.
+- Icons: `open-canvas icon <terms>`, then `open-canvas icon <name> --jsx`. Inline the svg and color it with `useHostTheme()` tokens through `style={{ color }}` or `stroke`. No emoji as icons.
 - Label every plot: a title naming the metric, axis units, a legend for 2+ series, and the source and time range in a caption.
 - No empty states: omit a section with no data rather than rendering a placeholder or an empty chart.
 - No `fetch()` or network calls at render; data comes from imports.
