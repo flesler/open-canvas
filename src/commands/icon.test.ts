@@ -23,11 +23,27 @@ describe('icon', () => {
   })
 
   it('ANDs terms and errors when nothing matches', () => {
-    const lines = searchIcons(['arrow', 'down']).split('\n')
-    expect(lines[0]).toMatch(/^arrow-down:/)
-    expect(lines.some(line => line.startsWith('arrow-up:'))).toBe(false)
+    const split = searchIcons(['arrow', 'down']).split('\n')
+    const quoted = searchIcons(['"arrow down"']).split('\n')
+    expect(split[0]).toMatch(/^arrow-down:/)
+    expect(quoted[0]).toBe(split[0])
+    expect(split.some(line => line.startsWith('arrow-up:'))).toBe(false)
     expect(() => searchIcons(['zzzz'])).toThrow('no icon matches "zzzz"; try broader terms like "alert", "time", "arrow"')
     expect(() => searchIcons(['arrow', 'zzzz'])).toThrow('no icon matches "arrow zzzz"')
+  })
+
+  it('collapses numbered variants and ranks shorter names on tag ties', () => {
+    const clock = searchIcons(['clock']).split('\n')
+    expect(clock[0]).toMatch(/^clock:/)
+    expect(clock[1]).toMatch(/^clock-1…clock-12:/)
+    expect(clock.some((line, i) => i > 1 && /^clock-\d+:/.test(line))).toBe(false)
+    const delay = searchIcons(['delay']).split('\n').slice(0, 5)
+    expect(delay.some(line => line.startsWith('clock:'))).toBe(true)
+  })
+
+  it('suggests renamed icons when an exact --jsx name is missing', () => {
+    expect(() => iconCommand.run(iconCommand.input.parse({ terms: ['triangle-alert'], jsx: true })))
+      .toThrow(/no icon named "triangle-alert"; closest:.*triangle-exclamation-point/)
   })
 
   it('prints camelCased JSX for an exact name', () => {

@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file. Dates are d
 - Agent skill: icons come from `open-canvas icon`, inlined and colored with `useHostTheme()` tokens. No emoji as icons. Recipe for flagging table cells that cross a threshold.
 - Icon sync script is `bin/sync-icons.ts`. `src/` stays limited to what the package ships.
 
+##### Fixed
+- `open-canvas icon` splits quoted phrases on whitespace, collapses numbered name variants into one line, ranks shorter tag matches ahead of suffixed names, and suggests search hits when an old icon name is missing.
+
 ## [3.12.0]
 #### 2026-12-11
 

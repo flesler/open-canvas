@@ -4,8 +4,10 @@ import { pathInPkg } from '../../util/paths.js'
 const MATCH_LIMIT = 15
 const TAG_PREVIEW = 8
 const CLOSE_LIMIT = 3
+const SUGGEST_LIMIT = 5
 const VIEW = 24
 const NO_MATCH_HINT = 'try broader terms like "alert", "time", "arrow"'
+const NUMBERED_ICON = /^(.+)-(\d+)$/
 
 type IconNode = [string, Record<string, string>]
 
@@ -21,6 +23,8 @@ type Catalog = {
 
 type Score = { rank: number; sum: number; tagIndex: number }
 
+type Hit = { name: string; tags: string[]; score: Score }
+
 const file = pathInPkg('src', 'vendor', 'icons', 'lucide.json')
 let catalog: Catalog | undefined
 
@@ -32,27 +36,17 @@ export function iconCatalog(): Catalog {
 }
 
 export function searchIcons(terms: string[]): string {
-  const needles = terms.map(term => term.toLowerCase()).filter(Boolean)
-  if (!needles.length) {
-    throw new Error('pass icon terms, or a name with --jsx')
-  }
-  const hits: { name: string; tags: string[]; score: Score }[] = []
-  for (const [name, icon] of Object.entries(iconCatalog().icons)) {
-    const score = matchIcon(name, icon.tags, needles)
-    if (score) {
-      hits.push({ name, tags: icon.tags, score })
-    }
-  }
+  const hits = rankedHits(terms)
   if (!hits.length) {
+    const needles = normalizeTerms(terms)
     throw new Error(`no icon matches "${needles.join(' ')}"; ${NO_MATCH_HINT}`)
   }
-  hits.sort((a, b) => a.score.rank - b.score.rank || a.score.sum - b.score.sum || a.score.tagIndex - b.score.tagIndex || (a.name < b.name ? -1 : 1))
-  return hits.slice(0, MATCH_LIMIT).map(hit => formatHit(hit.name, hit.tags)).join('\n')
+  return formatSearchLines(hits)
 }
 
 export function renderIcon(name: string, opts: { markup: 'jsx' | 'svg'; size: number; stroke: number; title?: string }): string {
   const icons = iconCatalog().icons
-  const key = name.toLowerCase()
+  const key = lookupName(name)
   const icon = icons[key]
   if (!icon) {
     throw new Error(unknownName(key, Object.keys(icons)))
@@ -63,7 +57,106 @@ export function renderIcon(name: string, opts: { markup: 'jsx' | 'svg'; size: nu
     : svg(icon.nodes, opts.size, opts.stroke, title)
 }
 
-export const forTests = { nodesToJsx }
+export const forTests = { nodesToJsx, normalizeTerms }
+
+/** Strip wrapping quotes and split every term on whitespace (so `"arrow down"` matches `arrow down`). */
+function normalizeTerms(terms: string[]): string[] {
+  const out: string[] = []
+  for (const term of terms) {
+    const stripped = term.replace(/^['"]+|['"]+$/g, '').trim()
+    for (const piece of stripped.split(/\s+/)) {
+      const word = piece.toLowerCase()
+      if (word) {
+        out.push(word)
+      }
+    }
+  }
+  return out
+}
+
+function lookupName(name: string): string {
+  return name.replace(/^['"]+|['"]+$/g, '').trim().toLowerCase()
+}
+
+function rankedHits(terms: string[]): Hit[] {
+  const needles = normalizeTerms(terms)
+  if (!needles.length) {
+    return []
+  }
+  const hits: Hit[] = []
+  for (const [name, icon] of Object.entries(iconCatalog().icons)) {
+    const score = matchIcon(name, icon.tags, needles)
+    if (score) {
+      hits.push({ name, tags: icon.tags, score })
+    }
+  }
+  hits.sort(compareHits)
+  return hits
+}
+
+function compareHits(a: Hit, b: Hit): number {
+  return a.score.rank - b.score.rank
+    || a.score.sum - b.score.sum
+    || a.score.tagIndex - b.score.tagIndex
+    || a.name.length - b.name.length
+    || (a.name < b.name ? -1 : 1)
+}
+
+function formatSearchLines(hits: Hit[]): string {
+  const groups = numberedGroups(hits)
+  const emittedPrefix = new Set<string>()
+  const lines: string[] = []
+  for (const hit of hits) {
+    if (lines.length >= MATCH_LIMIT) {
+      break
+    }
+    const numbered = hit.name.match(NUMBERED_ICON)
+    if (numbered && groups.has(numbered[1])) {
+      const prefix = numbered[1]
+      if (emittedPrefix.has(prefix)) {
+        continue
+      }
+      emittedPrefix.add(prefix)
+      lines.push(formatHit(collapsedNumberedLabel(prefix, groups.get(prefix)!), groups.get(prefix)![0].tags))
+      continue
+    }
+    lines.push(formatHit(hit.name, hit.tags))
+  }
+  return lines.join('\n')
+}
+
+function numberedGroups(hits: Hit[]): Map<string, Hit[]> {
+  const groups = new Map<string, Hit[]>()
+  for (const hit of hits) {
+    const numbered = hit.name.match(NUMBERED_ICON)
+    if (!numbered) {
+      continue
+    }
+    const list = groups.get(numbered[1]) ?? []
+    list.push(hit)
+    groups.set(numbered[1], list)
+  }
+  for (const [prefix, list] of [...groups]) {
+    if (list.length < 2) {
+      groups.delete(prefix)
+      continue
+    }
+    list.sort((a, b) => numberedSuffix(a.name) - numberedSuffix(b.name))
+    groups.set(prefix, list)
+  }
+  return groups
+}
+
+function numberedSuffix(name: string): number {
+  return Number(name.match(NUMBERED_ICON)?.[2] ?? 0)
+}
+
+function collapsedNumberedLabel(prefix: string, list: Hit[]): string {
+  const nums = list.map(hit => numberedSuffix(hit.name))
+  const lo = Math.min(...nums)
+  const hi = Math.max(...nums)
+  return lo === hi ? `${prefix}-${lo}` : `${prefix}-${lo}…${prefix}-${hi}`
+}
 
 /** Exact name (the words are the query), then a name prefix, then a name word, then a tag. */
 function matchIcon(name: string, tags: string[], terms: string[]): Score | undefined {
@@ -127,12 +220,13 @@ function formatHit(name: string, tags: string[]): string {
 }
 
 function unknownName(name: string, names: string[]): string {
-  const closest = names
+  const fromDistance = names
     .map(candidate => ({ candidate, distance: editDistance(name, candidate) }))
     .filter(item => item.distance > 0 && item.distance <= CLOSE_LIMIT)
     .sort((a, b) => a.distance - b.distance || (a.candidate < b.candidate ? -1 : 1))
-    .slice(0, 5)
     .map(item => item.candidate)
+  const fromSearch = rankedHits(name.split('-')).map(hit => hit.name)
+  const closest = [...new Set([...fromDistance, ...fromSearch])].slice(0, SUGGEST_LIMIT)
   if (!closest.length) {
     return `no icon named "${name}"; ${NO_MATCH_HINT}`
   }
