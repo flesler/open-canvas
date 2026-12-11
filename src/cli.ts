@@ -46,8 +46,8 @@ const cliRouter = t.router({
   icon: t.procedure
     .meta(iconCommand.meta)
     .input(iconCommand.input)
-    .handler(({ input }) => {
-      console.log(iconCommand.run(input))
+    .handler(async ({ input }) => {
+      console.log(await iconCommand.run(input))
     }),
   check: t.procedure
     .meta(checkCommand.meta)

@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ##### Added
 - `open-canvas icon <terms>` searches a pinned Lucide snapshot (exact name, then prefix, then name words, then tags) and prints matches. `open-canvas icon <name> --jsx` prints an inline `<svg>` to paste into a canvas, so the file does not import `lucide-react`. `npm run sync:icons -- <version>` refreshes `src/vendor/icons/lucide.jsonl`.
+- `open-canvas icon` prints `· matched "tag"` when a search term hit a Lucide tag instead of the icon name. `open-canvas icon --png <names…>` writes a labeled comparison PNG for vision-capable agents.
 
 ##### Changed
 - Agent skill: icons come from `open-canvas icon`, inlined and colored with `useHostTheme()` tokens. No emoji as icons. Recipe for flagging table cells that cross a threshold.

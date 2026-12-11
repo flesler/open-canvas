@@ -32,6 +32,14 @@ describe('icon', () => {
     expect(() => searchIcons(['arrow', 'zzzz'])).toThrow('no icon matches "arrow zzzz"')
   })
 
+  it('prints matched tag words only when a term hit a tag, not the name', () => {
+    expect(searchIcons(['clock']).split('\n')[0]).toBe('clock: time')
+    const slow = searchIcons(['slow'])
+    expect(slow).toContain('chevron-down: arrows · matched "slow"')
+    expect(slow).toContain('chevrons-down: arrows · matched "slower"')
+    expect(slow.split('\n').find(line => line.startsWith('snail:'))).toMatch(/matched "slow"/)
+  })
+
   it('collapses numbered variants and ranks shorter names on tag ties', () => {
     const clock = searchIcons(['clock']).split('\n')
     expect(clock[0]).toBe('clock: time')
@@ -41,26 +49,26 @@ describe('icon', () => {
     expect(delay.some(line => line.startsWith('clock:'))).toBe(true)
   })
 
-  it('suggests renamed icons when an exact --jsx name is missing', () => {
-    expect(() => iconCommand.run(iconCommand.input.parse({ terms: ['triangle-alert'], jsx: true })))
-      .toThrow(/no icon named "triangle-alert"; closest:.*triangle-exclamation-point/)
+  it('suggests renamed icons when an exact --jsx name is missing', async () => {
+    await expect(iconCommand.run(iconCommand.input.parse({ terms: ['triangle-alert'], jsx: true })))
+      .rejects.toThrow(/no icon named "triangle-alert"; closest:.*triangle-exclamation-point/)
   })
 
-  it('prints camelCased JSX for an exact name', () => {
-    const jsx = iconCommand.run(iconCommand.input.parse({ terms: ['clock'], jsx: true }))
+  it('prints camelCased JSX for an exact name', async () => {
+    const jsx = await iconCommand.run(iconCommand.input.parse({ terms: ['clock'], jsx: true }))
     expect(jsx).toMatchInlineSnapshot('"<svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Clock"><title>Clock</title><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>"')
     expect(jsx).toContain('strokeWidth={2}')
     expect(jsx).not.toContain('stroke-width')
     expect(forTests.nodesToJsx([['path', { 'stroke-width': '3', d: 'M0 0' }]])).toBe('<path strokeWidth="3" d="M0 0" />')
-    const titled = iconCommand.run(iconCommand.input.parse({ terms: ['clock'], jsx: true, size: 16, title: 'Pending' }))
+    const titled = await iconCommand.run(iconCommand.input.parse({ terms: ['clock'], jsx: true, size: 16, title: 'Pending' }))
     expect(titled).toContain('width={16}')
     expect(titled).toContain('aria-label="Pending"')
     expect(titled).toContain('<title>Pending</title>')
-    expect(() => iconCommand.run(iconCommand.input.parse({ terms: ['clok'], jsx: true }))).toThrow(/no icon named "clok"; closest: clock/)
+    await expect(iconCommand.run(iconCommand.input.parse({ terms: ['clok'], jsx: true }))).rejects.toThrow(/no icon named "clok"; closest: clock/)
   })
 
-  it('typechecks the JSX pasted into a canvas', () => {
-    const jsx = iconCommand.run(iconCommand.input.parse({ terms: ['clock'], jsx: true }))
+  it('typechecks the JSX pasted into a canvas', async () => {
+    const jsx = await iconCommand.run(iconCommand.input.parse({ terms: ['clock'], jsx: true }))
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-icon-'))
     const canvas = path.join(dir, 'icon.canvas.tsx')
     fs.writeFileSync(canvas, `import { Stack, Text } from 'cursor/canvas'

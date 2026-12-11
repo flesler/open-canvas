@@ -25,7 +25,7 @@ type Catalog = {
   icons: Record<string, IconEntry>
 }
 
-type Score = { rank: number; sum: number; tagIndex: number }
+type Score = { rank: number; sum: number; tagIndex: number; matchedTags: string[] }
 
 type Hit = { name: string; icon: IconEntry; score: Score }
 
@@ -129,10 +129,11 @@ function formatSearchLines(hits: Hit[]): string {
         continue
       }
       emittedPrefix.add(prefix)
-      lines.push(formatHit(collapsedNumberedLabel(prefix, groups.get(prefix)!), groups.get(prefix)![0].icon))
+      const head = groups.get(prefix)![0]
+      lines.push(formatHit(collapsedNumberedLabel(prefix, groups.get(prefix)!), head.icon, head.score.matchedTags))
       continue
     }
-    lines.push(formatHit(hit.name, hit.icon))
+    lines.push(formatHit(hit.name, hit.icon, hit.score.matchedTags))
   }
   return lines.join('\n')
 }
@@ -174,12 +175,13 @@ function collapsedNumberedLabel(prefix: string, list: Hit[]): string {
 function matchIcon(name: string, tags: string[], aliases: string[], terms: string[]): Score | undefined {
   const words = name.split('-')
   if (terms.length === words.length && terms.every(term => words.includes(term)) && words.every(word => terms.includes(word))) {
-    return { rank: 0, sum: 0, tagIndex: 0 }
+    return { rank: 0, sum: 0, tagIndex: 0, matchedTags: [] }
   }
   let rank = 0
   let sum = 0
   let tagIndex = 0
   let tagged = false
+  const matchedTags: string[] = []
   for (const term of terms) {
     const part = matchTerm(name, words, tags, aliases, term)
     if (!part) {
@@ -191,11 +193,14 @@ function matchIcon(name: string, tags: string[], aliases: string[], terms: strin
       tagIndex = tagged ? Math.max(tagIndex, part.tagIndex) : part.tagIndex
       tagged = true
     }
+    if (part.rank >= 3 && part.matchedTag) {
+      matchedTags.push(part.matchedTag)
+    }
   }
-  return { rank, sum, tagIndex }
+  return { rank, sum, tagIndex, matchedTags: [...new Set(matchedTags)] }
 }
 
-function matchTerm(name: string, words: string[], tags: string[], aliases: string[], term: string): { rank: number; tagIndex?: number } | undefined {
+function matchTerm(name: string, words: string[], tags: string[], aliases: string[], term: string): { rank: number; tagIndex?: number; matchedTag?: string } | undefined {
   if (name === term || aliases.includes(term)) {
     return { rank: 0 }
   }
@@ -207,23 +212,27 @@ function matchTerm(name: string, words: string[], tags: string[], aliases: strin
   }
   const exact = tagHit(tags, term, false)
   if (exact) {
-    return exact
+    return { rank: 3, tagIndex: exact.tagIndex, matchedTag: exact.matchedTag }
   }
-  return tagHit(tags, term, true)
+  const prefix = tagHit(tags, term, true)
+  if (prefix) {
+    return { rank: 4, tagIndex: prefix.tagIndex, matchedTag: prefix.matchedTag }
+  }
+  return undefined
 }
 
-function tagHit(tags: string[], term: string, prefix: boolean): { rank: number; tagIndex: number } | undefined {
+function tagHit(tags: string[], term: string, prefix: boolean): { tagIndex: number; matchedTag: string } | undefined {
   for (let i = 0; i < tags.length; i++) {
     const parts = tags[i].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-    const hit = prefix ? parts.some(word => word.startsWith(term)) : parts.some(word => word === term)
-    if (hit) {
-      return { rank: prefix ? 4 : 3, tagIndex: i }
+    const word = prefix ? parts.find(part => part.startsWith(term)) : parts.find(part => part === term)
+    if (word) {
+      return { tagIndex: i, matchedTag: word }
     }
   }
   return undefined
 }
 
-function formatHit(name: string, icon: IconEntry): string {
+function formatHit(name: string, icon: IconEntry, matchedTags: string[]): string {
   const parts: string[] = []
   if (icon.categories?.length) {
     parts.push(icon.categories.join(', '))
@@ -231,7 +240,11 @@ function formatHit(name: string, icon: IconEntry): string {
   if (icon.use) {
     parts.push(icon.use)
   }
-  return parts.length ? `${name}: ${parts.join(' — ')}` : name
+  let line = parts.length ? `${name}: ${parts.join(' — ')}` : name
+  if (matchedTags.length) {
+    line += ` · matched ${matchedTags.map(tag => `"${tag}"`).join(', ')}`
+  }
+  return line
 }
 
 function unknownName(name: string, names: string[]): string {
