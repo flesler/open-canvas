@@ -3,6 +3,7 @@ import { formatCanvasSdkContractLine } from './canvas/sdkContract.js'
 import checkCommand, { checkFailed } from './commands/check.js'
 import fixCommand from './commands/fix.js'
 import generateCommand from './commands/generate.js'
+import iconCommand from './commands/icon.js'
 import outlineCommand from './commands/outline.js'
 import skillCommand from './commands/skill.js'
 import sourceCommand from './commands/source.js'
@@ -41,6 +42,12 @@ const cliRouter = t.router({
     .input(sourceCommand.input)
     .handler(({ input }) => {
       console.log(sourceCommand.run(input))
+    }),
+  icon: t.procedure
+    .meta(iconCommand.meta)
+    .input(iconCommand.input)
+    .handler(({ input }) => {
+      console.log(iconCommand.run(input))
     }),
   check: t.procedure
     .meta(checkCommand.meta)
@@ -92,6 +99,7 @@ const commandInputs = {
   'vendor-path': vendorPathCommand.input,
   skill: skillCommand.input,
   source: sourceCommand.input,
+  icon: iconCommand.input,
   check: checkCommand.input,
   fix: fixCommand.input,
   outline: outlineCommand.input,
