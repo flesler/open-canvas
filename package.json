@@ -31,7 +31,7 @@
     "prepublishOnly": "npm run build:cli",
     "prepare": "[ \"$CI\" != \"true\" ] && [ -d node_modules/husky ] && husky || true",
     "eslint": "eslint --cache --cache-strategy content",
-    "lint": "npm run eslint -- 'src/**/*.ts' 'src/**/*.tsx' 'example/*.canvas.tsx'",
+    "lint": "npm run eslint -- 'src/**/*.ts' 'src/**/*.tsx' 'bin/**/*.ts' 'example/*.canvas.tsx'",
     "lint:fix": "npm run lint -- --fix",
     "tsup": "tsup",
     "vitest": "VITE_CJS_IGNORE_WARNING=true vitest",
@@ -59,7 +59,7 @@
     "verify:lockfile": "npm ci",
     "agent:stop": "npm run -s lint:full:silent",
     "changelog": "auto-changelog --commit-limit 100 --hide-credit",
-    "sync:icons": "node --experimental-strip-types src/vendor/icons/sync.ts"
+    "sync:icons": "node --experimental-strip-types bin/sync-icons.ts"
   },
   "dependencies": {
     "@flesler/cursor-canvas-web": "^2.4.0",

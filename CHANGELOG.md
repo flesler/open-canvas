@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ##### Changed
 - Agent skill: icons come from `open-canvas icon`, inlined and colored with `useHostTheme()` tokens. No emoji as icons. Recipe for flagging table cells that cross a threshold.
+- Icon sync script is `bin/sync-icons.ts`. `src/` stays limited to what the package ships.
 
 ## [3.12.0]
 #### 2026-12-11
