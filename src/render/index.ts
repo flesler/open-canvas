@@ -594,10 +594,25 @@ async function isolateSelectors(
 ): Promise<void> {
   const found = await page.evaluate(({ sels, offAttr }) => {
     const seen = new Set<Element>()
-    const nodes: HTMLElement[] = []
+    const nodes: Element[] = []
+    // A shape alone does not render outside its <svg>, so a match inside one exports the outermost <svg>.
+    const exportable = (el: Element): Element | null => {
+      if (el instanceof HTMLElement) {
+        return el
+      }
+      if (!(el instanceof SVGElement)) {
+        return null
+      }
+      let svg = el instanceof SVGSVGElement ? el : el.ownerSVGElement
+      while (svg?.ownerSVGElement) {
+        svg = svg.ownerSVGElement
+      }
+      return svg
+    }
     for (const sel of sels) {
-      for (const el of document.querySelectorAll(sel)) {
-        if (el instanceof HTMLElement && !seen.has(el) && !el.closest(`[${offAttr}]`)) {
+      for (const match of document.querySelectorAll(sel)) {
+        const el = exportable(match)
+        if (el && !seen.has(el) && !el.closest(`[${offAttr}]`)) {
           seen.add(el)
           nodes.push(el)
         }

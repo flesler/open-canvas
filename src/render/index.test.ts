@@ -347,6 +347,39 @@ describe('isolateSelectors', () => {
     await page.close()
   })
 
+  it('keeps a matched svg', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body>
+        <div id="root">
+          <p>drop</p>
+          <svg role="img" aria-label="chart" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg>
+        </div>
+      </body>
+    `)
+    await isolateSelectors(page, ['svg[role=img]'])
+    const html = await page.evaluate(() => document.body.innerHTML)
+    expect(html).toContain('aria-label="chart"')
+    expect(html).not.toContain('drop')
+    await page.close()
+  })
+
+  it('lifts a match inside an svg to its outer svg', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body>
+        <div id="root">
+          <p>drop</p>
+          <svg id="outer" viewBox="0 0 10 10"><g><circle cx="3" cy="3" r="2" /><circle cx="7" cy="7" r="2" /></g></svg>
+        </div>
+      </body>
+    `)
+    await isolateSelectors(page, ['circle'])
+    const ids = await page.evaluate(() => Array.from(document.body.querySelectorAll('svg')).map(el => el.id))
+    expect(ids).toEqual(['outer'])
+    await page.close()
+  })
+
   it('throws when nothing matches', async () => {
     const page = await browser.newPage()
     await page.setContent('<body><div id="root">x</div></body>')
