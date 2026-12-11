@@ -149,7 +149,7 @@ export default function Recipes() {
       </Row>
 
       <Grid columns={2} gap={16}>
-        <Card>
+        <Card style={{ gridColumn: '1 / -1' }}>
           <CardHeader trailing="ms">Event markers on a time axis</CardHeader>
           <CardBody>
             <LineChart
@@ -160,13 +160,7 @@ export default function Recipes() {
             />
           </CardBody>
         </Card>
-        <Card>
-          <CardHeader trailing="ms">Uncertainty band</CardHeader>
-          <CardBody>
-            <BandChart rows={BAND} />
-          </CardBody>
-        </Card>
-        <Card>
+        <Card style={{ gridColumn: '1 / -1' }}>
           <CardHeader trailing="ms">Second Y axis</CardHeader>
           <CardBody>
             <LineChart
@@ -175,6 +169,12 @@ export default function Recipes() {
               showValues={false}
               rightSeries={['requests']}
             />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader trailing="ms">Uncertainty band</CardHeader>
+          <CardBody>
+            <BandChart rows={BAND} />
           </CardBody>
         </Card>
         <Card>

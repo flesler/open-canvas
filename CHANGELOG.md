@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ##### Fixed
 - `--selector` matches SVG: an `<svg>` exports as is, and a shape inside one exports its outermost `<svg>`.
+- Recipe line charts span the row, so the last date label no longer overlaps the one before it.
 
 ##### Added
 - Agent skill: `references/api.md`, one line per `cursor/canvas` component, hook and shape, generated from the shim's SDK types.
