@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.12.0]
+#### 2026-12-11
+
 ##### Fixed
 - `--selector` matches SVG: an `<svg>` exports as is, and a shape inside one exports its outermost `<svg>`.
 - Recipe line charts span the row, so the last date label no longer overlaps the one before it.
@@ -12,6 +15,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - Agent skill: `references/api.md`, one line per `cursor/canvas` component, hook and shape, generated from the shim's SDK types.
 
 ##### Changed
+- `@flesler/cursor-canvas-web@^2.4.0` (line and vertical bar charts keep the last x label inside the chart).
 - Agent skill: the vendor design rules that still apply now live in `SKILL.md`, so agents no longer read the vendor canvas skill and its conflicting file and import rules.
 
 ## [3.11.2]
