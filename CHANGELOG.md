@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Fixed
+- `--selector` matches SVG: an `<svg>` exports as is, and a shape inside one exports its outermost `<svg>`.
+
+##### Added
+- Agent skill: `references/api.md`, one line per `cursor/canvas` component, hook and shape, generated from the shim's SDK types.
+
+##### Changed
+- Agent skill: the vendor design rules that still apply now live in `SKILL.md`, so agents no longer read the vendor canvas skill and its conflicting file and import rules.
+
 ## [3.11.2]
 #### 2026-12-09
 

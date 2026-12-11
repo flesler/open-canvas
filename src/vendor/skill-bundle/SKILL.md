@@ -30,6 +30,16 @@ Data-driven canvases (`./data/*` built by a script): rebuild the data, then reru
 - `check` `SIZE ⚠`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
 - Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, `pct`/`duration`/date formatters, long bar labels, close reference lines, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only; the recommended table row uses only the SDK.
 
+## Design rules kept from the vendor reference
+
+This skill replaces `$VENDOR/canvas/SKILL.md`; its file-path, import and single-file rules do not apply here. These do:
+
+- Colors from `useHostTheme()` tokens only, no hex; accent used sparingly. No gradients, box shadows, emoji icons, rainbow coloring, or text larger than `H1`.
+- Label every plot: a title naming the metric, axis units, a legend for 2+ series, and the source and time range in a caption.
+- No empty states: omit a section with no data rather than rendering a placeholder or an empty chart.
+- No `fetch()` or network calls at render; data comes from imports.
+- Prefer `cursor/canvas` components over hand-rolled markup, and mix open sections with cards.
+
 ## Where open-canvas differs from the vendor reference
 
 |Topic|open-canvas|
