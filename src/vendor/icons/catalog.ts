@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import { pathInPkg } from '../../util/paths.js'
 
 const MATCH_LIMIT = 15
-const TAG_PREVIEW = 8
 const CLOSE_LIMIT = 3
 const SUGGEST_LIMIT = 5
 const VIEW = 24
@@ -12,25 +11,38 @@ const NUMBERED_ICON = /^(.+)-(\d+)$/
 type IconNode = [string, Record<string, string>]
 
 type IconEntry = {
-  tags: string[];
-  nodes: IconNode[]
+  nodes: IconNode[];
+  tags?: string[];
+  /** Resolved Lucide categories, the text search prints. */
+  categories?: string[];
+  /** First Lucide use-case, when the icon has one. */
+  use?: string;
+  /** Old names. Matched, not printed. */
+  aliases?: string[]
 }
 
 type Catalog = {
-  version: string;
   icons: Record<string, IconEntry>
 }
 
 type Score = { rank: number; sum: number; tagIndex: number }
 
-type Hit = { name: string; tags: string[]; score: Score }
+type Hit = { name: string; icon: IconEntry; score: Score }
 
-const file = pathInPkg('src', 'vendor', 'icons', 'lucide.json')
+const file = pathInPkg('src', 'vendor', 'icons', 'lucide.jsonl')
 let catalog: Catalog | undefined
 
 export function iconCatalog(): Catalog {
   if (!catalog) {
-    catalog = JSON.parse(fs.readFileSync(file, 'utf8')) as Catalog
+    const icons: Record<string, IconEntry> = {}
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      if (!line) {
+        continue
+      }
+      const { name, ...icon } = JSON.parse(line) as IconEntry & { name: string }
+      icons[name] = icon
+    }
+    catalog = { icons }
   }
   return catalog
 }
@@ -85,9 +97,9 @@ function rankedHits(terms: string[]): Hit[] {
   }
   const hits: Hit[] = []
   for (const [name, icon] of Object.entries(iconCatalog().icons)) {
-    const score = matchIcon(name, icon.tags, needles)
+    const score = matchIcon(name, icon.tags ?? [], icon.aliases ?? [], needles)
     if (score) {
-      hits.push({ name, tags: icon.tags, score })
+      hits.push({ name, icon, score })
     }
   }
   hits.sort(compareHits)
@@ -117,10 +129,10 @@ function formatSearchLines(hits: Hit[]): string {
         continue
       }
       emittedPrefix.add(prefix)
-      lines.push(formatHit(collapsedNumberedLabel(prefix, groups.get(prefix)!), groups.get(prefix)![0].tags))
+      lines.push(formatHit(collapsedNumberedLabel(prefix, groups.get(prefix)!), groups.get(prefix)![0].icon))
       continue
     }
-    lines.push(formatHit(hit.name, hit.tags))
+    lines.push(formatHit(hit.name, hit.icon))
   }
   return lines.join('\n')
 }
@@ -159,7 +171,7 @@ function collapsedNumberedLabel(prefix: string, list: Hit[]): string {
 }
 
 /** Exact name (the words are the query), then a name prefix, then a name word, then a tag. */
-function matchIcon(name: string, tags: string[], terms: string[]): Score | undefined {
+function matchIcon(name: string, tags: string[], aliases: string[], terms: string[]): Score | undefined {
   const words = name.split('-')
   if (terms.length === words.length && terms.every(term => words.includes(term)) && words.every(word => terms.includes(word))) {
     return { rank: 0, sum: 0, tagIndex: 0 }
@@ -169,7 +181,7 @@ function matchIcon(name: string, tags: string[], terms: string[]): Score | undef
   let tagIndex = 0
   let tagged = false
   for (const term of terms) {
-    const part = matchTerm(name, words, tags, term)
+    const part = matchTerm(name, words, tags, aliases, term)
     if (!part) {
       return undefined
     }
@@ -183,8 +195,8 @@ function matchIcon(name: string, tags: string[], terms: string[]): Score | undef
   return { rank, sum, tagIndex }
 }
 
-function matchTerm(name: string, words: string[], tags: string[], term: string): { rank: number; tagIndex?: number } | undefined {
-  if (name === term) {
+function matchTerm(name: string, words: string[], tags: string[], aliases: string[], term: string): { rank: number; tagIndex?: number } | undefined {
+  if (name === term || aliases.includes(term)) {
     return { rank: 0 }
   }
   if (name.startsWith(term)) {
@@ -211,12 +223,15 @@ function tagHit(tags: string[], term: string, prefix: boolean): { rank: number; 
   return undefined
 }
 
-function formatHit(name: string, tags: string[]): string {
-  if (!tags.length) {
-    return name
+function formatHit(name: string, icon: IconEntry): string {
+  const parts: string[] = []
+  if (icon.categories?.length) {
+    parts.push(icon.categories.join(', '))
   }
-  const shown = tags.slice(0, TAG_PREVIEW).join(', ')
-  return tags.length > TAG_PREVIEW ? `${name}: ${shown}, …` : `${name}: ${shown}`
+  if (icon.use) {
+    parts.push(icon.use)
+  }
+  return parts.length ? `${name}: ${parts.join(' — ')}` : name
 }
 
 function unknownName(name: string, names: string[]): string {

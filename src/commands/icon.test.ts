@@ -8,15 +8,15 @@ import iconCommand from './icon.js'
 
 describe('icon', () => {
   it('ships a pinned Lucide snapshot', () => {
-    const catalog = iconCatalog()
-    expect(catalog.version).toBe('1.90.0')
-    expect(Object.keys(catalog.icons).length).toBeGreaterThan(2000)
+    const icons = iconCatalog().icons
+    expect(Object.keys(icons).length).toBeGreaterThan(2000)
+    expect(icons.clock.nodes.length).toBeGreaterThan(0)
   })
 
   it('ranks an exact name first, and finds clock from a tag', () => {
     const clock = searchIcons(['clock']).split('\n')
     expect(clock.length).toBeLessThanOrEqual(15)
-    expect(clock[0]).toMatch(/^clock:/)
+    expect(clock[0]).toBe('clock: time')
     expect(searchIcons(['Clock']).split('\n')[0]).toMatch(/^clock:/)
     expect(searchIcons(['time']).split('\n').some(line => line.startsWith('clock:'))).toBe(true)
     expect(searchIcons(['delay']).split('\n').some(line => line.startsWith('clock:'))).toBe(true)
@@ -34,8 +34,8 @@ describe('icon', () => {
 
   it('collapses numbered variants and ranks shorter names on tag ties', () => {
     const clock = searchIcons(['clock']).split('\n')
-    expect(clock[0]).toMatch(/^clock:/)
-    expect(clock[1]).toMatch(/^clock-1…clock-12:/)
+    expect(clock[0]).toBe('clock: time')
+    expect(clock[1]).toBe('clock-1…clock-12: time')
     expect(clock.some((line, i) => i > 1 && /^clock-\d+:/.test(line))).toBe(false)
     const delay = searchIcons(['delay']).split('\n').slice(0, 5)
     expect(delay.some(line => line.startsWith('clock:'))).toBe(true)

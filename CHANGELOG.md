@@ -5,11 +5,14 @@ All notable changes to this project will be documented in this file. Dates are d
 ## [Unreleased]
 
 ##### Added
-- `open-canvas icon <terms>` searches a pinned Lucide snapshot (exact name, then prefix, then name words, then tags) and prints matches. `open-canvas icon <name> --jsx` prints an inline `<svg>` to paste into a canvas, so the file does not import `lucide-react`. `npm run sync:icons -- <version>` refreshes `src/vendor/icons/lucide.json`.
+- `open-canvas icon <terms>` searches a pinned Lucide snapshot (exact name, then prefix, then name words, then tags) and prints matches. `open-canvas icon <name> --jsx` prints an inline `<svg>` to paste into a canvas, so the file does not import `lucide-react`. `npm run sync:icons -- <version>` refreshes `src/vendor/icons/lucide.jsonl`.
 
 ##### Changed
 - Agent skill: icons come from `open-canvas icon`, inlined and colored with `useHostTheme()` tokens. No emoji as icons. Recipe for flagging table cells that cross a threshold.
 - Icon sync script is `bin/sync-icons.ts`. `src/` stays limited to what the package ships.
+- Agent skill: [icons.md](src/vendor/skill-bundle/references/icons.md) is the icon flow. Search results are names; the tag list is only for telling similar names apart.
+- `open-canvas icon` prints each icon's category and, when Lucide has one, a short use note. Tag synonyms stay in the snapshot for search and are not printed. Old names are stored as aliases and matched. Empty fields are omitted.
+- The Lucide snapshot is `lucide.jsonl`, one icon per line. The version is not stored; `npm run sync:icons -- <version>` is what pins it.
 
 ##### Fixed
 - `open-canvas icon` splits quoted phrases on whitespace, collapses numbered name variants into one line, ranks shorter tag matches ahead of suffixed names, and suggests search hits when an old icon name is missing.

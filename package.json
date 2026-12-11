@@ -114,7 +114,7 @@
     "src/shell",
     "src/types",
     "src/vendor/skill-bundle/**",
-    "src/vendor/icons/lucide.json",
+    "src/vendor/icons/lucide.jsonl",
     "src/vendor/icons/LICENSE"
   ]
 }
