@@ -53,6 +53,8 @@ required=(
   dist/index.js
   dist/index.d.ts
   src/vendor/skill-bundle/SKILL.md
+  src/vendor/icons/lucide.json
+  src/vendor/icons/LICENSE
 )
 for path in "${required[@]}"; do
   if ! grep -qxF "$path" <<< "$list"; then

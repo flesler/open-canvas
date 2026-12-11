@@ -58,7 +58,8 @@
     "ci:local": "npm run ci && npm run test:e2e",
     "verify:lockfile": "npm ci",
     "agent:stop": "npm run -s lint:full:silent",
-    "changelog": "auto-changelog --commit-limit 100 --hide-credit"
+    "changelog": "auto-changelog --commit-limit 100 --hide-credit",
+    "sync:icons": "node --experimental-strip-types src/vendor/icons/sync.ts"
   },
   "dependencies": {
     "@flesler/cursor-canvas-web": "^2.4.0",
@@ -112,6 +113,8 @@
     "LICENSE",
     "src/shell",
     "src/types",
-    "src/vendor/skill-bundle/**"
+    "src/vendor/skill-bundle/**",
+    "src/vendor/icons/lucide.json",
+    "src/vendor/icons/LICENSE"
   ]
 }
