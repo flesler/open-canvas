@@ -4,15 +4,18 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.13.0]
+#### 2026-12-11
+
 ##### Fixed
 - `generate --formats cursor` refuses to write over the canvas it reads (`-o` set to the canvas's own folder with its own name).
 
 ##### Added
-- Canvases import icons from `lucide-react` (`import { Clock } from 'lucide-react'`), now a dependency: `check` typechecks the names and `--formats cursor` inlines each imported icon, so the canvas still opens in Cursor.
-- `open-canvas icon <words>` searches `lucide-react` icon names (old names included) and prints import names, best first, with numbered variants on one line. `open-canvas icon --png <names…>` writes a labeled PNG to compare them by eye, and lists the closest names for unknown ones.
+- `lucide-react` dependency: canvases import icons by name (`import { Clock } from 'lucide-react'`). `check`/`generate` bundle it from the installed package like Mantine and Recharts; `check` rejects unknown icon names; `--formats cursor` inlines each imported icon so the canvas still opens in Cursor.
+- `open-canvas icon <words>` searches names in that package (aliases and old names included), best first, with numbered variants on one line; quoted phrases count as one term. `open-canvas icon --png <names…>` writes a labeled PNG to compare them by eye and lists the closest names for unknown ones.
 
 ##### Changed
-- Agent skill: icons are Lucide via `lucide-react`, named from memory or found with `open-canvas icon`, colored with `useHostTheme()` tokens. [icons.md](src/vendor/skill-bundle/references/icons.md), and a recipe for flagging table cells that cross a threshold.
+- Agent skill: [icons.md](src/vendor/skill-bundle/references/icons.md) documents Lucide via `lucide-react` (name from memory or `open-canvas icon`, color with `useHostTheme()`); [libraries.md](src/vendor/skill-bundle/references/libraries.md) notes that only Lucide icons inline on `--formats cursor`. Recipe for flagging table cells that cross a threshold.
 
 ## [3.12.0]
 #### 2026-12-11
