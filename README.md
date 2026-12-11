@@ -84,7 +84,7 @@ Additional CLI commands:
 |Command|Purpose|
 |---|---|
 |`source <name...>`|Print a `cursor/canvas` wrapper and library import for a name|
-|`icon <terms>`|Search pinned Lucide icons; `--jsx` prints an inline `<svg>`|
+|`icon <terms>`|Search `lucide-react` icon names to import; `--png` compares some side by side|
 |`source --eject <Name...>`|Write wrappers to edit locally (web formats only)|
 |`skill [dir]`|Print or install agent `SKILL.md`|
 |`vendor-path`|Print the shim vendor directory|

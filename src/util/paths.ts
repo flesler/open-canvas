@@ -174,7 +174,7 @@ export function resolvePackageRoot(spec: string): string {
   }
 }
 
-const bundledPackages = ['@mantine/core', '@mantine/hooks', '@mantine/charts', 'recharts']
+const bundledPackages = ['@mantine/core', '@mantine/hooks', '@mantine/charts', 'recharts', 'lucide-react']
 const bundledStyles = ['@mantine/core/styles.css', '@mantine/charts/styles.css']
 
 function bundledImportMaps(): { typecheck: Record<string, string[]>; vite: Record<string, string> } {
@@ -182,11 +182,12 @@ function bundledImportMaps(): { typecheck: Record<string, string[]>; vite: Recor
   const vite: Record<string, string> = {}
   for (const spec of bundledPackages) {
     const root = resolvePackageRoot(spec)
-    const meta = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { types?: string }
-    if (!meta.types) {
+    const meta = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { types?: string; exports?: { '.'?: { types?: string } } }
+    const types = meta.types ?? meta.exports?.['.']?.types
+    if (!types) {
       throw new Error(`bundled package has no types: ${spec}`)
     }
-    typecheck[spec] = [path.join(root, meta.types)]
+    typecheck[spec] = [path.join(root, types)]
     vite[spec] = root
   }
   for (const spec of bundledStyles) {

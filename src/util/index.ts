@@ -2,9 +2,10 @@ import { transform } from '@svgr/core'
 import { csvParse, tsvParse } from 'd3-dsv'
 import fs from 'node:fs'
 import path from 'node:path'
-import { Project } from 'ts-morph'
+import { type ImportDeclaration, Project } from 'ts-morph'
 import { parse as parseYaml } from 'yaml'
 import { canvasStateSeedPreamble, readCanvasStateSidecar } from '../canvas/stateSidecar.js'
+import { findIcon, iconInlineTsx, LUCIDE_SPEC } from '../icons/lucide.js'
 export { canvasStem } from './canvasStem.js'
 
 /** Relative data imports beside a canvas (json handled by Vite natively). */
@@ -147,6 +148,9 @@ export function emitCursorCanvas(
   opts?: { inlineState?: boolean },
 ): void {
   const absCanvas = path.resolve(canvasPath)
+  if (path.resolve(outPath) === absCanvas) {
+    throw new Error(`cursor emit: output would overwrite the canvas itself (${outPath}); pass another -o directory or -n name`)
+  }
   const canvasDir = path.dirname(absCanvas)
   const project = new Project({
     skipAddingFilesFromTsConfig: true,
@@ -160,6 +164,11 @@ export function emitCursorCanvas(
     const spec = imp.getModuleSpecifierValue()
     if (spec === 'cursor/canvas') {
       cursorImports.push(imp.getText().trimEnd())
+      imp.remove()
+      continue
+    }
+    if (spec === LUCIDE_SPEC) {
+      inlines.push(...lucideInlines(imp))
       imp.remove()
       continue
     }
@@ -218,6 +227,26 @@ export function formatCursorCanvasEmit(parts: {
   }
   out += `${parts.body}\n`
   return out
+}
+
+const LUCIDE_TYPES = new Set(['LucideIcon', 'LucideProps'])
+
+/** `import { Clock, Clock as Slow } from 'lucide-react'` → one inline component per binding. */
+function lucideInlines(imp: ImportDeclaration): string[] {
+  if (imp.getDefaultImport() || imp.getNamespaceImport()) {
+    throw new Error(`cursor emit: import icons by name, e.g. import { Clock } from '${LUCIDE_SPEC}' (got ${imp.getText()})`)
+  }
+  return imp.getNamedImports().map((named) => {
+    const name = named.getName()
+    if (LUCIDE_TYPES.has(name)) {
+      return `type ${named.getAliasNode()?.getText() ?? name} = any;`
+    }
+    const icon = findIcon(name)
+    if (imp.isTypeOnly() || named.isTypeOnly() || !icon) {
+      throw new Error(`cursor emit: only icon components inline from ${LUCIDE_SPEC} (got ${name}); drop it or export html/png/pdf/jpg instead`)
+    }
+    return iconInlineTsx(named.getAliasNode()?.getText() ?? name, icon.slug)
+  })
 }
 
 // Cursor's canvas stubs expose `React` as a value, not a namespace, so `React.SVGProps` fails there.

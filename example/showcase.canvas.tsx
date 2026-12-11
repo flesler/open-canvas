@@ -5,6 +5,7 @@
  * Bundled-library smoke: `example/recipes.canvas.tsx`.
  */
 import { BarChart, Button, Callout, Card, CardBody, CardHeader, Checkbox, Code, CollapsibleSection, DiffStats, DiffView, Divider, Grid, H1, H2, H3, LineChart, Link, PieChart, Pill, Row, Select, Spacer, Stack, Stat, Swatch, Table, Text, TextArea, TextInput, TodoList, TodoListCard, Toggle, UsageBar, canvasPaletteGrokDark, canvasPaletteGrokLight, computeDAGLayout, mergeStyle, usageColorSequence, useCanvasAction, useCanvasState, useEffect, useHostTheme, useMemo, useRef, useState, type ChartSeries, type Color, type DiffLineData, type StackProps, type TableRowTone, type TodoItem } from 'cursor/canvas'
+import { Download, FileText, Moon, Sun } from 'lucide-react'
 import pkg from '../package.json'
 import daily from './data/daily.tsv'
 import deployEvents from './data/deploy-events.jsonl'
@@ -27,17 +28,20 @@ const shimDep = pkg.dependencies['@flesler/cursor-canvas-web']
 function ExportThemeToggleLink() {
   const { kind, text } = useHostTheme()
   const dark = kind === 'dark'
-  const link = { color: text.link }
+  const link = { color: text.link, display: 'inline-flex', alignItems: 'center', gap: 4 }
   return (
     <div className="hide-for-pdf" style={{ display: 'contents' }}>
       <Row gap={12} align="center">
         <a href={dark ? './' : './dark.html'} target="_self" style={link}>
+          {dark ? <Sun size={14} /> : <Moon size={14} />}
           {dark ? 'Light mode' : 'Dark mode'}
         </a>
         <a href={dark ? './dark.pdf' : './index.pdf'} download style={link}>
+          <Download size={14} />
           Download PDF
         </a>
         <a href="./index.md" style={link}>
+          <FileText size={14} />
           Markdown
         </a>
       </Row>

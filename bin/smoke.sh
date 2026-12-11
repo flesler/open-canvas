@@ -120,10 +120,21 @@ console.error('smoke: showcase.pdf', n, 'pages; page heights (pt):', rounded.joi
 "
   printf '%s\n' \
     'import { Stack } from "cursor/canvas"' \
-    'export default function T() { return <Stack>cursor emit</Stack> }' \
+    'import { Clock } from "lucide-react"' \
+    'export default function T() { return <Stack><Clock size={12} />cursor emit</Stack> }' \
     > "$external/run/cursor-smoke.canvas.tsx"
+  "${OC[@]}" check --fast "$external/run/cursor-smoke.canvas.tsx"
   "${OC[@]}" generate "$external/run/cursor-smoke.canvas.tsx" --formats cursor -o "$external/cursor-dest"
   test -f "$external/cursor-dest/cursor-smoke.canvas.tsx"
+  if grep -q "lucide-react" "$external/cursor-dest/cursor-smoke.canvas.tsx"; then
+    echo "smoke: cursor emit kept the lucide-react import" >&2
+    exit 1
+  fi
+  grep -q "<svg" "$external/cursor-dest/cursor-smoke.canvas.tsx"
+  "${OC[@]}" check --fast "$external/cursor-dest/cursor-smoke.canvas.tsx"
+  test "$("${OC[@]}" icon arrow down | head -1)" = ArrowDown
+  "${OC[@]}" icon --png Clock ArrowDown -o "$external/icons.png" >/dev/null
+  test -s "$external/icons.png"
   test ! -f "$external/run/out/cursor-smoke.canvas.tsx"
   rm -rf "$external"
 }

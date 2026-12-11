@@ -139,6 +139,32 @@ describe('emitCursorCanvas', () => {
     )
   })
 
+  it('inlines lucide-react icons, aliased or not, and rejects its non-icon exports', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-lucide-'))
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(canvas, 'import { Stack } from \'cursor/canvas\'\nimport { Clock, TriangleAlert as Warn, type LucideIcon } from \'lucide-react\'\nconst icons: LucideIcon[] = [Clock, Warn]\nexport default function Mini() { return <Stack><Clock size={12} /><Warn />{icons.length}</Stack> }\n')
+    const out = path.join(dir, 'out.canvas.tsx')
+    emitCursorCanvas(canvas, out)
+    const text = fs.readFileSync(out, 'utf8')
+    expect(text).not.toContain('lucide-react')
+    expect(text).toMatch(/^import \{ Stack \} from 'cursor\/canvas'\n\nconst Clock = \(\{ size = 24,/)
+    expect(text).toContain('const Warn = ({ size = 24,')
+    expect(text).toContain('type LucideIcon = any;')
+    fs.writeFileSync(canvas, 'import { createLucideIcon } from \'lucide-react\'\nexport default function Mini() { return createLucideIcon }\n')
+    expect(() => emitCursorCanvas(canvas, out)).toThrow(/only icon components inline from lucide-react \(got createLucideIcon\)/)
+    fs.writeFileSync(canvas, 'import * as icons from \'lucide-react\'\nexport default function Mini() { return icons }\n')
+    expect(() => emitCursorCanvas(canvas, out)).toThrow(/import icons by name/)
+  })
+
+  it('refuses to write over the canvas it reads', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    const source = 'export default function Mini() { return null }\n'
+    fs.writeFileSync(canvas, source)
+    expect(() => emitCursorCanvas(canvas, canvas)).toThrow(/would overwrite the canvas itself/)
+    expect(fs.readFileSync(canvas, 'utf8')).toBe(source)
+  })
+
   it('rejects web-only library imports such as the shim /extend subpath', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
     const canvas = path.join(dir, 'mini.canvas.tsx')

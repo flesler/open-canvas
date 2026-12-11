@@ -1,12 +1,19 @@
 # Icons
 
-Search, then paste one exact name. Inline the `<svg>`. Do not import `lucide-react`. No emoji.
+Icons are [Lucide](https://lucide.dev), imported from `lucide-react` like any React app. Name them from memory when you know them (`ChevronDown`, `Clock`, `CircleCheck`, `TriangleAlert`); `check --fast` rejects a name that does not exist.
 
-1. `open-canvas icon <words>` — every word must match. `"arrow down"` and `arrow down` are the same search. The name before the colon is the result (`arrow-down`). After the colon is the category (`arrows`, `time`) and, when Lucide wrote one, a short use note. When a hit came from a tag instead of the name, the line adds `· matched "slow"` (one Lucide tag word, not the full synonym list). Name hits like `clock` for `clock` stay as `clock: time`.
-2. Numbered copies share one line (`clock-1…clock-12`). Use the unsuffixed name (`clock`) unless you need that number.
-3. `open-canvas icon <name> --jsx` prints one `<svg>`. Paste it. Color it with `useHostTheme()` through `style={{ color }}` or `stroke` (the stroke is `currentColor`).
-4. An old or guessed name (`triangle-alert`) exits 1 and lists closest names (`triangle-exclamation-point`). Pick one and run `--jsx` again. It does not print the svg until the name is exact.
+```tsx
+import { Clock, CircleDashed } from 'lucide-react'
 
-If you can view images and two or three names look alike, render them once: `open-canvas icon --png circle-check badge-check square-check` writes a labeled PNG (default `/tmp/open-canvas-icons.png` and prints the path). Pick a name, then `--jsx`. Skip `--png` without vision; names, categories and matched tags are enough.
+<Clock size={12} color={theme.category.red} aria-label="Slow" />
+```
+
+- Props: `size` (default 24), `color` (default `currentColor`, so a parent's `color` paints it), `strokeWidth` (default 2), `absoluteStrokeWidth`, plus any SVG prop. Without `aria-label` the icon is `aria-hidden`.
+- `--formats cursor` inlines each imported icon, so the canvas still opens in Cursor. Only named icon imports inline (the `LucideIcon` and `LucideProps` types become `any`); `createLucideIcon`, `Icon`, `LucideProvider` and namespace imports are web-only.
+- Old names still import (`TriangleAlert` is `TriangleExclamationPoint`), and search matches them but prints the current name.
+
+Not sure of the name: `open-canvas icon <words>` prints import names, best first. Every word must match a word of the name; `"arrow down"` and `arrow down` are the same search. Numbered copies share a line (`Clock1…Clock12`). There are no tags: search the shape (`circle`, `arrow`, `alert`), not the meaning (`slow`).
+
+With vision, when names look alike, compare once: `open-canvas icon --png CircleCheck BadgeCheck SquareCheck` writes a labeled PNG (`/tmp/open-canvas-icons.png` by default) and prints its path, plus the closest names for any unknown one.
 
 Flag a table cell, legend, and sort arrow: [recipes](recipes.md).

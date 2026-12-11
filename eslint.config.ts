@@ -15,7 +15,6 @@ export default defineConfig([
     files: [
       'src/**/*.ts',
       'src/**/*.tsx',
-      'bin/**/*.ts',
       'example/*.canvas.tsx',
       'example/recipes/*.tsx',
     ],

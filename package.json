@@ -31,7 +31,7 @@
     "prepublishOnly": "npm run build:cli",
     "prepare": "[ \"$CI\" != \"true\" ] && [ -d node_modules/husky ] && husky || true",
     "eslint": "eslint --cache --cache-strategy content",
-    "lint": "npm run eslint -- 'src/**/*.ts' 'src/**/*.tsx' 'bin/**/*.ts' 'example/*.canvas.tsx'",
+    "lint": "npm run eslint -- 'src/**/*.ts' 'src/**/*.tsx' 'example/*.canvas.tsx'",
     "lint:fix": "npm run lint -- --fix",
     "tsup": "tsup",
     "vitest": "VITE_CJS_IGNORE_WARNING=true vitest",
@@ -58,8 +58,7 @@
     "ci:local": "npm run ci && npm run test:e2e",
     "verify:lockfile": "npm ci",
     "agent:stop": "npm run -s lint:full:silent",
-    "changelog": "auto-changelog --commit-limit 100 --hide-credit",
-    "sync:icons": "node --experimental-strip-types bin/sync-icons.ts"
+    "changelog": "auto-changelog --commit-limit 100 --hide-credit"
   },
   "dependencies": {
     "@flesler/cursor-canvas-web": "^2.4.0",
@@ -72,6 +71,7 @@
     "@vitejs/plugin-react": "^5.2.0",
     "axe-core": "^4.14.1",
     "d3-dsv": "^3.0.1",
+    "lucide-react": "^1.89.0",
     "playwright": "^1.64.0",
     "postcss": "^8.5.32",
     "purgecss": "^9.1.0",
@@ -113,8 +113,6 @@
     "LICENSE",
     "src/shell",
     "src/types",
-    "src/vendor/skill-bundle/**",
-    "src/vendor/icons/lucide.jsonl",
-    "src/vendor/icons/LICENSE"
+    "src/vendor/skill-bundle/**"
   ]
 }

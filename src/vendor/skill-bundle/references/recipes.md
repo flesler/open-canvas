@@ -155,46 +155,35 @@ To mark the pick in an SDK `Table`, tint its row with `rowTone` and put an activ
 
 ## Flag cells that cross a threshold
 
-`open-canvas icon <terms>` searches the pinned Lucide set; `open-canvas icon <name> --jsx` prints an inline `<svg>` (no import, so the canvas still renders in Cursor). Put the icon before the number so a right-aligned column stays aligned (`inline-flex`, gap 4, `nowrap`). One `useHostTheme()` color per meaning. The snippet already has `role="img"` and a `<title>`. Repeat those icons in a legend under the table, and put a sort arrow in the sorted column's header.
+Icons come from `lucide-react` ([icons](icons.md)). Put the icon before the number so a right-aligned column stays aligned (`inline-flex`, gap 4, `nowrap`). One `useHostTheme()` color per meaning, and an `aria-label` saying what the flag means. Repeat those icons in a legend under the table, and put a sort arrow in the sorted column's header.
 
 ```tsx
-const theme = useHostTheme()
+import { ArrowDown, CircleCheck, Clock, type LucideIcon } from 'lucide-react'
 
-function Icon({ color, children }: { color: string; children: JSX.Element }) {
-  return <span style={{ display: 'inline-flex', color }}>{children}</span>
-}
-
-function Flagged({ icon, value, color }: { icon: JSX.Element; value: string; color: string }) {
+function Flagged({ Icon, value, color, label }: { Icon: LucideIcon; value: string; color: string; label: string }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-      <Icon color={color}>{icon}</Icon>
+      <Icon size={12} color={color} aria-label={label} />
       {value}
     </span>
   )
 }
 
-function Legend() {
-  const theme = useHostTheme()
-  return (
-    <Row gap={16}>
-      <Flagged icon={clock} value="over a day" color={theme.category.orange} />
-      <Flagged icon={check} value="within a day" color={theme.category.green} />
-    </Row>
-  )
-}
+const theme = useHostTheme()
 
 <Table
   columnAlign={['left', 'right']}
-  headers={['Review', <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>Hours {arrowDown}</span>]}
+  headers={['Review', <Flagged key="h" Icon={ArrowDown} value="Hours" color={theme.text.secondary} label="Sorted, highest first" />]}
   rows={[
-    ['api', <Flagged icon={clock} value="30" color={theme.category.orange} />],
+    ['api', <Flagged key="api" Icon={Clock} value="30" color={theme.category.orange} label="Over a day" />],
     ['docs', '4'],
   ]}
 />
-<Legend />
+<Row gap={16}>
+  <Flagged Icon={Clock} value="Over a day" color={theme.category.orange} label="" />
+  <Flagged Icon={CircleCheck} value="Within a day" color={theme.category.green} label="" />
+</Row>
 ```
-
-`clock`, `check`, and `arrowDown` are the `--jsx` snippets (`--size 12`). Stroke stays `currentColor`, so the wrapper's `color` paints them. No emoji as icons.
 
 ## Contents that jump to sections in the PDF
 
