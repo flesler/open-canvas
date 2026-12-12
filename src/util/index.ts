@@ -172,6 +172,12 @@ export function emitCursorCanvas(
       imp.remove()
       continue
     }
+    const typeStubs = typeOnlyStubs(imp)
+    if (typeStubs) {
+      inlines.push(...typeStubs)
+      imp.remove()
+      continue
+    }
     if (!spec.startsWith('.')) {
       throw new Error(`cursor emit: only cursor/canvas and relative data imports allowed (got ${spec}, a web-only library import; export html/png/pdf/jpg instead)`)
     }
@@ -181,7 +187,11 @@ export function emitCursorCanvas(
         throw new Error(`cursor emit: use default import for data: ${spec}`)
       }
       const svgPath = path.resolve(canvasDir, spec.replace(/\?react$/i, ''))
-      inlines.push(svgReactInline(binding.getText(), fs.readFileSync(svgPath, 'utf8')))
+      const svg = fs.readFileSync(svgPath, 'utf8')
+      if (SVG_COLOR.test(svg)) {
+        inlines.push(`// open-canvas-ignore: colors from ${path.basename(svgPath)}`)
+      }
+      inlines.push(svgReactInline(binding.getText(), svg))
       imp.remove()
       continue
     }
@@ -229,6 +239,20 @@ export function formatCursorCanvasEmit(parts: {
   return out
 }
 
+const SVG_COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i
+
+/** `import type { ReactNode } from 'react'` → `type ReactNode = any;`: Cursor allows no other module, and types never run. */
+function typeOnlyStubs(imp: ImportDeclaration): string[] | undefined {
+  const named = imp.getNamedImports()
+  const def = imp.getDefaultImport()
+  const typeOnly = imp.isTypeOnly() || (!def && named.length > 0 && named.every(n => n.isTypeOnly()))
+  if (!typeOnly || imp.getNamespaceImport()) {
+    return undefined
+  }
+  const names = [...(def ? [def.getText()] : []), ...named.map(n => n.getAliasNode()?.getText() ?? n.getName())]
+  return names.map(name => `type ${name} = any;`)
+}
+
 const LUCIDE_TYPES = new Set(['LucideIcon', 'LucideProps'])
 
 /** `import { Clock, Clock as Slow } from 'lucide-react'` → one inline component per binding. */
@@ -238,11 +262,11 @@ function lucideInlines(imp: ImportDeclaration): string[] {
   }
   return imp.getNamedImports().map((named) => {
     const name = named.getName()
-    if (LUCIDE_TYPES.has(name)) {
+    if (LUCIDE_TYPES.has(name) || imp.isTypeOnly() || named.isTypeOnly()) {
       return `type ${named.getAliasNode()?.getText() ?? name} = any;`
     }
     const icon = findIcon(name)
-    if (imp.isTypeOnly() || named.isTypeOnly() || !icon) {
+    if (!icon) {
       throw new Error(`cursor emit: only icon components inline from ${LUCIDE_SPEC} (got ${name}); drop it or export html/png/pdf/jpg instead`)
     }
     return iconInlineTsx(named.getAliasNode()?.getText() ?? name, icon.slug)

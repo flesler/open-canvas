@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Changed
+- `generate --formats cursor` turns type-only imports from any package (`import type { ReactNode } from 'react'`) into `type ReactNode = any;` instead of rejecting them as web-only. Imports mixing types and values still fail.
+- `generate --formats cursor` puts `// open-canvas-ignore` above an inlined `svg?react` whose file has hard-coded colors, so `check` on the exported canvas does not flag the asset's colors.
+- Agent skill: icons take children, e.g. a `<title>` hover tooltip.
+
+##### Fixed
+- `check`/`outline` no longer break a canvas whose strings, template literals or comments contain `<svg …>` (such as an inlined `import markup from './x.svg'`): source tags go only on real JSX.
+
 ## [3.13.0]
 #### 2026-12-11
 

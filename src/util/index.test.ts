@@ -111,6 +111,16 @@ describe('emitCursorCanvas', () => {
     )
   })
 
+  it('marks an inlined svg?react with hard-coded colors as ignored by LINT', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-svg-react-'))
+    fs.writeFileSync(path.join(dir, 'brand.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><path fill="#2B6CB0" d="M0 0h1v1H0z" /></svg>')
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(canvas, 'import Brand from \'./brand.svg?react\'\nexport default function Mini() { return <Brand /> }\n')
+    const out = path.join(dir, 'out.canvas.tsx')
+    emitCursorCanvas(canvas, out)
+    expect(fs.readFileSync(out, 'utf8')).toMatch(/^\/\/ open-canvas-ignore: colors from brand\.svg\nconst Brand = /)
+  })
+
   it('inlines md as a string const', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
     fs.writeFileSync(path.join(dir, 'note.md'), '# Hi\n')
@@ -163,6 +173,19 @@ describe('emitCursorCanvas', () => {
     fs.writeFileSync(canvas, source)
     expect(() => emitCursorCanvas(canvas, canvas)).toThrow(/would overwrite the canvas itself/)
     expect(fs.readFileSync(canvas, 'utf8')).toBe(source)
+  })
+
+  it('stubs type-only library imports as any and still rejects mixed ones', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    const out = path.join(dir, 'out.canvas.tsx')
+    fs.writeFileSync(canvas, 'import type { ReactNode, CSSProperties as Css } from \'react\'\nimport { type ComponentProps } from \'react\'\nimport { Stack } from \'cursor/canvas\'\nconst s: Css = {}\nexport default function Mini({ children }: { children: ReactNode }) { return <Stack style={s}>{children}</Stack> }\n')
+    emitCursorCanvas(canvas, out)
+    const text = fs.readFileSync(out, 'utf8')
+    expect(text).not.toContain('from \'react\'')
+    expect(text).toContain('type ReactNode = any;\ntype Css = any;\ntype ComponentProps = any;')
+    fs.writeFileSync(canvas, 'import { useId, type ReactNode } from \'react\'\nexport default function Mini(): ReactNode { return useId() }\n')
+    expect(() => emitCursorCanvas(canvas, out)).toThrow(/got react, a web-only library import/)
   })
 
   it('rejects web-only library imports such as the shim /extend subpath', () => {

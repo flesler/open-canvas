@@ -8,7 +8,7 @@ import { Clock, CircleDashed } from 'lucide-react'
 <Clock size={12} color={theme.category.red} aria-label="Slow" />
 ```
 
-- Props: `size` (default 24), `color` (default `currentColor`, so a parent's `color` paints it), `strokeWidth` (default 2), `absoluteStrokeWidth`, plus any SVG prop. Without `aria-label` the icon is `aria-hidden`.
+- Props: `size` (default 24), `color` (default `currentColor`, so a parent's `color` paints it), `strokeWidth` (default 2), `absoluteStrokeWidth`, plus any SVG prop. Without `aria-label` the icon is `aria-hidden`. Children go inside the `<svg>`: `<Clock role="img" aria-label="Slow"><title>Slow</title></Clock>` adds a hover tooltip, which suits a flag that marks a value.
 - `--formats cursor` inlines each imported icon, so the canvas still opens in Cursor. Only named icon imports inline (the `LucideIcon` and `LucideProps` types become `any`); `createLucideIcon`, `Icon`, `LucideProvider` and namespace imports are web-only.
 - Old names still import (`TriangleAlert` is `TriangleExclamationPoint`), and search matches them but prints the current name.
 

@@ -119,9 +119,11 @@ if (mismatch) {
 console.error('smoke: showcase.pdf', n, 'pages; page heights (pt):', rounded.join(', '));
 "
   printf '%s\n' \
+    'import type { ReactNode } from "react"' \
     'import { Stack } from "cursor/canvas"' \
     'import { Clock } from "lucide-react"' \
-    'export default function T() { return <Stack><Clock size={12} />cursor emit</Stack> }' \
+    'const label: ReactNode = "cursor emit"' \
+    'export default function T() { return <Stack><Clock size={12} />{label}</Stack> }' \
     > "$external/run/cursor-smoke.canvas.tsx"
   "${OC[@]}" check --fast "$external/run/cursor-smoke.canvas.tsx"
   "${OC[@]}" generate "$external/run/cursor-smoke.canvas.tsx" --formats cursor -o "$external/cursor-dest"

@@ -75,4 +75,4 @@ open-canvas generate path/to/x.canvas.tsx --check --formats html,png,pdf --theme
 
 PDF breaks, `--min-height`, print-only UI: [pdf](references/pdf.md). Markdown of the page: [md](references/md.md).
 
-`--page` and `--selector` work on every format; `--out`/`--name` route the file. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. `--render-options` Playwright JSON (`'{"page":{"deviceScaleFactor":2}}'` exports at 2x). `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`; `--inline-state` embeds `.canvas.data.json`).
+`--page` and `--selector` work on every format; `--out`/`--name` route the file. `generate` prints browser console errors/warnings to stderr; `outline` also lists React warnings. `--render-options` Playwright JSON (`'{"page":{"deviceScaleFactor":2}}'` exports at 2x). `jpg`/`pdf` need not list `html`; `html` artifact kept only when `html` in `--formats`. Cursor IDE file: `--formats cursor` (inlines `./data/*`, stubs type-only imports as `any`; `--inline-state` embeds `.canvas.data.json`).
