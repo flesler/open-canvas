@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.13.1]
+#### 2026-12-12
+
 ##### Changed
 - `generate --formats cursor` turns type-only imports from any package (`import type { ReactNode } from 'react'`) into `type ReactNode = any;` instead of rejecting them as web-only. Imports mixing types and values still fail.
 - `generate --formats cursor` puts `// open-canvas-ignore` above an inlined `svg?react` whose file has hard-coded colors, so `check` on the exported canvas does not flag the asset's colors.
