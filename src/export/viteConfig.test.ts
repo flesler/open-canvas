@@ -168,6 +168,18 @@ describe('chartSourcePlugin', () => {
     expect(code).toContain('Array<string>')
     expect(code).not.toContain('<Stack data-oc-src')
   })
+
+  it('leaves markup inside strings, templates and comments untouched', () => {
+    const body = [
+      'const raw = "<svg viewBox=\\"0 0 4 4\\"></svg>"',
+      'const tpl = `<span style="color:red">x</span>`',
+      '// <svg width={1} />',
+      'export default () => <svg width={2} />',
+    ].join('\n')
+    const code = runTransform(chartSourcePlugin(), body, '/tmp/x.canvas.tsx')?.code ?? ''
+    expect(code.split('data-oc-src')).toHaveLength(2)
+    expect(code).toContain('<svg data-oc-src="/tmp/x.canvas.tsx:4:22" width={2}')
+  })
 })
 
 describe('dataImportsPlugin', () => {

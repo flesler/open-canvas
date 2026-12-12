@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import type { Plugin, UserConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import svgr from 'vite-plugin-svgr'
@@ -347,14 +348,32 @@ function chartSourcePlugin(): Plugin {
         return
       }
       const rel = path.relative(process.cwd(), file).startsWith('..') ? file : path.relative(process.cwd(), file)
+      const jsxStarts = jsxTagStarts(src, file)
       tags.lastIndex = 0
       const code = src.replace(tags, (tag, _name, _html, at: number) => {
+        if (!jsxStarts.has(at)) {
+          return tag
+        }
         const before = src.slice(0, at).split('\n')
         return `${tag} data-oc-src=${JSON.stringify(`${rel}:${before.length}:${before[before.length - 1].length + 1}`)}`
       })
       return { code, map: null }
     },
   }
+}
+
+/** Offsets of real JSX `<tag`, so markup inside strings, templates and comments stays untouched. */
+function jsxTagStarts(src: string, file: string): Set<number> {
+  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)
+  const starts = new Set<number>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      starts.add(node.getStart(sf))
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return starts
 }
 
 function canvasStateSeedPlugin(
