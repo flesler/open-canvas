@@ -2,23 +2,26 @@
 
 Each recipe adds a few lines to an ejected wrapper or to a direct `recharts` / `@mantine/charts` import. Colors, legends and axes come from `@flesler/cursor-canvas-web/extend`, so the result looks like the SDK charts beside it. These canvases export to web formats only (html, png, pdf, jpg), not `--formats cursor`.
 
-```bash
-open-canvas source --eject LineChart -o path/to/canvas-dir   # writes LineChart.tsx; --force overwrites
-```
-
-The ejected file is the SDK wrapper with its internal imports pointed at `/extend`. Import it from the canvas (`import { LineChart } from './LineChart'`) and edit it there. `check` typechecks it with the canvas. `outline` DATA reads ejected charts too, through the Mantine chart they render.
+For a thin override on an SDK chart, pass Mantine props through the web-only `library` prop (not `--formats cursor`). For a heavier fork, eject: `open-canvas source --eject LineChart -o path/to/canvas-dir` (`--force` overwrites).
 
 ## Event marker on a time axis
 
-Eject `LineChart` and add a `markers` prop. Mantine's `referenceLines` accepts `x` (a category) as well as `y`, and draws a recharts `ReferenceLine`. Color it with `toneHex` as the SDK does for its own reference lines.
+`library` merges onto the Mantine chart after the shim builds it. `referenceLines` with `x` (a category) draws a vertical marker. Color it with `toneHex`, the same map the SDK uses for its own reference lines.
 
 ```tsx
-import { type ChartTone, toneHex } from '@flesler/cursor-canvas-web/extend'
-// props: markers = [] as { at: string; label: string; tone?: ChartTone }[]
-referenceLines: [
-  ...axis.referenceLines ?? [],
-  ...markers.map(m => ({ x: m.at, label: m.label, color: toneHex[m.tone ?? 'neutral'], labelPosition: 'insideTopRight' as const })),
-],
+import { toneHex } from '@flesler/cursor-canvas-web/extend'
+import { LineChart } from 'cursor/canvas'
+
+<LineChart
+  categories={weeks}
+  series={series}
+  library={(p) => ({
+    referenceLines: [
+      ...(p.referenceLines ?? []),
+      { x: '11-08', label: 'v2.1', color: toneHex.neutral, labelPosition: 'insideTopRight' },
+    ],
+  })}
+/>
 ```
 
 With a raw recharts chart, the same line is `<ReferenceLine x="11-08" stroke={toneHex.neutral} label="v2.1" />`.
@@ -46,14 +49,17 @@ Another way is a stacked `Area`: an invisible `lo` series, then `hi - lo` stacke
 
 ## Second Y axis
 
-Eject `LineChart`, move the chosen series to the right axis with `yAxisId: 'right'`, and turn on Mantine's right axis. Label both units, for example in the card title. Use this only when two units must share one time axis; otherwise split the chart.
+On SDK `LineChart`, `library` can set `yAxisId: 'right'` on a series (match the SDK `name`, which the shim stores as Mantine `label`) and turn on Mantine's right axis. Label both units in the card title. Use only when two units must share one time axis; otherwise split the chart.
 
 ```tsx
-// props: rightSeries = [] as string[], rightSuffix?: string
-const mantineSeries = toMantineSeries(series, seriesColor)
-  .map(s => rightSeries.includes(s.name) ? { ...s, yAxisId: 'right' } : s)
-// in `common`:
-...(rightSeries.length > 0 && { withRightYAxis: true, rightYAxisProps: { tickFormatter: valueFormatter(rightSuffix) } }),
+<LineChart
+  categories={weeks}
+  series={series}
+  library={(p) => ({
+    series: p.series.map(s => s.label === 'requests' ? { ...s, yAxisId: 'right' } : s),
+    withRightYAxis: true,
+  })}
+/>
 ```
 
 ## Dense per-event stacked bars

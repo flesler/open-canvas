@@ -13,7 +13,9 @@
     "paths": {
       "cursor/canvas": [
         "./node_modules/@flesler/cursor-canvas-web/src/superset/index.d.ts"
-      ]
+      ],
+      "recharts": ["./node_modules/recharts"],
+      "recharts/*": ["./node_modules/recharts/*"]
     }
   },
   "include": [

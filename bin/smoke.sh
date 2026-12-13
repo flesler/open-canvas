@@ -88,6 +88,10 @@ run_with_open_canvas() {
   "${OC[@]}" generate "$external/run/$SHOWCASE" --formats html,pdf --theme light
   test -f "$external/run/out/showcase.html"
   test -f "$external/run/out/showcase.pdf"
+  if ! grep -q "Latency (ms), step" "$external/run/out/showcase.html"; then
+    echo "smoke: showcase html is missing the library step-curve example" >&2
+    exit 1
+  fi
   node -e "
 const fs = require('node:fs');
 const pdf = fs.readFileSync('$external/run/out/showcase.pdf');
@@ -103,7 +107,7 @@ if (heights.length < 2) {
   process.exit(1);
 }
 const rounded = heights.map((h) => Math.round(h));
-const expected = [1913, 1568, 1484];
+const expected = [1913, 1565, 1484];
 const mismatch =
   rounded.length !== expected.length
   || rounded.some((h, i) => Math.abs(h - expected[i]) > 4);
@@ -156,6 +160,10 @@ run_recipes_smoke() {
   "${OC[@]}" generate "$external/recipes.canvas.tsx" --formats html,png --theme light
   test -f "$external/out/recipes.html"
   test -f "$external/out/recipes.png"
+  if ! grep -q "cache off" "$external/out/recipes.html"; then
+    echo "smoke: recipes html is missing the library marker example" >&2
+    exit 1
+  fi
   rm -rf "$external"
 }
 
@@ -173,6 +181,10 @@ run_examples_check() {
     mkdir -p "$out/$stem"
   done
   for canvas in "$ROOT"/example/*.canvas.tsx; do
+    # recipes.canvas.tsx keeps one intentional DATA warning (two units on one axis).
+    if [[ "$(basename "$canvas")" == "recipes.canvas.tsx" ]]; then
+      continue
+    fi
     stem="$(basename "$canvas" .canvas.tsx)"
     "${OC[@]}" check "$canvas" --max-warnings 0 -o "$out/$stem" &
     pids+=($!)

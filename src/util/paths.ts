@@ -135,6 +135,8 @@ export function viteResolveForCanvas(canvasPath: string) {
   return {
     modules: [path.join(pkgRoot, 'node_modules'), 'node_modules'],
     alias: {
+      // Shim peer. Pin this install so a file: shim and @mantine/charts share one copy.
+      recharts: path.dirname(require.resolve('recharts/package.json')),
       react: reactPkg,
       'react-dom': reactDomPkg,
       'react/jsx-runtime': path.join(reactPkg, 'jsx-runtime.js'),

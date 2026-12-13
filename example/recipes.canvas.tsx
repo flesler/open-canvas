@@ -1,17 +1,16 @@
 /**
  * Recipes beyond the SDK — one section per recipe in src/vendor/skill-bundle/references/recipes.md.
  *
- * `./recipes/LineChart.tsx` is `open-canvas source --eject LineChart` plus the marker and right-axis lines.
+ * Line chart markers and a second Y axis use SDK `LineChart` `library` (Mantine props).
  * `./recipes/BarChart.tsx` is `open-canvas source --eject BarChart` plus `labelWidth` and staggered reference labels.
  * Web-only (imports @mantine/charts, recharts and @flesler/cursor-canvas-web/extend); smoke verifies and renders it.
  */
 import { BarChart as MantineBarChart, ChartLegend } from '@mantine/charts'
 import '@mantine/charts/styles.css'
-import { CHART_LEGEND_STYLES, CHART_TOOLTIP_PROPS, compactNumber, dayKey, duration, formatIsoDate, pct, pctDelta, toMantineSeries, useSeriesColor } from '@flesler/cursor-canvas-web/extend'
+import { CHART_LEGEND_STYLES, CHART_TOOLTIP_PROPS, compactNumber, dayKey, duration, formatIsoDate, pct, pctDelta, toMantineSeries, toneHex, useSeriesColor } from '@flesler/cursor-canvas-web/extend'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import { Card, CardBody, CardHeader, Grid, H1, H2, Pill, Row, Stack, Table, Text, useHostTheme } from 'cursor/canvas'
+import { Card, CardBody, CardHeader, Grid, H1, H2, LineChart, Pill, Row, Stack, Table, Text, useHostTheme } from 'cursor/canvas'
 import { BarChart } from './recipes/BarChart'
-import { LineChart } from './recipes/LineChart'
 
 function random(seed: number) {
   let s = seed
@@ -141,7 +140,7 @@ export default function Recipes() {
   return (
     <Stack gap={16}>
       <H1>Recipes beyond the SDK</H1>
-      <Text tone="secondary">Each chart starts from an ejected wrapper or a direct library import and keeps the SDK colors via /extend.</Text>
+      <Text tone="secondary">Markers and dual axes pass Mantine props through `library` on SDK charts; other recipes use an ejected wrapper or a direct library import.</Text>
       <Row gap={6} wrap>
         <a href="#recommended">Recommended row</a>
         <span>·</span>
@@ -156,7 +155,13 @@ export default function Recipes() {
               categories={DAYS}
               series={[{ name: 'p50 latency', data: LATENCY, tone: 'info' }]}
               showValues={false}
-              markers={[{ at: '11-08', label: 'v2.1' }, { at: '11-19', label: 'cache off', tone: 'danger' }]}
+              library={p => ({
+                referenceLines: [
+                  ...(p.referenceLines ?? []),
+                  { x: '11-08', label: 'v2.1', color: toneHex.neutral, labelPosition: 'insideTopRight' },
+                  { x: '11-19', label: 'cache off', color: toneHex.danger, labelPosition: 'insideTopRight' },
+                ],
+              })}
             />
           </CardBody>
         </Card>
@@ -167,7 +172,10 @@ export default function Recipes() {
               categories={DAYS}
               series={[{ name: 'p50 latency', data: LATENCY, tone: 'info' }, { name: 'requests', data: REQUESTS, tone: 'warning' }]}
               showValues={false}
-              rightSeries={['requests']}
+              library={p => ({
+                series: p.series.map(s => s.label === 'requests' ? { ...s, yAxisId: 'right' } : s),
+                withRightYAxis: true,
+              })}
             />
           </CardBody>
         </Card>

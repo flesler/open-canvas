@@ -210,6 +210,11 @@ export function emitCursorCanvas(
   }
 
   const body = source.getFullText().trim()
+  if (/\blibrary\s*=\s*\{/.test(body)) {
+    throw new Error(
+      'cursor emit: web-only `library` on cursor/canvas components (export html/png/pdf/jpg instead)',
+    )
+  }
   const statePreamble =
     opts?.inlineState
       ? canvasStateSeedPreamble(readCanvasStateSidecar(absCanvas) ?? {})

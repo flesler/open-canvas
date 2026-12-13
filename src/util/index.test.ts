@@ -188,6 +188,16 @@ describe('emitCursorCanvas', () => {
     expect(() => emitCursorCanvas(canvas, out)).toThrow(/got react, a web-only library import/)
   })
 
+  it('rejects web-only library prop on cursor/canvas components', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      'import { LineChart } from \'cursor/canvas\'\nexport default function Mini() { return <LineChart categories={[]} series={[]} library={{ withDots: false }} /> }\n',
+    )
+    expect(() => emitCursorCanvas(canvas, path.join(dir, 'out.canvas.tsx'))).toThrow(/web-only `library`/)
+  })
+
   it('rejects web-only library imports such as the shim /extend subpath', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-'))
     const canvas = path.join(dir, 'mini.canvas.tsx')

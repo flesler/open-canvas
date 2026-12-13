@@ -1,7 +1,8 @@
 /**
- * SDK showcase — `cursor/canvas` and ./data/* (cursor-emit source for shim demo).
+ * SDK showcase — `cursor/canvas` and ./data/* .
  *
  * Single example for check, smoke, contract, and the README screenshot.
+ * The latency chart's `library` prop is web-only (`--formats cursor` rejects it).
  * Bundled-library smoke: `example/recipes.canvas.tsx`.
  */
 import { BarChart, Button, Callout, Card, CardBody, CardHeader, Checkbox, Code, CollapsibleSection, DiffStats, DiffView, Divider, Grid, H1, H2, H3, LineChart, Link, PieChart, Pill, Row, Select, Spacer, Stack, Stat, Swatch, Table, Text, TextArea, TextInput, TodoList, TodoListCard, Toggle, UsageBar, canvasPaletteGrokDark, canvasPaletteGrokLight, computeDAGLayout, mergeStyle, usageColorSequence, useCanvasAction, useCanvasState, useEffect, useHostTheme, useMemo, useRef, useState, type ChartSeries, type Color, type DiffLineData, type StackProps, type TableRowTone, type TodoItem } from 'cursor/canvas'
@@ -652,7 +653,7 @@ export default function ShowcaseCanvas() {
             <Stack gap={16}>
               <Grid columns={2} gap={16}>
                 <Card>
-                  <CardHeader>Latency (ms)</CardHeader>
+                  <CardHeader>Latency (ms), step</CardHeader>
                   <CardBody>
                     <LineChart
                       categories={CATEGORIES}
@@ -661,6 +662,7 @@ export default function ShowcaseCanvas() {
                       referenceLines={[
                         { value: 200, label: '200ms', tone: 'neutral' },
                       ]}
+                      library={{ curveType: 'step' }}
                     />
                   </CardBody>
                 </Card>

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.14.0]
+
+#### 2026-12-12
+
+##### Added
+- `@flesler/cursor-canvas-web@^2.5.0`: web-only `library` on SDK `LineChart` (Mantine props, merged last). Recipes canvas uses it for markers and a second Y axis and drops ejected `LineChart.tsx`.
+- `generate --formats cursor` rejects canvases that use web-only `library` on `cursor/canvas` components.
+
 ## [3.13.1]
 #### 2026-12-12
 
