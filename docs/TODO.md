@@ -11,3 +11,7 @@
 ## outline follow-ups
 
 - Compare outline page heights to generated PDF MediaBox (smoke assertion).
+
+## For independent UI
+
+- https://www.npmjs.com/package/antd
