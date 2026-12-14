@@ -307,6 +307,22 @@ describe('isolateSelectors', () => {
     await page.close()
   })
 
+  it('keeps stylesheets that live in body, like the CSS variables Mantine renders there', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`
+      <body>
+        <div id="root">
+          <style>:root { --tone: rgb(232, 163, 61); }</style>
+          <p id="target" style="color: var(--tone)">keep</p>
+        </div>
+      </body>
+    `)
+    await isolateSelectors(page, ['#target'])
+    const color = await page.evaluate(() => getComputedStyle(document.getElementById('target')!).color)
+    expect(color).toBe('rgb(232, 163, 61)')
+    await page.close()
+  })
+
   it('includes every match for a class selector', async () => {
     const page = await browser.newPage()
     await page.setContent(`

@@ -24,6 +24,18 @@ import { LineChart } from 'cursor/canvas'
 />
 ```
 
+To reuse one patch across charts, type it with Mantine's own props (a type-only import, web-only like `library`):
+
+```tsx
+import type { LineChartProps as MantineLineChartProps } from '@mantine/charts'
+
+const withMarkers = (p: MantineLineChartProps): Partial<MantineLineChartProps> => ({
+  referenceLines: [...(p.referenceLines ?? []), ...markers],
+})
+<LineChart categories={weeks} series={a} library={withMarkers} />
+<LineChart categories={weeks} series={b} library={withMarkers} />
+```
+
 With a raw recharts chart, the same line is `<ReferenceLine x="11-08" stroke={toneHex.neutral} label="v2.1" />`.
 
 ## Uncertainty band

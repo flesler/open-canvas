@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Fixed
+- `--selector` exports keep stylesheets rendered inside `<body>`. Isolating the match removed Mantine's CSS variable `<style>`, so anything colored by a Mantine theme variable (such as a `library` reference line with `color: 'warning'`) rendered invisible.
+
+##### Changed
+- Recipes: type a reusable `library` patch with Mantine's own props.
+
 ## [3.14.0]
 
 #### 2026-12-12

@@ -631,6 +631,12 @@ async function isolateSelectors(
       }
       return 0
     })
+    // Mantine renders its CSS variables in a <style> inside the React tree; keep it when body is replaced.
+    for (const sheet of document.body.querySelectorAll('style, link[rel="stylesheet"]')) {
+      if (!nodes.some(n => n.contains(sheet))) {
+        document.head.appendChild(sheet)
+      }
+    }
     for (const node of nodes) {
       node.remove()
     }
