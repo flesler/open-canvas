@@ -1,4 +1,6 @@
+import fs from 'node:fs'
 import { createCli, t } from 'trpc-cli'
+import { pdfPageCount } from './render/index.js'
 import { formatCanvasSdkContractLine } from './canvas/sdkContract.js'
 import checkCommand, { checkFailed } from './commands/check.js'
 import fixCommand from './commands/fix.js'
@@ -89,7 +91,12 @@ const cliRouter = t.router({
       const paths = await generateCommand.run(input)
       if (!input.quiet) {
         for (const p of paths) {
-          console.log(`→ ${p}`)
+          if (p.endsWith('.pdf')) {
+            const pages = pdfPageCount(fs.readFileSync(p))
+            console.log(`→ ${p} (${pages} page${pages === 1 ? '' : 's'})`)
+          } else {
+            console.log(`→ ${p}`)
+          }
         }
       }
     }),

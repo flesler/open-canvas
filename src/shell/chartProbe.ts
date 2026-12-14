@@ -14,7 +14,7 @@ type ChartRecord = {
   /** `axis`: a value axis other than the default one. */
   series?: Array<{ name?: unknown; data?: unknown[]; axis?: string }>;
   data?: Array<{ label?: unknown; value?: unknown }>;
-  flags: { fill: boolean; donut: boolean; horizontal: boolean };
+  flags: { fill: boolean; donut: boolean; horizontal: boolean; stacked?: boolean; normalized?: boolean };
   /** Reference lines: label plus the value-axis position (`SLO` at `99.9`). */
   guides?: Array<{ label?: unknown; value?: unknown }>;
   /** `file:line:col` of the chart's JSX, tagged by `chartSourcePlugin`. */
@@ -94,7 +94,12 @@ export function probeMantineCharts(lib: Lib, target: ChartProbeTarget): Record<s
       type,
       categories: data.map(r => valueOf(r, p.dataKey)),
       series: rows(p.series).map(s => ({ name: s.label ?? s.name, data: data.map(r => valueOf(r, s.name)), axis: s.yAxisId === 'right' ? 'right' : undefined })),
-      flags: { ...NO_FLAGS, horizontal: p.orientation === 'vertical' },
+      flags: {
+        ...NO_FLAGS,
+        horizontal: p.orientation === 'vertical',
+        ...(p.type === 'stacked' ? { stacked: true } : {}),
+        ...(p.type === 'percent' ? { normalized: true } : {}),
+      },
       ...(guides ? { guides } : {}),
     }
   }

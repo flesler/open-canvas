@@ -242,6 +242,19 @@ describe('renderProblems', () => {
     expect(out).toMatch(/⚠ "A" has 1 null of 3 values/)
   })
 
+  it('warns on duplicate category-axis labels', () => {
+    const { data } = renderProblems(measured({
+      charts: [
+        chart({ kind: 'line chart', label: 'Weeks', categoryDupes: ['Jan 5', 'Feb 2'] }),
+        chart({ kind: 'pie chart', label: 'Slices', categories: 2, categoryDupes: ['Other', 'Other'] }),
+      ],
+    }), { size })
+    const out = data.lines.join('\n')
+    expect(data.warnings).toBe(1)
+    expect(out).toContain('⚠ duplicate categories "Jan 5", "Feb 2": use unique labels (include year on dates)')
+    expect(out).not.toContain('Slices')
+  })
+
   it('warns on hairline bars, merged dots, and reference labels drawn over the data', () => {
     const { data } = renderProblems(measured({
       charts: [

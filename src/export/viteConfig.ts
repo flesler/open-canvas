@@ -300,7 +300,7 @@ function chartProbePlugin(shimEntry: string, canvasAlias: Record<string, string>
     '    const id = useId()',
     '    const guidesFor = guides(props.referenceLines)',
     '    const unitFor = unit(props)',
-    '    store[id] = { type, categories: props.categories, series: props.series, data: props.data, src: props[\'data-oc-src\'], sdk: true, flags: { fill: !!props.fill, donut: !!props.donut, horizontal: !!props.horizontal }, ...(guidesFor ? { guides: guidesFor } : {}), ...(unitFor ? unitFor : {}) }',
+    '    store[id] = { type, categories: props.categories, series: props.series, data: props.data, src: props[\'data-oc-src\'], sdk: true, flags: { fill: !!props.fill, donut: !!props.donut, horizontal: !!props.horizontal, stacked: !!props.stacked, normalized: !!props.normalized }, ...(guidesFor ? { guides: guidesFor } : {}), ...(unitFor ? unitFor : {}) }',
     `    return createElement(Chart, { ...props, ${JSON.stringify(attr)}: id })`,
     '  }',
     '  Probed.displayName = Chart.displayName || Chart.name',

@@ -58,6 +58,9 @@ describe('chart probe', () => {
     const [bar] = render(probed.BarChart, { data: [{ k: 'x', v: 1 }], dataKey: 'k', series: [{ name: 'v' }], orientation: 'vertical' })
     expect(bar).toMatchObject({ type: 'bar', flags: { horizontal: true } })
     delete (globalThis as Record<string, unknown>)[target.global]
+    const [stacked] = render(probed.BarChart, { data: [{ k: 'x', lo: 40, hi: 2 }], dataKey: 'k', type: 'stacked', series: [{ name: 'lo' }, { name: 'hi' }] })
+    expect(stacked).toMatchObject({ type: 'bar', flags: { stacked: true } })
+    delete (globalThis as Record<string, unknown>)[target.global]
     const [scatter] = render(probed.ScatterChart, { data: [{ name: 'S', data: [{ x: 1, y: 5 }, { x: 2, y: 6 }] }], dataKey: { x: 'x', y: 'y' } })
     expect(scatter).toEqual({ type: 'scatter', series: [{ name: 'S', data: [5, 6] }], flags })
     delete (globalThis as Record<string, unknown>)[target.global]

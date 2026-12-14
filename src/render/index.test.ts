@@ -6,22 +6,14 @@ import type { Browser } from 'playwright'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pathInPkg } from '../util/paths.js'
 import { sharedBrowser } from './chromiumSession.js'
-import { forTests } from './index.js'
 import { CHART_PROBE, contrastEval, outlineEval } from './outlineEval.js'
+import { forTests, pdfPageCount } from './index.js'
 
 const require = createRequire(pathInPkg('package.json'))
 
 const { isolatePageEval, isolateSelectors, narrow, watchPage, writePdf } = forTests
 
 const HEADROOM_PX = 1
-
-function pdfPageCount(buf: Buffer): number {
-  const match = buf.toString('latin1').match(/\/Count\s+(\d+)/)
-  if (!match) {
-    throw new Error('PDF page count not found')
-  }
-  return Number(match[1])
-}
 
 function pdfPageMediaBoxHeights(buf: Buffer): number[] {
   const text = buf.toString('latin1')
@@ -665,6 +657,7 @@ describe('outlineEval charts', () => {
             <g class="recharts-line-dots">${dots}</g>
             <g class="recharts-reference-line"><text x="250" y="55" font-size="12" text-anchor="end">old rule</text><text x="250" y="20" font-size="12">clear</text></g>
             <g class="recharts-reference-line"><g><rect x="90" y="42" width="60" height="16" fill="#fff" /><text x="100" y="55" font-size="12">on chip</text></g></g>
+            <g class="recharts-reference-line"><text x="250" y="55" font-size="12" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">halo ok</text></g>
             <g class="recharts-zIndex-layer_2000"><text class="recharts-text recharts-label" x="20" y="55" font-size="12">portaled</text></g>
             <g class="recharts-label-list"><text class="recharts-text recharts-label" x="60" y="55" font-size="12">5</text></g>
           </svg></div>

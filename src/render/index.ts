@@ -397,6 +397,15 @@ async function writeMarkdown(page: Page, ctx: RenderContext): Promise<void> {
   fs.writeFileSync(path.join(ctx.outDir, `${ctx.stem}.md`), renderMarkdown(pieces))
 }
 
+/** Count pages in a PDF buffer (reads the root Pages /Count). */
+export function pdfPageCount(buf: Buffer): number {
+  const match = buf.toString('latin1').match(/\/Count\s+(\d+)/)
+  if (!match) {
+    throw new Error('PDF page count not found')
+  }
+  return Number(match[1])
+}
+
 async function writePdf(
   page: Page,
   ctx: RenderContext,

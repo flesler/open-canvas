@@ -82,13 +82,18 @@ export function chartWarnings(c: ChartData, opts: { skipLabelsCut?: boolean } = 
   for (const k of c.covered ?? []) {
     out.push(`reference label "${k.label}" is crossed by ${k.on}: move it (labelPosition) or give it a background`)
   }
+  if (c.categoryDupes?.length && !pie) {
+    const list = c.categoryDupes.slice(0, 4).map(d => `"${d}"`).join(', ')
+    const more = c.categoryDupes.length > 4 ? ` +${c.categoryDupes.length - 4} more` : ''
+    out.push(`duplicate categories ${list}${more}: use unique labels (include year on dates)`)
+  }
   for (const axis of new Set(c.series.map(s => s.axis))) {
     const scaled = c.series
       .filter(s => s.axis === axis)
       .map(s => ({ s, mag: Math.max(Math.abs(s.min ?? 0), Math.abs(s.max ?? 0)) }))
       .filter(x => x.mag > 0)
       .sort((a, b) => b.mag - a.mag)
-    if (!pie && scaled.length > 1) {
+    if (!pie && !c.stacked && !c.normalized && scaled.length > 1) {
       const big = scaled[0]
       const small = scaled[scaled.length - 1]
       const ratio = big.mag / small.mag

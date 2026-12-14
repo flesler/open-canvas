@@ -26,7 +26,7 @@ Data-driven canvases (`./data/*` built by a script): rebuild the data, then reru
 ## Data-heavy reports
 
 - Import `./data/*.json` directly and index rows without casts: uniform rows (same length, same primitive per column) are typed as tuples, recursively. Cast only what JSON cannot prove (flat arrays, nullable or mixed columns, narrowing a string to a union).
-- `check` lists chart `DATA ⚠` after every data rebuild; `outline` shows each chart's `DATA` line (SDK, ejected, `@mantine/charts` and `recharts` charts, each once) under its block. A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means two units share one axis, so split or normalize.
+- `check` lists chart `DATA ⚠` after every data rebuild; `outline` shows each chart's `DATA` line (SDK, ejected, `@mantine/charts` and `recharts` charts, each once) under its block. A `⚠` there means the props are wrong, not the layout; "series differ Nx in scale" means independent units share one axis (not stacked bars), so split or normalize; "duplicate categories" means the same axis label repeats and the series will draw wrong.
 - `check` `SIZE ⚠`: the runtime alone is about 1 MB, so only the data share matters. If flagged, aggregate in the data script and import only what the canvas shows.
 - Markers, uncertainty bands, dual axes, dense per-event bars, custom legends, interval cells, `pct`/`duration`/date formatters, long bar labels, close reference lines, and chart gotchas: [recipes](references/recipes.md). Those canvases export to web formats only; the recommended table row uses only the SDK.
 

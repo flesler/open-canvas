@@ -82,6 +82,10 @@ export type ChartData = {
   sdk?: boolean;
   /** Bare reference-line labels (no chip behind them) that a series line or a bar runs through. */
   covered?: Array<{ label: string; on: string }>;
+  /** Repeated category-axis labels (line/bar charts mis-render). */
+  categoryDupes?: string[];
+  stacked?: boolean;
+  normalized?: boolean;
   /** `file:line:col` of the chart's JSX in the canvas's own files. */
   src?: string
 }
@@ -547,7 +551,7 @@ export function outlineEval(opts: {
       categories?: unknown[];
       series?: Array<{ name?: unknown; data?: unknown[]; axis?: unknown }>;
       data?: Array<{ label?: unknown; value?: unknown }>;
-      flags: { fill: boolean; donut: boolean; horizontal: boolean };
+      flags: { fill: boolean; donut: boolean; horizontal: boolean; stacked?: boolean; normalized?: boolean };
       sdk?: boolean
     }
     const probe = opts.chartProbe
@@ -638,6 +642,10 @@ export function outlineEval(opts: {
         .map(xs => median(xs.slice(1).map((x, i) => x - xs[i])))
         .filter((g): g is number => g !== undefined)
       const covers = coveredData(el)
+      const catList = type !== 'pie' && type !== 'scatter' && Array.isArray(rec.categories)
+        ? rec.categories.map(c => String(c))
+        : []
+      const dupes = categoryDupes(catList, type)
       out.push({
         ...place(rect),
         x: Math.max(0, Math.round(rect.left - contentLeft)),
@@ -646,13 +654,16 @@ export function outlineEval(opts: {
         label: head ? clean(textOf(head)) : '',
         categories: type === 'pie' || type === 'scatter'
           ? series.reduce((sum, s) => sum + s.count, 0)
-          : Array.isArray(rec.categories) ? rec.categories.length : 0,
+          : catList.length,
         series,
         ...(barPx !== undefined && { barPx: Math.round(barPx * 10) / 10 }),
         ...(gaps.length && { dotGapPx: Math.round(Math.min(...gaps) * 10) / 10 }),
         ...(drawn.length && drawn.length < categoryCount && !timeLike && { labelsShown: drawn.length }),
         ...(cut.length && { labelsCut: { count: cut.length, sample: cut[0] } }),
         ...(covers.length && { covered: covers }),
+        ...(dupes?.length && { categoryDupes: dupes }),
+        ...(rec.flags.stacked && { stacked: true }),
+        ...(rec.flags.normalized && { normalized: true }),
         ...(rec.sdk && { sdk: true }),
         ...withSrc(chartSource(el)),
       })
@@ -699,12 +710,30 @@ export function outlineEval(opts: {
     return undefined
   }
 
+  /** Labels that repeat on the category axis; Recharts collapses them and series lines connect wrong. */
+  function categoryDupes(labels: string[], type: string): string[] | undefined {
+    if (labels.length < 2 || type === 'scatter' || type === 'pie') {
+      return undefined
+    }
+    const seen = new Map<string, number>()
+    for (const label of labels) {
+      seen.set(label, (seen.get(label) ?? 0) + 1)
+    }
+    const dupes = [...seen.entries()].filter(([, n]) => n > 1).map(([label]) => label)
+    return dupes.length ? dupes.slice(0, 6) : undefined
+  }
+
   /**
-   * Bare reference-line labels that a series line or a bar runs through. A label on a filled chip (the IDE's look)
-   * stays readable, and value labels sit on their bar or by their point by design.
+   * Bare reference-line labels that a series line or a bar runs through. SDK halo or filled chip labels
+   * stay readable; value labels sit on their bar or by their point by design.
    */
   function coveredData(chartEl: Element): NonNullable<ChartData['covered']> {
     const onChip = (t: Element) => {
+      const stroke = t.getAttribute('stroke')
+      const strokeW = parseFloat(t.getAttribute('stroke-width') ?? '0')
+      if (stroke && stroke !== 'none' && strokeW >= 3 && t.getAttribute('paint-order') === 'stroke') {
+        return true
+      }
       const r = t.getBoundingClientRect()
       const cx = r.left + r.width / 2
       const cy = r.top + r.height / 2
