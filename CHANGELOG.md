@@ -4,11 +4,15 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.14.1]
+#### 2026-12-14
+
 ##### Fixed
 - `--selector` exports keep stylesheets rendered inside `<body>`. Isolating the match removed Mantine's CSS variable `<style>`, so anything colored by a Mantine theme variable (such as a `library` reference line with `color: 'warning'`) rendered invisible.
 
 ##### Changed
-- Recipes: type a reusable `library` patch with Mantine's own props.
+- `@flesler/cursor-canvas-web@^2.5.1` (Mantine theme registers tone names so `library` patches get brand colors).
+- Agent skill recipes: `library` markers use Mantine `color: 'neutral'` / `'danger'` instead of `toneHex`.
 
 ## [3.14.0]
 
