@@ -6,10 +6,9 @@ For a thin override on an SDK chart, pass Mantine props through the web-only `li
 
 ## Event marker on a time axis
 
-`library` merges onto the Mantine chart after the shim builds it. `referenceLines` with `x` (a category) draws a vertical marker. Color it with `toneHex`, the same map the SDK uses for its own reference lines.
+`library` merges onto the Mantine chart after the shim builds it. `referenceLines` with `x` (a category) draws a vertical marker. Color it with a tone name (`success`, `danger`, `warning`, `info`, `neutral`): the shim registers each as a Mantine theme color in the active brand, so it matches the SDK's own reference lines.
 
 ```tsx
-import { toneHex } from '@flesler/cursor-canvas-web/extend'
 import { LineChart } from 'cursor/canvas'
 
 <LineChart
@@ -18,7 +17,7 @@ import { LineChart } from 'cursor/canvas'
   library={(p) => ({
     referenceLines: [
       ...(p.referenceLines ?? []),
-      { x: '11-08', label: 'v2.1', color: toneHex.neutral, labelPosition: 'insideTopRight' },
+      { x: '11-08', label: 'v2.1', color: 'neutral', labelPosition: 'insideTopRight' },
     ],
   })}
 />
@@ -36,7 +35,7 @@ const withMarkers = (p: MantineLineChartProps): Partial<MantineLineChartProps> =
 <LineChart categories={weeks} series={b} library={withMarkers} />
 ```
 
-With a raw recharts chart, the same line is `<ReferenceLine x="11-08" stroke={toneHex.neutral} label="v2.1" />`.
+With a raw recharts chart, which has no Mantine theme, take the hex from `/extend`: `<ReferenceLine x="11-08" stroke={toneHex.neutral} label="v2.1" />`.
 
 ## Uncertainty band
 
