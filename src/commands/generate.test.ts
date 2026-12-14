@@ -3,8 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { ExportTheme } from '../export/enums.js'
+import { iconNodes } from '../icons/lucide.js'
 import { pathInPkg } from '../util/paths.js'
 import generateCommand from './generate.js'
+
+/** Path `d` from Lucide's `clock` icon — only appears in html when `lucide-react` is bundled. */
+const LUCIDE_CLOCK_PATH = iconNodes('clock').find(([tag]) => tag === 'path')?.[1].d ?? ''
 
 describe('generate', () => {
   it('with --check rejects a broken canvas before artifacts', async () => {
@@ -66,6 +70,43 @@ export default function Label() {
     )
     const html = fs.readFileSync(path.join(dir, 'out', 'label.html'), 'utf8')
     expect(html).toContain('from-sidecar')
+  }, 30_000)
+
+  it('omits lucide-react from html when the canvas imports no icons', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-lucide-'))
+    const canvas = path.join(dir, 'plain.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { Stack, Text } from 'cursor/canvas'
+export default function Plain() {
+  return <Stack><Text>no icons</Text></Stack>
+}
+`,
+    )
+    await generateCommand.run(
+      generateCommand.input.parse({ canvas, formats: ['html'], quiet: true }),
+    )
+    const html = fs.readFileSync(path.join(dir, 'out', 'plain.html'), 'utf8')
+    expect(html).not.toContain(LUCIDE_CLOCK_PATH)
+    expect(html).not.toContain('createLucideIcon')
+  }, 30_000)
+
+  it('bundles lucide-react into html only when the canvas imports icons', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-gen-lucide-icon-'))
+    const canvas = path.join(dir, 'icon.canvas.tsx')
+    fs.writeFileSync(
+      canvas,
+      `import { Stack } from 'cursor/canvas'
+import { Clock } from 'lucide-react'
+export default function Icon() {
+  return <Stack><Clock /></Stack>
+}
+`,
+    )
+    await generateCommand.run(
+      generateCommand.input.parse({ canvas, formats: ['html'], quiet: true }),
+    )
+    expect(fs.readFileSync(path.join(dir, 'out', 'icon.html'), 'utf8')).toContain(LUCIDE_CLOCK_PATH)
   }, 30_000)
 
   it('bundles the shim /extend subpath into html', async () => {
