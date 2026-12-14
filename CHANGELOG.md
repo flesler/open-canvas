@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.14.2]
+#### 2026-12-14
+
+##### Fixed
+- `check` `DATA`: warn on duplicate category labels; skip the dual-axis magnitude ratio on stacked or normalized bar charts.
+
+##### Changed
+- `@flesler/cursor-canvas-web@^2.5.2` (reference-line labels use a surface halo instead of opaque chips).
+- `generate` prints PDF page counts on the `→ path` line.
+
 ## [3.14.1]
 #### 2026-12-14
 
