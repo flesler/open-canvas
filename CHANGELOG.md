@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.15.0]
+#### 2026-12-15
+
+##### Fixed
+- `generate` bundles `lucide-react` only when the canvas imports icons.
+
 ##### Changed
 - `outline --inspect` legend mentions pairs only when that section is printed.
 - `outline --inspect` prints a source location only when `data-oc-src` is on that element. A stamp on an ancestor named every match as the component root.
