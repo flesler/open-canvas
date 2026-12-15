@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Changed
+- `outline --inspect` prints a source location only when `data-oc-src` is on that element. A stamp on an ancestor named every match as the component root.
+
 ## [3.14.2]
 #### 2026-12-14
 

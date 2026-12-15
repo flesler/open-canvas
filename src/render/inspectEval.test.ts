@@ -83,6 +83,23 @@ describe('inspectEval', () => {
     await page.close()
   })
 
+  it('keeps data-oc-src only when it is on the matched element', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`<body><div id="root" data-oc-src="page.tsx:10:1">
+      <h1 style="margin:0">Hi</h1>
+      <svg data-oc-src="icon.tsx:4:2" aria-label="Mark" width="10" height="10"></svg>
+    </div></body>`)
+    const result = await runInspectEval(page, {
+      selectors: ['h1', 'svg'],
+      bounds: [0, 200],
+      pageTopPadPx: 0,
+      widthPx: 400,
+    })
+    expect(result.matches[0].src).toBeUndefined()
+    expect(result.matches[1].src).toBe('icon.tsx:4:2')
+    await page.close()
+  })
+
   it('reports pairwise deltas', async () => {
     const page = await browser.newPage()
     await page.setContent(`<body><div id="root" style="margin:0;padding:0">

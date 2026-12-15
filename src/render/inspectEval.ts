@@ -491,7 +491,8 @@ function svgTextOf(t: Element): string {
 }
 
 function srcOf(el: Element): string | undefined {
-  return el.closest('[data-oc-src]')?.getAttribute('data-oc-src') || undefined
+  // An ancestor stamp (the component root) is the same line for every child, so it names the wrong element.
+  return el.getAttribute('data-oc-src') || undefined
 }
 
 function pagePlace(bounds: number[], pageTopPadPx: number) {
