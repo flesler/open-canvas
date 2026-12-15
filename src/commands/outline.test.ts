@@ -403,6 +403,58 @@ export default function Bare() {
     expect(text).not.toContain('gaps down')
   })
 
+  it('treats vertically centered siblings as a row and prints left and w', () => {
+    const box = { page: 1, top: 10, left: 0, width: 40, height: 20, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const match = (label: string, left: number, top: number, width: number, height: number) => ({
+      selector: 'span',
+      label,
+      parent: 1,
+      box: { ...box, left, top, width, height },
+    })
+    const text = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [
+        match('span "Label"', 0, 10, 48, 20),
+        match('span "Bar"', 58, 14, 120, 12),
+        match('span "42"', 188, 10, 24, 20),
+      ],
+    }, { file: 'x.canvas.tsx', selectors: ['span'] })
+    expect(text).toContain('1  span "Label"  left 0.0  w 48.0')
+    expect(text).toContain('2  span "Bar"  left 58.0  w 120.0  gap 10.0')
+    expect(text).toContain('gaps across: 10.0 · 10.0 · even')
+    expect(text).toContain('left and w are the border box')
+    expect(text).not.toContain(' top ')
+  })
+
+  it('collapses identical ink lines', () => {
+    const box = { page: 1, top: 24, left: 0, width: 200, height: 30, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const line = { lineTop: 24, lineBottom: 48, capTop: 28, xHeightTop: 30, baseline: 44, descenderBottom: 48 }
+    const text = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [{
+        selector: 'h1',
+        label: 'h1 "Title"',
+        box,
+        text: {
+          font: '16px sans-serif',
+          sizePx: 16,
+          weight: '400',
+          lineHeight: '24px',
+          letterSpacing: 'normal',
+          lines: [line, line, line],
+        },
+      }],
+    }, { file: 'x.canvas.tsx', selectors: ['h1'] })
+    expect(text).toContain('cap 28.0 x-height 30.0 baseline 44.0 desc 48.0 · ×3')
+    expect(text.match(/baseline 44.0/g)).toHaveLength(1)
+  })
+
   it('treats a 0.5px gap spread as even and skips the verdict for one gap', () => {
     const box = { page: 1, top: 0, left: 0, width: 200, height: 40, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
     const match = (selector: string, parent: number, top: number, height: number) => ({

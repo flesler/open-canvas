@@ -294,11 +294,12 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
   const showInk = opts.ink || !several
   const groups = selectorGroups(result.matches)
   const measured = groups.map(g => ({ ...g, gaps: neighborGaps(g.matches) }))
-  const hasGaps = measured.some(g => g.gaps)
+  const down = measured.some(g => g.gaps?.axis === 'y')
+  const across = measured.some(g => g.gaps?.axis === 'x')
   const showPairs = result.pairs.length > 0 && measured.every(g => g.matches.length < 2 || !g.gaps)
   const lines = [
     `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
-    inspectLegend(several, hasGaps, showPairs),
+    inspectLegend(several, down, across, showPairs),
   ]
   if (opts.page) {
     lines.push(`Scope · --page ${opts.page}`)
@@ -315,7 +316,7 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
       group.matches.forEach((m, i) => {
         n += 1
         const gap = group.gaps && i > 0 ? group.gaps.values[i - 1] : undefined
-        lines.push(`  ${n}  ${m.label}${m.src ? ` · ${m.src}` : ''}  top ${inspectPx(m.box.top)}  h ${inspectPx(m.box.height)}${gap !== undefined ? `  gap ${inspectPx(gap)}` : ''}`)
+        lines.push(inspectMatchLine(n, m, group.gaps?.axis, gap))
         if (showInk) {
           lines.push(...inspectInkLines(m))
         }
@@ -529,12 +530,17 @@ function selectorGroups(matches: InspectMatch[]): Array<{ selector: string; matc
   return groups
 }
 
-function inspectLegend(several: boolean, hasGaps: boolean, showPairs: boolean): string {
+function inspectLegend(several: boolean, down: boolean, across: boolean, showPairs: boolean): string {
   if (!several) {
     return 'Legend: box is the border box in page px · ink is painted text or SVG'
   }
-  const parts = ['Legend: top and h are the border box']
-  if (hasGaps) {
+  const box = across && !down
+    ? 'left and w are the border box'
+    : across
+      ? 'top and h, or left and w, are the border box'
+      : 'top and h are the border box'
+  const parts = [`Legend: ${box}`]
+  if (down || across) {
     parts.push('gap is the space before that match')
   }
   if (showPairs) {
@@ -542,6 +548,14 @@ function inspectLegend(several: boolean, hasGaps: boolean, showPairs: boolean): 
   }
   parts.push('--ink adds text and SVG ink')
   return parts.join(' · ')
+}
+
+function inspectMatchLine(n: number, m: InspectMatch, axis: 'x' | 'y' | undefined, gap: number | undefined): string {
+  const place = axis === 'x'
+    ? `left ${inspectPx(m.box.left)}  w ${inspectPx(m.box.width)}`
+    : `top ${inspectPx(m.box.top)}  h ${inspectPx(m.box.height)}`
+  const gapText = gap === undefined ? '' : `  gap ${inspectPx(gap)}`
+  return `  ${n}  ${m.label}${m.src ? ` · ${m.src}` : ''}  ${place}${gapText}`
 }
 
 function gapsLine(gaps: NeighborGaps): string {
@@ -571,7 +585,8 @@ function neighborGaps(matches: InspectMatch[]): NeighborGaps | undefined {
       return true
     }
     const prev = matches[i - 1].box
-    return Math.abs(m.box.top - prev.top) <= 4 && m.box.left >= prev.left + 4
+    const overlapY = m.box.top < prev.top + prev.height - 1 && prev.top < m.box.top + m.box.height - 1
+    return overlapY && m.box.left >= prev.left + 4
   })
   if (column === row) {
     return undefined
@@ -615,11 +630,25 @@ function inspectTextLines(m: InspectMatch): string[] {
   const out = [
     `  text font ${t.font}${family} · ${inspectPx(t.sizePx)}px · weight ${t.weight} · line-height ${t.lineHeight} · letter-spacing ${t.letterSpacing}`,
   ]
-  for (const line of t.lines) {
-    out.push(
-      `    line top ${inspectPx(line.lineTop)} bottom ${inspectPx(line.lineBottom)} · cap ${inspectPx(line.capTop)} x-height ${inspectPx(line.xHeightTop)} baseline ${inspectPx(line.baseline)} desc ${inspectPx(line.descenderBottom)}`,
-    )
+  let runText = ''
+  let run = 0
+  const flush = () => {
+    if (!run) {
+      return
+    }
+    out.push(run > 1 ? `${runText} · ×${run}` : runText)
   }
+  for (const line of t.lines) {
+    const text = `    line top ${inspectPx(line.lineTop)} bottom ${inspectPx(line.lineBottom)} · cap ${inspectPx(line.capTop)} x-height ${inspectPx(line.xHeightTop)} baseline ${inspectPx(line.baseline)} desc ${inspectPx(line.descenderBottom)}`
+    if (text === runText) {
+      run += 1
+    } else {
+      flush()
+      runText = text
+      run = 1
+    }
+  }
+  flush()
   if (t.extraLines) {
     out.push(`    +${t.extraLines} line${t.extraLines === 1 ? '' : 's'}`)
   }
