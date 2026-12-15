@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.15.2]
+#### 2026-12-15
+
 ##### Fixed
 - `outline --inspect` treats side-by-side siblings as a row when their boxes overlap vertically, including a short bar centered against a taller label. A row prints `left` and `w`, and `gaps across`.
 
