@@ -2,6 +2,8 @@ export type InspectMatch = {
   selector: string;
   label: string;
   src?: string;
+  /** Same number for matches that share a parent element. */
+  parent?: number;
   box: InspectBox;
   text?: {
     font: string;
@@ -333,11 +335,23 @@ export async function inspectEval(opts: {
     return { fg, bg, ratio: round1(ratioOf(fg, bg)) }
   }
 
+  const parents: Element[] = []
+  const parentOf = (el: Element): number => {
+    const p = el.parentElement ?? el
+    let i = parents.indexOf(p)
+    if (i < 0) {
+      parents.push(p)
+      i = parents.length - 1
+    }
+    return i
+  }
+
   const matches: InspectMatch[] = elements.map(({ el, selector }) => {
     const base: InspectMatch = {
       selector,
       label: labelOf(el),
       ...(srcOf(el) ? { src: srcOf(el) } : {}),
+      parent: parentOf(el),
       box: boxOf(el),
     }
     if (el instanceof SVGSVGElement) {

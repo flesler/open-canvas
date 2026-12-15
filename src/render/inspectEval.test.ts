@@ -100,6 +100,26 @@ describe('inspectEval', () => {
     await page.close()
   })
 
+  it('assigns one parent to stacked siblings', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`<body style="margin:0"><div id="root" style="display:flex;flex-direction:column;gap:16px">
+      <div style="height:40px">One</div>
+      <div style="height:40px">Two</div>
+      <div style="height:40px">Three</div>
+    </div></body>`)
+    const result = await runInspectEval(page, {
+      selectors: ['#root > div'],
+      bounds: [0, 400],
+      pageTopPadPx: 0,
+      widthPx: 400,
+    })
+    expect(result.matches).toHaveLength(3)
+    expect(new Set(result.matches.map(m => m.parent)).size).toBe(1)
+    const [a, b] = result.matches
+    expect(b.box.top - (a.box.top + a.box.height)).toBeCloseTo(16, 0)
+    await page.close()
+  })
+
   it('reports pairwise deltas', async () => {
     const page = await browser.newPage()
     await page.setContent(`<body><div id="root" style="margin:0;padding:0">

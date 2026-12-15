@@ -289,10 +289,13 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
 export function formatInspect(result: InspectResult, opts: FormatInspectOpts): string {
   const several = result.matches.length > 1
   const showInk = opts.ink || !several
+  const gaps = neighborGaps(result.matches)
   const lines = [
     `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
     several
-      ? 'Legend: one line per match · top and h are the border box in page px · --ink adds font, text ink, SVG ink, and contrast under the line · pairs = first match vs each other (B−A)'
+      ? gaps
+        ? 'Legend: one line per match · top and h are the border box · gap = space before this match (its top − previous bottom, or its left − previous right) · even = every gap is equal · pairs omitted for one sibling column or row of the same selector · --ink adds text ink under the line'
+        : 'Legend: one line per match · top and h are the border box in page px · --ink adds font, text ink, SVG ink, and contrast under the line · pairs = first match vs each other (B−A), not the gap between neighbors'
       : 'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)',
   ]
   const subset = [
@@ -321,18 +324,24 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
       for (; i < j; i++) {
         n += 1
         const m = result.matches[i]
-        lines.push(`  ${n}  ${m.label}${m.src ? ` · ${m.src}` : ''}  top ${inspectPx(m.box.top)}  h ${inspectPx(m.box.height)}`)
+        const gap = gaps && n > 1 ? gaps.values[n - 2] : undefined
+        lines.push(`  ${n}  ${m.label}${m.src ? ` · ${m.src}` : ''}  top ${inspectPx(m.box.top)}  h ${inspectPx(m.box.height)}${gap !== undefined ? `  gap ${inspectPx(gap)}` : ''}`)
         if (showInk) {
           lines.push(...inspectInkLines(m))
         }
       }
     }
+    if (gaps) {
+      const way = gaps.axis === 'y' ? 'down' : 'across'
+      lines.push(`gaps ${way}: ${gaps.values.map(inspectPx).join(' · ')} · ${gaps.even ? 'even' : 'not even'}`)
+    }
   }
   if (result.omitted) {
     lines.push('', `… ${result.omitted} more match${result.omitted === 1 ? '' : 'es'} not shown (cap 20)`)
   }
-  if (result.pairs.length) {
-    lines.push('', 'Pairs · first match vs each other')
+  const siblingRun = gaps && result.matches.every(m => m.selector === result.matches[0].selector)
+  if (result.pairs.length && !siblingRun) {
+    lines.push('', 'Pairs · first match vs each other (not the gap between neighbors)')
     lines.push(...result.pairs.map(inspectPairLine))
   }
   lines.push('', `Deep measurements: ${outlineReferenceDocPath()}#inspect`)
@@ -489,6 +498,42 @@ function unevenHint(m: CanvasOutline, max: number, min: number): string {
   const label = last && last.label.length > 40 ? `${last.label.slice(0, 39)}…` : last?.label
   const what = last ? `; its last block is ${last.kind}${label ? ` "${label}"` : ''} at +${last.y}, ${last.h}px` : ''
   return `  ⚠ page ${tall} (${max}px) is over ${PAGE_SPREAD_MAX}x page ${short} (${min}px)${what}: move it to the next page or split the page.`
+}
+
+type NeighborGaps = { axis: 'x' | 'y'; values: number[]; even: boolean }
+
+/** Gaps between neighbors when every match shares a parent and stacks in one column or one row. */
+function neighborGaps(matches: InspectMatch[]): NeighborGaps | undefined {
+  if (matches.length < 2 || matches.some(m => m.parent === undefined) || matches.some(m => m.parent !== matches[0].parent)) {
+    return undefined
+  }
+  if (matches.some(m => m.box.page !== matches[0].box.page)) {
+    return undefined
+  }
+  const column = matches.every((m, i) => {
+    if (!i) {
+      return true
+    }
+    const prev = matches[i - 1].box
+    const overlap = m.box.left < prev.left + prev.width - 1 && prev.left < m.box.left + m.box.width - 1
+    return m.box.top >= prev.top + 4 && overlap
+  })
+  const row = matches.every((m, i) => {
+    if (!i) {
+      return true
+    }
+    const prev = matches[i - 1].box
+    return Math.abs(m.box.top - prev.top) <= 4 && m.box.left >= prev.left + 4
+  })
+  if (column === row) {
+    return undefined
+  }
+  const values = matches.slice(1).map((m, i) => {
+    const prev = matches[i].box
+    const gap = column ? m.box.top - (prev.top + prev.height) : m.box.left - (prev.left + prev.width)
+    return Math.round(gap * 10) / 10
+  })
+  return { axis: column ? 'y' : 'x', values, even: values.every(v => v === values[0]) }
 }
 
 function inspectPx(n: number): string {

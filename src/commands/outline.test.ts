@@ -341,4 +341,40 @@ export default function Bare() {
     expect(text).toContain('2  div "B"  top 80.0  h 50.0')
     expect(text.match(/body > div > \*/g)).toHaveLength(2)
   })
+
+  it('prints neighbor gaps for one sibling column and skips pairs', () => {
+    const box = { page: 1, top: 0, left: 0, width: 200, height: 40, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const match = (top: number, height: number) => ({
+      selector: 'div',
+      label: `div "${top}"`,
+      parent: 1,
+      box: { ...box, top, height },
+    })
+    const text = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [{ a: 'div "24"', b: 'div "120"', top: 96, vCenter: 0, bottom: 0, left: 0, right: 0, hCenter: 0 }],
+      matches: [match(24, 80), match(120, 40), match(176, 40)],
+    }, { file: 'x.canvas.tsx', selectors: ['div'] })
+    expect(text).toContain('2  div "120"  top 120.0  h 40.0  gap 16.0')
+    expect(text).toContain('gaps down: 16.0 · 16.0 · even')
+    expect(text).not.toContain('Pairs')
+  })
+
+  it('keeps pairs when matches are not one sibling column or row', () => {
+    const box = { page: 1, top: 10, left: 0, width: 40, height: 20, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const text = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [{ a: 'h1 "A"', b: 'h1 "B"', top: 80, vCenter: 0, bottom: 0, left: 40, right: 0, hCenter: 0 }],
+      matches: [
+        { selector: 'h1', label: 'h1 "A"', parent: 1, box },
+        { selector: 'h1', label: 'h1 "B"', parent: 2, box: { ...box, top: 90, left: 80 } },
+      ],
+    }, { file: 'x.canvas.tsx', selectors: ['h1'] })
+    expect(text).toContain('Pairs · first match vs each other')
+    expect(text).not.toContain('gaps down')
+  })
 })
