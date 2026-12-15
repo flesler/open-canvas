@@ -280,4 +280,47 @@ export default function Bare() {
     expect(text).toContain('baseline Δ0.1')
     expect(text).toContain('h1 "Title" ↔ svg "Logo"')
   })
+
+  it('prints text ink for one match and hides it for several unless --ink', () => {
+    const box = { page: 1, top: 24, left: 0, width: 100, height: 40, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const text = {
+      font: '16px sans-serif',
+      sizePx: 16,
+      weight: '400',
+      lineHeight: '24px',
+      letterSpacing: 'normal',
+      lines: [{ lineTop: 24, lineBottom: 48, capTop: 28, xHeightTop: 30, baseline: 44, descenderBottom: 48 }],
+    }
+    const one = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [{ selector: 'h1', label: 'h1 "Title"', box, text }],
+    }, { file: 'x.canvas.tsx', selectors: ['h1'] })
+    expect(one).toContain('cap 28.0')
+    const many = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [
+        { selector: 'div', label: 'div "A"', box, text },
+        { selector: 'div', label: 'div "B"', box: { ...box, top: 80 }, text },
+      ],
+    }, { file: 'x.canvas.tsx', selectors: ['div'] })
+    expect(many).not.toContain('cap ')
+    expect(many).toContain('--ink')
+    const ink = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [
+        { selector: 'div', label: 'div "A"', box, text },
+        { selector: 'div', label: 'div "B"', box: { ...box, top: 80 }, text },
+      ],
+    }, { file: 'x.canvas.tsx', selectors: ['div'], ink: true })
+    expect(ink).toContain('cap 28.0')
+  })
 })

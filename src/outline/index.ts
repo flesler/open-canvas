@@ -31,7 +31,8 @@ export type OutlineRun = { measure: StagedOutline; format: FormatOpts; size: Siz
 export type InspectRun = { measure: InspectResult; format: FormatInspectOpts }
 
 export type RunInspectInput = Omit<OutlineInput, OutlineViewKey | 'selector' | 'text' | 'maxLines' | 'slack' | 'grep' | 'links'> & {
-  inspect: string[]
+  inspect: string[];
+  ink?: boolean
 }
 
 /** Staged build + in-place inspect (no outline block list). */
@@ -61,6 +62,7 @@ export async function runInspect(opts: RunInspectInput): Promise<InspectRun> {
     file: path.basename(canvasPath),
     selectors: inspect,
     page: opts.page,
+    ink: opts.ink,
   }
   const canvasState = resolveCanvasState(canvasPath, opts.state)
   const debug = process.env.OPEN_CANVAS_DEBUG === '1' || process.env.OPEN_CANVAS_DEBUG === 'true'
@@ -204,7 +206,9 @@ export type FormatOpts = Narrowing & {
 
 export type FormatInspectOpts = Narrowing & {
   file: string;
-  selectors: string[]
+  selectors: string[];
+  /** Print font, text ink, SVG ink, and contrast on every match. Default is one match only. */
+  ink?: boolean
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -283,9 +287,12 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
 
 /** Inspect stdout: legend once, then each match and pairwise deltas (first vs the rest). */
 export function formatInspect(result: InspectResult, opts: FormatInspectOpts): string {
+  const showInk = opts.ink || result.matches.length <= 1
   const lines = [
     `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
-    'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)',
+    showInk
+      ? 'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)'
+      : 'Legend: page px from content top-left · box = border box · text and SVG ink omitted (one match, or --ink, prints them) · pairs = first selector vs each other match (B−A)',
   ]
   const subset = [
     opts.page ? `--page ${opts.page}` : '',
@@ -300,9 +307,9 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
       '',
       `${m.selector} · ${m.label}${m.src ? ` · ${m.src}` : ''}`,
       ...inspectBoxLines(m),
-      ...inspectTextLines(m),
-      ...inspectSvgLines(m),
-      ...(m.color ? [`  color ${m.color.fg} on ${m.color.bg} · ${inspectPx(m.color.ratio)}:1`] : []),
+      ...(showInk ? inspectTextLines(m) : []),
+      ...(showInk ? inspectSvgLines(m) : []),
+      ...(showInk && m.color ? [`  color ${m.color.fg} on ${m.color.bg} · ${inspectPx(m.color.ratio)}:1`] : []),
     )
   }
   if (result.omitted) {

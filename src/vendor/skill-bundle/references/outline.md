@@ -52,7 +52,7 @@ Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--p
 
 `outline --inspect <css>` is the deep pass: rich, in-place measurements for a few elements. Repeatable; commas ok. Same `--width`, `--theme`, `--state`, `--min-height`, and `--page` as `generate`. Cap ~20 matches; extra matches are counted, not printed.
 
-Per match: border box on the PDF page, offset from the parent's content box, padding and margin; **text ink** per line (line box, cap top, x-height, baseline, descender) from canvas `measureText` with the computed font; **SVG ink** as the union of painted shape bounds plus first/tallest shapes when they differ; **color** (foreground, solid background, contrast ratio). With 2+ matches, **pairs** print Δ between the **first** selector and each other match (top, cap-top, baseline, vertical center, bottom, left, right, horizontal center), using ink edges when available. Values are page px, rounded to 0.1.
+Per match: border box on the PDF page, offset from the parent's content box, padding and margin. **Text ink** (line box, cap top, x-height, baseline, descender), **SVG ink**, and **color** print when one element matches, or for every match with `--ink`. With 2+ matches, **pairs** print Δ between the **first** selector and each other match (top, cap-top, baseline, vertical center, bottom, left, right, horizontal center), using ink edges when available. Values are page px, rounded to 0.1.
 
 ```bash
 open-canvas outline page.canvas.tsx --inspect h1 --inspect 'svg[aria-label=Logo]'
@@ -68,6 +68,7 @@ open-canvas outline page.canvas.tsx --inspect h1 --inspect 'svg[aria-label=Logo]
 |`--grep <regex>`, `-e`|Only matching text lines, as `p<page>:<line>: text` (line = position in that page's `--text` view); implies `--text`. Repeatable (any matches). `-i`, `-S` smart case, `-F` literal, `--word-regexp` (`-w` is `--width`), `-v`, `-C`/`-A`/`-B` context, leading `(?i)`|
 |`--links`|Links per page with their href; `⚠` with the fix for ones that go nowhere once exported (no href, `javascript:`, missing `#id`, relative path). `check` reports the same as `LINKS` warnings|
 |`--inspect <css>`|Deep in-place measurements for matched elements (repeatable; no `--selector`)|
+|`--ink`|With `--inspect`, print font, text ink, SVG ink, and contrast on every match|
 |`--width`, `--min-height`, `--state`, `--page`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
 
 `open-canvas skill <dir>` installs this file at `<dir>/references/outline.md`; the path on the last line of the stdout points at the npm bundle.

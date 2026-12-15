@@ -20,6 +20,7 @@ const outlineInput = sharedCliExportOptionsSchema.extend({
   afterContext: z.coerce.number().int().nonnegative().optional().describe('with --grep: lines of context after each match').meta({ alias: 'A' }),
   links: z.boolean().default(false).describe('list the links per page with their href and ⚠ for ones that go nowhere'),
   inspect: z.array(z.string()).default([]).describe('deep in-place measurements for matched elements (repeatable; comma-separated ok); cannot combine with --selector'),
+  ink: z.boolean().default(false).describe('with --inspect: print font, text ink, SVG ink, and contrast for every match (default: only when one element matches)'),
   ...sharedRuntimeExportFields,
 })
 
@@ -41,6 +42,7 @@ export const OUTLINE_VIEW_ONLY = {
   afterContext: true,
   links: true,
   inspect: true,
+  ink: true,
 } as const
 
 export type OutlineViewKey = keyof typeof OUTLINE_VIEW_ONLY
