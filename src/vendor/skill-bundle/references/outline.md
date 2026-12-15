@@ -16,7 +16,7 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 ## Not shown
 
 - Series colors, fonts, images, chart data points, table cells. Text contrast is a `check` warning. Use `generate --formats png --page N` when two series look the same or the page holds a picture.
-- Layout `div`s that are not a full-width column of blocks. The children of the outermost column (each at least 48px tall and about as wide as its siblings) are listed, with `gap N` when the next block at that depth starts below. Elements hidden with `display:none`, `visibility:hidden` or `opacity:0`, and unnamed icon SVGs under 48×48 with no text (named logos with `aria-label` or a `<title>` are listed) stay hidden.
+- Plain `div`s, except the outermost column's children that are at least 48px tall and about as wide as each other. Hidden elements (`display:none`, `visibility:hidden`, `opacity:0`) and unnamed icon SVGs under 48×48. Named logos (`aria-label` or `<title>`) are listed.
 - Only the current `useCanvasState` view.
 
 ## How the checks decide
@@ -38,37 +38,8 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 
 ## Scope with `--page` and `--selector`
 
-On large canvases, pass the same `--selector` you will use in `generate` so stdout stays short (fewer block lines and pages). Example:
+Pass `generate`'s `--selector` on a large canvas so the block list stays short. `--page n` remeasures that page alone and keeps its real page number.
 
 ```bash
 open-canvas outline report.canvas.tsx --selector '#section-charts' --state tab=overview
 ```
-
-Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--page n` keeps only PDF page `n`, measured as a standalone page and labeled with its real number; selectors then match within it. The first line after the legend names the subset; drop both for a full pass before the final export.
-
-`--inspect` does **not** combine with `--selector` (inspect measures in the real layout; `--selector` re-parents matches). Page narrowing with `--page` still applies before inspect.
-
-## Inspect
-
-`outline --inspect <css>` is the deep pass: rich, in-place measurements for a few elements. Repeatable; commas ok. Same `--width`, `--theme`, `--state`, `--min-height`, and `--page` as `generate`. Cap ~20 matches; extra matches are counted, not printed.
-
-One match prints the border box, parent offset, padding, and margin, plus text ink, SVG ink, and color. Several matches print the selector once, then one line each (`n`, label, `top`, `h`). `--ink` adds font, text ink, SVG ink, and contrast under those lines. When every match shares a parent and stacks in one column or one row, each later line includes `gap` (border box: this top − previous bottom, or this left − previous right) and a `gaps down:` or `gaps across:` line lists them, ending in `even` or `not even`. Pairs are omitted for that single-selector run. Otherwise **pairs** print Δ between the **first** match and each other match (top, cap-top, baseline, vertical center, bottom, left, right, horizontal center). That is not the neighbor gap. Values are page px, rounded to 0.1.
-
-```bash
-open-canvas outline page.canvas.tsx --inspect h1 --inspect 'svg[aria-label=Logo]'
-```
-
-## CLI
-
-|Flag|Default|
-|---|---|
-|`--slack <px>`|80|
-|`--max-lines <n>`|200 block lines across all pages; page hints are always printed|
-|`--text`|Print the visible text per page instead of blocks|
-|`--grep <regex>`, `-e`|Only matching text lines, as `p<page>:<line>: text` (line = position in that page's `--text` view); implies `--text`. Repeatable (any matches). `-i`, `-S` smart case, `-F` literal, `--word-regexp` (`-w` is `--width`), `-v`, `-C`/`-A`/`-B` context, leading `(?i)`|
-|`--links`|Links per page with their href; `⚠` with the fix for ones that go nowhere once exported (no href, `javascript:`, missing `#id`, relative path). `check` reports the same as `LINKS` warnings|
-|`--inspect <css>`|Deep in-place measurements for matched elements (repeatable; no `--selector`)|
-|`--ink`|With `--inspect`, print font, text ink, SVG ink, and contrast on every match|
-|`--width`, `--min-height`, `--state`, `--page`, `--selector`, `--theme`|Same as `generate`; pass the values you will export with|
-
-`open-canvas skill <dir>` installs this file at `<dir>/references/outline.md`; the path on the last line of the stdout points at the npm bundle.

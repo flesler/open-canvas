@@ -216,12 +216,7 @@ const theme = useHostTheme()
 <H2>Plan</H2>
 ```
 
-Other links need a full `https://` URL: an empty or relative `href` becomes a `file://` link into the build folder (`check` warns under `LINKS`).
-
 ## Gotchas
 
-- `PieChart` already appends each slice's percent to its legend, so a label that includes the percent prints it twice (`check` LINT flags it).
-- Keep one unit per chart. Split minutes and counts into separate charts; use a second Y axis only when they must share the time axis. `outline` DATA warns when series on one axis differ by more than 20x in scale (a Mantine `yAxisId: 'right'` or recharts `yAxisId` series is compared only with its own axis).
-- A missing point in a `LineChart` is `NaN` (`data` is `number[]`): the web skips it (no dot, the line bridges it) and Cursor draws 0. `outline` DATA lists it as skipped, not as a warning; `null` and `undefined` still warn, since they usually mean a wrong field name.
-- Category labels on a horizontal `BarChart` are narrow. Keep them short and explain abbreviations in a caption, or eject and set `labelWidth` (above); `outline` flags labels that get cut off.
-- `check` types JSON tuple rows as tuples: `[["2026-11-01", 3, 5]]` is `[string, number, number][]`. Index rows directly with no `as unknown as` casts. Cast only what JSON cannot prove, such as flat mixed arrays, nullable columns, or a string narrowed to a union. A computed index such as `r[k + 1]` types as the union of every column; destructure (`const [day, open, closed] = r`) or index with literals.
+- A missing `LineChart` point is `NaN` in `number[]`. The web skips it (no dot, the line bridges it). Cursor draws 0. `null` and `undefined` still warn.
+- A series with `yAxisId: 'right'` (Mantine or recharts) is compared only with that axis.

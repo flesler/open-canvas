@@ -19,7 +19,7 @@ PNG, PDF, and JPG use headless Chromium (installed on first `generate`).
 
 ## Agent loop
 
-An agent writes the canvas, then checks it the way a person would look at the page. `check` renders it and prints each problem with `file:line` and the edit: unreadable or cut-off text, type errors, chart series that do not match the data, console errors, type that is too small. `fix` applies the visual edits it can determine on its own — chart height so every label shows, small SVG type, crowded dots, a `%` on pie labels — and prints a fresh check. The agent edits whatever is left and reruns `check` until it prints `OK`, then `generate` writes HTML, PNG, and PDF.
+An agent writes the canvas, runs `check` until it prints `OK`, and `generate` writes the files. `fix` applies the edits `check` can determine on its own, then checks again.
 
 ```bash
 open-canvas check example/showcase.canvas.tsx
@@ -33,7 +33,7 @@ open-canvas generate example/showcase.canvas.tsx
 |`check --fast <canvas>`|Types + `LINT` only (no render)|
 |`fix <canvas>`|Edits in place what `check` can fix on its own: value-label chart height, SDK horizontal bar height so every label shows, `withDots={false}` on crowded Mantine charts, small SVG `fontSize`, unneeded JSON casts, `%` in pie labels. Literal props only; skips canvases with type errors and reverts edits that break types. `--dry-run` lists the edits; `--stage` runs `git add` first|
 |`generate <canvas>`|Export artifacts; browser console errors/warnings go to stderr|
-|`outline <canvas>`|Read-only page map: blocks, chart `DATA`, sizing hints. `--text` for the visible text, `--grep <regex>` for matching lines (`-i -F -v -C` as in grep), `--links` for links per page, `--inspect <css>` for in-place ink and alignment measurements|
+|`outline <canvas>`|Read-only page map. Flags: `outline --help`|
 
 |Flag|Default|
 |---|---|
