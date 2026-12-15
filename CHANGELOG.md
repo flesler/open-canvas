@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.15.1]
+#### 2026-12-15
+
 ##### Fixed
 - `outline --inspect` treats neighbor gaps within 0.5px as even. A uniform CSS gap was printing `23.9` beside `24.0` and `not even`.
 - `outline --inspect` measures neighbor gaps per selector. Several selectors no longer replace those gaps with pairs against the first match.
@@ -11,6 +14,7 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ##### Changed
 - `outline --inspect` drops the `Scope` line when it would only repeat the selector, shortens the legend, and omits `even` when there is a single gap.
+- Agent skill references drop prose that repeats `--help` or command output.
 
 ## [3.15.0]
 #### 2026-12-15
