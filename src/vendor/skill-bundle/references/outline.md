@@ -16,7 +16,7 @@ The stdout explains itself. This page covers what a finished canvas looks like i
 ## Not shown
 
 - Series colors, fonts, images, chart data points, table cells. Text contrast is a `check` warning. Use `generate --formats png --page N` when two series look the same or the page holds a picture.
-- Unnamed wrappers (layout `div`s with no id, heading, or problem), elements hidden with `display:none`, `visibility:hidden` or `opacity:0`, and unnamed icon SVGs under 48×48 with no text (named logos with `aria-label` or a `<title>` are listed).
+- Layout `div`s that are not a full-width column of blocks. The children of the outermost column (each at least 48px tall and about as wide as its siblings) are listed, with `gap N` when the next block at that depth starts below. Elements hidden with `display:none`, `visibility:hidden` or `opacity:0`, and unnamed icon SVGs under 48×48 with no text (named logos with `aria-label` or a `<title>` are listed) stay hidden.
 - Only the current `useCanvasState` view.
 
 ## How the checks decide

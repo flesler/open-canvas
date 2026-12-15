@@ -313,6 +313,7 @@ export function outlineEval(opts: {
 
   const nodes: OutlineNode[] = []
   let nodesOmitted = 0
+  const seen = new WeakSet<Element>()
   const push = (r: DOMRect, depth: number, d: Desc, extra: Partial<OutlineNode> = {}) => {
     if (nodes.length >= maxNodes) {
       nodesOmitted += 1
@@ -331,7 +332,30 @@ export function outlineEval(opts: {
       ...extra,
     })
   }
-  const walk = (el: Element, depth: number) => {
+  /** Full-width children stacked in one column. The outline lists these even when they are plain divs. */
+  function sectionChildren(el: HTMLElement): HTMLElement[] | undefined {
+    const kids = [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !hidden(c))
+    if (kids.length < 2) {
+      return undefined
+    }
+    const box = el.getBoundingClientRect()
+    if (box.width < 200) {
+      return undefined
+    }
+    const rects = kids.map(c => c.getBoundingClientRect())
+    const maxW = Math.max(...rects.map(r => r.width))
+    if (maxW < box.width * 0.6) {
+      return undefined
+    }
+    const full = kids.filter((c, i) => rects[i].height >= 48 && rects[i].width >= maxW - 8)
+    if (full.length < 2) {
+      return undefined
+    }
+    const stacked = full.every((c, i) => i === 0 || c.getBoundingClientRect().top >= full[i - 1].getBoundingClientRect().top + 8)
+    return stacked ? full : undefined
+  }
+
+  const walk = (el: Element, depth: number, inSection = false) => {
     if (el instanceof SVGSVGElement) {
       const r = el.getBoundingClientRect()
       const texts = Array.from(el.querySelectorAll('text'), svgTextOf).map(t => t.trim()).filter(Boolean)
@@ -346,6 +370,12 @@ export function outlineEval(opts: {
       return
     }
     if (!(el instanceof HTMLElement) || ['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE'].includes(el.tagName) || hidden(el)) {
+      return
+    }
+    if (seen.has(el)) {
+      for (const child of el.children) {
+        walk(child, depth + 1, true)
+      }
       return
     }
     const r = el.getBoundingClientRect()
@@ -366,8 +396,26 @@ export function outlineEval(opts: {
         return
       }
     }
+    const sections = inSection ? undefined : sectionChildren(el)
+    if (sections) {
+      const childDepth = d ? depth + 1 : depth
+      for (const child of el.children) {
+        if (child instanceof HTMLElement && sections.includes(child)) {
+          const cr = child.getBoundingClientRect()
+          const described = describe(child)
+          const childSlack = described?.leaf ? 0 : emptyBelow(child)
+          const childFlagged = childSlack >= slackPx
+          push(cr, childDepth, described ?? { kind: child.tagName.toLowerCase(), label: clean(textOf(child), 40) }, {
+            slack: childFlagged ? childSlack : undefined,
+          })
+          seen.add(child)
+        }
+        walk(child, childDepth, true)
+      }
+      return
+    }
     for (const child of el.children) {
-      walk(child, d ? depth + 1 : depth)
+      walk(child, d ? depth + 1 : depth, inSection)
     }
   }
   for (const child of host.children) {

@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file. Dates are d
 - `outline --inspect` prints font, text ink, SVG ink, and contrast for a single match. Several matches stay box-only unless `--ink`.
 - `outline --inspect` prints a repeated selector once, then one line per match (`top`, `h`), instead of a header and a box block for every element.
 - `outline --inspect` prints the gap before each neighbor, and `gaps down:` / `gaps across:` with `even` or `not even`, when the matches share a parent and form one column or row. Pairs (first match vs the rest) stay for every other set of matches.
+- `outline` lists the full-width children of a column, including plain `div`s, with `gap N` before a block that starts below the previous one at the same depth.
 
 ## [3.14.2]
 #### 2026-12-14

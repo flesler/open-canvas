@@ -222,7 +222,7 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
     `${opts.file} · print layout ${m.widthPx}px wide · ${opts.page ? `PDF page ${opts.page} only` : `${pages} PDF page${pages === 1 ? '' : 's'}`}`,
     textView
       ? 'Text: visible text per page in reading order · table row = cells joined by | · stat = value — label · a · b = blocks side by side · [svg] = labels of hand-drawn SVG (chart axes skipped; the block view shows chart DATA)'
-      : 'Lines: +Y = px from page top · x=X = px right of the parent\'s left edge (omitted when ~0) · W×H px · indent = nesting · a › b = a wraps only b · DATA = chart props (min–max per series)',
+      : 'Lines: +Y = px from page top · x=X = px right of the parent\'s left edge (omitted when ~0) · W×H px · gap N = px between this block and the previous sibling at the same depth · indent = nesting · a › b = a wraps only b · DATA = chart props (min–max per series)',
   ]
   const subset = [
     opts.page ? `--page ${opts.page}` : '',
@@ -255,7 +255,7 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
   }
   let budget = opts.maxLines
   const placed = textView ? { nodes: [], unplaced: [] } : placeCharts(m.nodes, m.charts ?? [])
-  const runs = compressRuns(withRelativeX(foldNodes(placed.nodes)))
+  const runs = stackGaps(compressRuns(withRelativeX(foldNodes(placed.nodes))))
   for (let p = 1; p <= pages; p++) {
     lines.push('', pageHeader(m, p, pageNum(p), opts.minHeight))
     lines.push(...(textView ?? []).filter(l => l.page === p).map(l => `  ${l.text}`))
@@ -425,6 +425,26 @@ function withRelativeX(nodes: Placed[]): Placed[] {
 
 type Run = Placed & { run: number }
 
+function stackGaps(nodes: Run[]): Array<Run & { gap?: number }> {
+  const prev = new Map<string, Run>()
+  return nodes.map((n) => {
+    for (const key of [...prev.keys()]) {
+      const depth = Number(key.split(':')[1])
+      if (key.startsWith(`${n.page}:`) && depth > n.depth) {
+        prev.delete(key)
+      }
+    }
+    const key = `${n.page}:${n.depth}`
+    const before = prev.get(key)
+    prev.set(key, n)
+    if (!before || n.x !== before.x) {
+      return n
+    }
+    const gap = n.y - (before.y + before.h)
+    return gap >= 1 ? { ...n, gap } : n
+  })
+}
+
 function compressRuns(nodes: Placed[]): Run[] {
   const out: Run[] = []
   for (const n of nodes) {
@@ -439,7 +459,7 @@ function compressRuns(nodes: Placed[]): Run[] {
 }
 
 /** The block line, then its chart's DATA line and ⚠ marks indented under it. */
-function formatNode(n: Run): string[] {
+function formatNode(n: Run & { gap?: number }): string[] {
   const indent = '  '.repeat(n.depth + 1)
   const pos = `+${n.y}`.padEnd(6)
   const parts = [`${indent}${pos} ${n.x ? `x=${n.x} ` : ''}${n.kind}${n.label ? ` "${n.label}"` : ''}  ${n.w}×${n.h}`]
@@ -451,6 +471,9 @@ function formatNode(n: Run): string[] {
   }
   if (n.slack) {
     parts.push(`⚠ ${n.slack}px empty at the bottom`)
+  }
+  if (n.gap) {
+    parts.push(`gap ${n.gap}`)
   }
   if (n.run > 1) {
     parts.push(`×${n.run} in a row`)

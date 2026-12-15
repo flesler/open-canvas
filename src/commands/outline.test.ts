@@ -30,6 +30,29 @@ function outline(partial: Partial<CanvasOutline>): CanvasOutline {
 }
 
 describe('outline', () => {
+  it('prints the gap between stacked blocks at the same depth', () => {
+    const text = formatOutline(outline({
+      nodes: [
+        node({ kind: 'div', label: 'Header', y: 24, h: 80, w: 800 }),
+        node({ kind: 'div', label: 'Body', y: 120, h: 40, w: 800 }),
+      ],
+    }), opts)
+    expect(text).toContain('div "Body"  800×40 · gap 16')
+  })
+
+  it('does not print a gap that crosses a shallower block', () => {
+    const text = formatOutline(outline({
+      nodes: [
+        node({ kind: 'div', label: 'A', y: 0, h: 40 }),
+        node({ depth: 1, kind: 'p', label: 'inside', y: 10, h: 20 }),
+        node({ kind: 'div', label: 'B', y: 80, h: 40 }),
+        node({ depth: 1, kind: 'p', label: 'next', y: 90, h: 20 }),
+      ],
+    }), opts)
+    expect(text).toContain('div "B"  100×40 · gap 40')
+    expect(text).not.toMatch(/p "next".*gap/)
+  })
+
   it('prints a header, one block per page, and the reference path', () => {
     const text = formatOutline(outline({
       nodes: [

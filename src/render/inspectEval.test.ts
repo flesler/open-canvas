@@ -12,6 +12,29 @@ beforeAll(async () => {
   browser = await sharedBrowser()
 })
 
+describe('outline sections', () => {
+  it('lists full-width stacked divs that have no heading or id', async () => {
+    const page = await browser.newPage()
+    await page.setContent(`<body style="margin:0"><div id="root" style="width:800px">
+      <div>
+        <div style="height:80px">Header block</div>
+        <div style="height:120px;margin-top:16px">Body block</div>
+      </div>
+    </div></body>`)
+    const { nodes } = await page.evaluate(outlineEval, {
+      bounds: [0, 400],
+      pageTopPadPx: 0,
+      maxNodes: 50,
+      slackPx: 80,
+      smallTextPx: 8,
+    })
+    expect(nodes.map(n => n.label)).toEqual(['Header block', 'Body block'])
+    expect(nodes.map(n => n.h)).toEqual([80, 120])
+    expect(nodes[1].y - (nodes[0].y + nodes[0].h)).toBeGreaterThanOrEqual(15)
+    await page.close()
+  })
+})
+
 describe('outline named svg', () => {
   it('lists small svgs with aria-label and skips unnamed icons', async () => {
     const page = await browser.newPage()
