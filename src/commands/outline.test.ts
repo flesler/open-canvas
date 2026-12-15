@@ -323,4 +323,22 @@ export default function Bare() {
     }, { file: 'x.canvas.tsx', selectors: ['div'], ink: true })
     expect(ink).toContain('cap 28.0')
   })
+
+  it('prints a selector once and one line per match', () => {
+    const box = { page: 1, top: 24, left: 0, width: 100, height: 40, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const text = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [
+        { selector: 'body > div > *', label: 'div "A"', box },
+        { selector: 'body > div > *', label: 'div "B"', box: { ...box, top: 80, height: 50 } },
+      ],
+    }, { file: 'x.canvas.tsx', selectors: ['body > div > *'] })
+    expect(text).toContain('body > div > * · 2 matches')
+    expect(text).toContain('1  div "A"  top 24.0  h 40.0')
+    expect(text).toContain('2  div "B"  top 80.0  h 50.0')
+    expect(text.match(/body > div > \*/g)).toHaveLength(2)
+  })
 })

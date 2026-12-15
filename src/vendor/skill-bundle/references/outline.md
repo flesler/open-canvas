@@ -52,7 +52,7 @@ Match `section:nth-of-type(n)`, `#id`, or `.class` (repeatable; commas ok). `--p
 
 `outline --inspect <css>` is the deep pass: rich, in-place measurements for a few elements. Repeatable; commas ok. Same `--width`, `--theme`, `--state`, `--min-height`, and `--page` as `generate`. Cap ~20 matches; extra matches are counted, not printed.
 
-Per match: border box on the PDF page, offset from the parent's content box, padding and margin. **Text ink** (line box, cap top, x-height, baseline, descender), **SVG ink**, and **color** print when one element matches, or for every match with `--ink`. With 2+ matches, **pairs** print Δ between the **first** selector and each other match (top, cap-top, baseline, vertical center, bottom, left, right, horizontal center), using ink edges when available. Values are page px, rounded to 0.1.
+One match prints the border box, parent offset, padding, and margin, plus text ink, SVG ink, and color. Several matches print the selector once, then one line each (`n`, label, `top`, `h`). `--ink` adds font, text ink, SVG ink, and contrast under those lines. With 2+ matches, **pairs** print Δ between the **first** match and each other match (top, cap-top, baseline, vertical center, bottom, left, right, horizontal center), using ink edges when available. Values are page px, rounded to 0.1.
 
 ```bash
 open-canvas outline page.canvas.tsx --inspect h1 --inspect 'svg[aria-label=Logo]'

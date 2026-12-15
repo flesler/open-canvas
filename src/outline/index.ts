@@ -287,12 +287,13 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
 
 /** Inspect stdout: legend once, then each match and pairwise deltas (first vs the rest). */
 export function formatInspect(result: InspectResult, opts: FormatInspectOpts): string {
-  const showInk = opts.ink || result.matches.length <= 1
+  const several = result.matches.length > 1
+  const showInk = opts.ink || !several
   const lines = [
     `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
-    showInk
-      ? 'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)'
-      : 'Legend: page px from content top-left · box = border box · text and SVG ink omitted (one match, or --ink, prints them) · pairs = first selector vs each other match (B−A)',
+    several
+      ? 'Legend: one line per match · top and h are the border box in page px · --ink adds font, text ink, SVG ink, and contrast under the line · pairs = first match vs each other (B−A)'
+      : 'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)',
   ]
   const subset = [
     opts.page ? `--page ${opts.page}` : '',
@@ -301,16 +302,31 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
   if (subset.length) {
     lines.push(`Scope · ${subset.join(' · ')}`)
   }
-  lines.push('', 'Matches')
-  for (const m of result.matches) {
-    lines.push(
-      '',
-      `${m.selector} · ${m.label}${m.src ? ` · ${m.src}` : ''}`,
-      ...inspectBoxLines(m),
-      ...(showInk ? inspectTextLines(m) : []),
-      ...(showInk ? inspectSvgLines(m) : []),
-      ...(showInk && m.color ? [`  color ${m.color.fg} on ${m.color.bg} · ${inspectPx(m.color.ratio)}:1`] : []),
-    )
+  if (!several) {
+    lines.push('', 'Matches')
+    for (const m of result.matches) {
+      lines.push('', `${m.selector} · ${m.label}${m.src ? ` · ${m.src}` : ''}`, ...inspectInkLines(m))
+    }
+  } else {
+    let n = 0
+    let i = 0
+    while (i < result.matches.length) {
+      const sel = result.matches[i].selector
+      let j = i + 1
+      while (j < result.matches.length && result.matches[j].selector === sel) {
+        j += 1
+      }
+      const count = j - i
+      lines.push('', `${sel} · ${count} match${count === 1 ? '' : 'es'}`)
+      for (; i < j; i++) {
+        n += 1
+        const m = result.matches[i]
+        lines.push(`  ${n}  ${m.label}${m.src ? ` · ${m.src}` : ''}  top ${inspectPx(m.box.top)}  h ${inspectPx(m.box.height)}`)
+        if (showInk) {
+          lines.push(...inspectInkLines(m))
+        }
+      }
+    }
   }
   if (result.omitted) {
     lines.push('', `… ${result.omitted} more match${result.omitted === 1 ? '' : 'es'} not shown (cap 20)`)
@@ -477,6 +493,15 @@ function unevenHint(m: CanvasOutline, max: number, min: number): string {
 
 function inspectPx(n: number): string {
   return (Math.round(n * 10) / 10).toFixed(1)
+}
+
+function inspectInkLines(m: InspectMatch): string[] {
+  return [
+    ...inspectBoxLines(m),
+    ...inspectTextLines(m),
+    ...inspectSvgLines(m),
+    ...(m.color ? [`  color ${m.color.fg} on ${m.color.bg} · ${inspectPx(m.color.ratio)}:1`] : []),
+  ]
 }
 
 function inspectBoxLines(m: InspectMatch): string[] {
