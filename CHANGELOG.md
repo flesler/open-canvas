@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. Dates are d
 ## [Unreleased]
 
 ##### Changed
+- `outline --inspect` legend mentions pairs only when that section is printed.
 - `outline --inspect` prints a source location only when `data-oc-src` is on that element. A stamp on an ancestor named every match as the component root.
 - `outline --inspect` prints font, text ink, SVG ink, and contrast for a single match. Several matches stay box-only unless `--ink`.
 - `outline --inspect` prints a repeated selector once, then one line per match (`top`, `h`), instead of a header and a box block for every element.

@@ -290,11 +290,12 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
   const several = result.matches.length > 1
   const showInk = opts.ink || !several
   const gaps = neighborGaps(result.matches)
+  const siblingRun = Boolean(gaps && result.matches.every(m => m.selector === result.matches[0].selector))
   const lines = [
     `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
     several
       ? gaps
-        ? 'Legend: one line per match · top and h are the border box · gap = space before this match (its top − previous bottom, or its left − previous right) · even = every gap is equal · pairs omitted for one sibling column or row of the same selector · --ink adds text ink under the line'
+        ? `Legend: one line per match · top and h are the border box · gap = space before this match (its top − previous bottom, or its left − previous right) · even = every gap is equal${siblingRun ? '' : ' · pairs = first match vs each other (B−A), not the neighbor gap'} · --ink adds text ink under the line`
         : 'Legend: one line per match · top and h are the border box in page px · --ink adds font, text ink, SVG ink, and contrast under the line · pairs = first match vs each other (B−A), not the gap between neighbors'
       : 'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)',
   ]
@@ -339,7 +340,6 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
   if (result.omitted) {
     lines.push('', `… ${result.omitted} more match${result.omitted === 1 ? '' : 'es'} not shown (cap 20)`)
   }
-  const siblingRun = gaps && result.matches.every(m => m.selector === result.matches[0].selector)
   if (result.pairs.length && !siblingRun) {
     lines.push('', 'Pairs · first match vs each other (not the gap between neighbors)')
     lines.push(...result.pairs.map(inspectPairLine))

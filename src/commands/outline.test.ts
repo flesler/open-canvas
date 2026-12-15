@@ -383,6 +383,7 @@ export default function Bare() {
     expect(text).toContain('2  div "120"  top 120.0  h 40.0  gap 16.0')
     expect(text).toContain('gaps down: 16.0 · 16.0 · even')
     expect(text).not.toContain('Pairs')
+    expect(text).not.toMatch(/pairs/i)
   })
 
   it('keeps pairs when matches are not one sibling column or row', () => {
