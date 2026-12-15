@@ -362,7 +362,8 @@ export default function Bare() {
     expect(text).toContain('body > div > * · 2 matches')
     expect(text).toContain('1  div "A"  top 24.0  h 40.0')
     expect(text).toContain('2  div "B"  top 80.0  h 50.0')
-    expect(text.match(/body > div > \*/g)).toHaveLength(2)
+    expect(text.match(/body > div > \*/g)).toHaveLength(1)
+    expect(text).not.toContain('Scope')
   })
 
   it('prints neighbor gaps for one sibling column and skips pairs', () => {
@@ -400,5 +401,68 @@ export default function Bare() {
     }, { file: 'x.canvas.tsx', selectors: ['h1'] })
     expect(text).toContain('Pairs · first match vs each other')
     expect(text).not.toContain('gaps down')
+  })
+
+  it('treats a 0.5px gap spread as even and skips the verdict for one gap', () => {
+    const box = { page: 1, top: 0, left: 0, width: 200, height: 40, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const match = (selector: string, parent: number, top: number, height: number) => ({
+      selector,
+      label: `${selector} "${top}"`,
+      parent,
+      box: { ...box, top, height },
+    })
+    const even = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [match('div', 1, 0, 40), match('div', 1, 63.9, 40), match('div', 1, 128, 40)],
+    }, { file: 'x.canvas.tsx', selectors: ['div'] })
+    expect(even).toContain('gaps down: 23.9 · 24.1 · even')
+    const one = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [match('div', 1, 0, 40), match('div', 1, 50, 40)],
+    }, { file: 'x.canvas.tsx', selectors: ['div'] })
+    expect(one).toContain('gaps down: 10.0')
+    expect(one).not.toContain('even')
+    const uneven = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [],
+      matches: [match('div', 1, 0, 40), match('div', 1, 64.6, 40), match('div', 1, 128, 40)],
+    }, { file: 'x.canvas.tsx', selectors: ['div'] })
+    expect(uneven).toContain('not even')
+  })
+
+  it('prints neighbor gaps for each selector and skips pairs', () => {
+    const box = { page: 1, top: 0, left: 0, width: 100, height: 20, parentDx: 0, parentDy: 0, padding: '0px', margin: '0px' }
+    const match = (selector: string, parent: number, top: number) => ({
+      selector,
+      label: `${selector} "${top}"`,
+      parent,
+      box: { ...box, top },
+    })
+    const text = formatInspect({
+      widthPx: 960,
+      contentLeft: 0,
+      omitted: 0,
+      pairs: [
+        { a: 'section "0"', b: 'section "40"', top: 40, vCenter: 0, bottom: 0, left: 0, right: 0, hCenter: 0 },
+        { a: 'section "0"', b: 'card "200"', top: 200, vCenter: 0, bottom: 0, left: 0, right: 0, hCenter: 0 },
+      ],
+      matches: [
+        match('section', 1, 0),
+        match('section', 1, 44),
+        match('card', 2, 200),
+        match('card', 2, 230),
+      ],
+    }, { file: 'x.canvas.tsx', selectors: ['section', 'card'] })
+    expect(text).toContain('gaps down: 24.0')
+    expect(text).toContain('gaps down: 10.0')
+    expect(text).not.toContain('Pairs')
   })
 })

@@ -5,7 +5,7 @@ import type { IndexHtmlTransformContext, Plugin, TransformResult, UserConfig } f
 import { describe, expect, it } from 'vitest'
 import { matchTestCases, runTestCases } from '../test/utils.test.js'
 import { canvasStateSeedPreamble } from '../canvas/stateSidecar.js'
-import { buildExportViteConfig, forTests, type ExportViteBuildInput } from './viteConfig.js'
+import { allocateViteBuild, buildExportViteConfig, cleanupViteBuildDir, forTests, type ExportViteBuildInput } from './viteConfig.js'
 
 const {
   canvasStateSeedPlugin,
@@ -268,6 +268,22 @@ describe('buildExportViteConfig', () => {
     const outDir = path.join(os.tmpdir(), 'oc-vite-build-out')
     const config = buildExportViteConfig(defaultInput({ outDir }))
     expect(config.build?.outDir).toBe(path.join(outDir, '_build', 'showcase'))
+  })
+
+  it('gives parallel runs separate staging dirs and cleans only its own', () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-vite-run-'))
+    const canvas = path.join(outDir, 'demo.canvas.tsx')
+    const a = allocateViteBuild(outDir, canvas)
+    const b = allocateViteBuild(outDir, canvas)
+    expect(a.buildDir).not.toBe(b.buildDir)
+    fs.mkdirSync(a.buildDir, { recursive: true })
+    fs.mkdirSync(b.buildDir, { recursive: true })
+    fs.writeFileSync(path.join(a.buildDir, 'index.html'), 'a')
+    fs.writeFileSync(path.join(b.buildDir, 'index.html'), 'b')
+    cleanupViteBuildDir(a.buildDir)
+    expect(fs.readFileSync(path.join(b.buildDir, 'index.html'), 'utf8')).toBe('b')
+    cleanupViteBuildDir(b.buildDir)
+    expect(fs.existsSync(path.join(outDir, '_build'))).toBe(false)
   })
 
   it('aliases the user canvas module', () => {

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Fixed
+- `outline --inspect` treats neighbor gaps within 0.5px as even. A uniform CSS gap was printing `23.9` beside `24.0` and `not even`.
+- `outline --inspect` measures neighbor gaps per selector. Several selectors no longer replace those gaps with pairs against the first match.
+- Parallel `outline` and `generate` runs on one canvas each get their own `out/_build/<stem>/<id>` directory, so one run cannot delete the other's `index.html`.
+
+##### Changed
+- `outline --inspect` drops the `Scope` line when it would only repeat the selector, shortens the legend, and omits `even` when there is a single gap.
+
 ## [3.15.0]
 #### 2026-12-15
 

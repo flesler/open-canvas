@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import { exportCssPurgeEnabled, purgeExportHtmlStyles } from '../export/cssPurge.js'
-import { buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
+import { allocateViteBuild, buildExportViteConfig, cleanupViteBuildDir } from '../export/viteConfig.js'
 import { DEFAULT_FORMATS, DEFAULT_OUTPUT_FORMATS, exportBrandSchema, exportThemeSchema, normalizeFormatInput, OutputFormat, outputFormatListSchema } from '../export/enums.js'
 import { resolveRenderOptions } from '../render/options.js'
 import { countPages, isNarrowed, render } from '../render/index.js'
@@ -119,7 +119,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
     minHeight: opts.minHeight,
     renderOptions: opts.renderOptions,
   })
-  const buildDir = viteBuildDir(outDir, canvasPath)
+  const { buildDir, buildId } = allocateViteBuild(outDir, canvasPath)
   const renderCtx = { outDir, buildDir, stem, options, ...narrowing }
   // One page under the default name would overwrite the full export with that page.
   let stems = [narrowing.page && !opts.name ? `${stem}-p${narrowing.page}` : stem]
@@ -154,6 +154,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
             canvasState: canvasStateForBuild,
             basePath: process.env.BASE_PATH,
             chartProbe: wantsMd,
+            buildId,
           }),
           logLevel: debug ? 'info' : 'silent',
         })

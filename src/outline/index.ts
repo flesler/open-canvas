@@ -3,7 +3,7 @@ import path from 'node:path'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import type { OutlineInput, OutlineViewKey } from '../commands/outline.js'
-import { buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
+import { allocateViteBuild, buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
 import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, Narrowing, OutlineNode, StagedOutline } from '../render/index.js'
@@ -56,7 +56,7 @@ export async function runInspect(opts: RunInspectInput): Promise<InspectRun> {
   })
   const minHeight = options.page.minHeight
   fs.mkdirSync(outDir, { recursive: true })
-  const buildDir = viteBuildDir(outDir, canvasPath)
+  const { buildDir, buildId } = allocateViteBuild(outDir, canvasPath)
   const stagedHtml = path.join(buildDir, 'index.html')
   const formatOpts: FormatInspectOpts = {
     file: path.basename(canvasPath),
@@ -78,6 +78,7 @@ export async function runInspect(opts: RunInspectInput): Promise<InspectRun> {
         basePath: process.env.BASE_PATH,
         reactDev: outlineReactDev(),
         chartProbe: true,
+        buildId,
       }),
       logLevel: debug ? 'info' : 'silent',
     })
@@ -119,7 +120,8 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
   })
   const minHeight = options.page.minHeight
   fs.mkdirSync(outDir, { recursive: true })
-  const buildDir = viteBuildDir(outDir, canvasPath)
+  const cacheDir = viteBuildDir(outDir, canvasPath)
+  const { buildDir, buildId } = allocateViteBuild(outDir, canvasPath)
   const stagedHtml = path.join(buildDir, 'index.html')
   const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
   const formatOpts = {
@@ -135,7 +137,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
     canvasState,
     process.env.BASE_PATH,
   )
-  const hit = cachedOutlineRun(buildDir, fp)
+  const hit = cachedOutlineRun(cacheDir, fp)
   if (hit) {
     return {
       measure: hit.measure,
@@ -163,6 +165,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
         onDataImports: (sizes) => {
           dataImports = sizes
         },
+        buildId,
       }),
       logLevel: debug ? 'info' : 'silent',
     })
@@ -182,7 +185,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
       withText: opts.text,
     })
     const htmlBytes = fs.statSync(stagedHtml).size
-    rememberOutlineRun(buildDir, { fp, measure, dataImports, htmlBytes })
+    rememberOutlineRun(cacheDir, { fp, measure, dataImports, htmlBytes })
     return {
       measure,
       format: formatOpts,
@@ -289,22 +292,16 @@ export function formatOutline(m: CanvasOutline, opts: FormatOpts): string {
 export function formatInspect(result: InspectResult, opts: FormatInspectOpts): string {
   const several = result.matches.length > 1
   const showInk = opts.ink || !several
-  const gaps = neighborGaps(result.matches)
-  const siblingRun = Boolean(gaps && result.matches.every(m => m.selector === result.matches[0].selector))
+  const groups = selectorGroups(result.matches)
+  const measured = groups.map(g => ({ ...g, gaps: neighborGaps(g.matches) }))
+  const hasGaps = measured.some(g => g.gaps)
+  const showPairs = result.pairs.length > 0 && measured.every(g => g.matches.length < 2 || !g.gaps)
   const lines = [
     `${opts.file} · inspect · print layout ${result.widthPx}px wide`,
-    several
-      ? gaps
-        ? `Legend: one line per match · top and h are the border box · gap = space before this match (its top − previous bottom, or its left − previous right) · even = every gap is equal${siblingRun ? '' : ' · pairs = first match vs each other (B−A), not the neighbor gap'} · --ink adds text ink under the line`
-        : 'Legend: one line per match · top and h are the border box in page px · --ink adds font, text ink, SVG ink, and contrast under the line · pairs = first match vs each other (B−A), not the gap between neighbors'
-      : 'Legend: page px from content top-left · box = border box · ink = painted text lines or SVG shapes · pairs = first selector vs each other match (B−A)',
+    inspectLegend(several, hasGaps, showPairs),
   ]
-  const subset = [
-    opts.page ? `--page ${opts.page}` : '',
-    opts.selectors?.length ? `--inspect ${opts.selectors.join(' · ')}` : '',
-  ].filter(Boolean)
-  if (subset.length) {
-    lines.push(`Scope · ${subset.join(' · ')}`)
+  if (opts.page) {
+    lines.push(`Scope · --page ${opts.page}`)
   }
   if (!several) {
     lines.push('', 'Matches')
@@ -313,34 +310,25 @@ export function formatInspect(result: InspectResult, opts: FormatInspectOpts): s
     }
   } else {
     let n = 0
-    let i = 0
-    while (i < result.matches.length) {
-      const sel = result.matches[i].selector
-      let j = i + 1
-      while (j < result.matches.length && result.matches[j].selector === sel) {
-        j += 1
-      }
-      const count = j - i
-      lines.push('', `${sel} · ${count} match${count === 1 ? '' : 'es'}`)
-      for (; i < j; i++) {
+    for (const group of measured) {
+      lines.push('', `${group.selector} · ${group.matches.length} match${group.matches.length === 1 ? '' : 'es'}`)
+      group.matches.forEach((m, i) => {
         n += 1
-        const m = result.matches[i]
-        const gap = gaps && n > 1 ? gaps.values[n - 2] : undefined
+        const gap = group.gaps && i > 0 ? group.gaps.values[i - 1] : undefined
         lines.push(`  ${n}  ${m.label}${m.src ? ` · ${m.src}` : ''}  top ${inspectPx(m.box.top)}  h ${inspectPx(m.box.height)}${gap !== undefined ? `  gap ${inspectPx(gap)}` : ''}`)
         if (showInk) {
           lines.push(...inspectInkLines(m))
         }
+      })
+      if (group.gaps) {
+        lines.push(gapsLine(group.gaps))
       }
-    }
-    if (gaps) {
-      const way = gaps.axis === 'y' ? 'down' : 'across'
-      lines.push(`gaps ${way}: ${gaps.values.map(inspectPx).join(' · ')} · ${gaps.even ? 'even' : 'not even'}`)
     }
   }
   if (result.omitted) {
     lines.push('', `… ${result.omitted} more match${result.omitted === 1 ? '' : 'es'} not shown (cap 20)`)
   }
-  if (result.pairs.length && !siblingRun) {
+  if (showPairs) {
     lines.push('', 'Pairs · first match vs each other (not the gap between neighbors)')
     lines.push(...result.pairs.map(inspectPairLine))
   }
@@ -525,7 +513,44 @@ function unevenHint(m: CanvasOutline, max: number, min: number): string {
 
 type NeighborGaps = { axis: 'x' | 'y'; values: number[]; even: boolean }
 
-/** Gaps between neighbors when every match shares a parent and stacks in one column or one row. */
+/** Spread at or under this still counts as one gap. Subpixel layout lands on 23.9 beside 24.0. */
+const GAP_EVEN_SPREAD_PX = 0.5
+
+function selectorGroups(matches: InspectMatch[]): Array<{ selector: string; matches: InspectMatch[] }> {
+  const groups: Array<{ selector: string; matches: InspectMatch[] }> = []
+  for (const m of matches) {
+    const last = groups[groups.length - 1]
+    if (last && last.selector === m.selector) {
+      last.matches.push(m)
+    } else {
+      groups.push({ selector: m.selector, matches: [m] })
+    }
+  }
+  return groups
+}
+
+function inspectLegend(several: boolean, hasGaps: boolean, showPairs: boolean): string {
+  if (!several) {
+    return 'Legend: box is the border box in page px · ink is painted text or SVG'
+  }
+  const parts = ['Legend: top and h are the border box']
+  if (hasGaps) {
+    parts.push('gap is the space before that match')
+  }
+  if (showPairs) {
+    parts.push('pairs = first match vs each later match, not a neighbor gap')
+  }
+  parts.push('--ink adds text and SVG ink')
+  return parts.join(' · ')
+}
+
+function gapsLine(gaps: NeighborGaps): string {
+  const way = gaps.axis === 'y' ? 'down' : 'across'
+  const verdict = gaps.values.length < 2 ? '' : ` · ${gaps.even ? 'even' : 'not even'}`
+  return `gaps ${way}: ${gaps.values.map(inspectPx).join(' · ')}${verdict}`
+}
+
+/** Gaps between neighbors when these matches share a parent and stack in one column or one row. */
 function neighborGaps(matches: InspectMatch[]): NeighborGaps | undefined {
   if (matches.length < 2 || matches.some(m => m.parent === undefined) || matches.some(m => m.parent !== matches[0].parent)) {
     return undefined
@@ -556,7 +581,8 @@ function neighborGaps(matches: InspectMatch[]): NeighborGaps | undefined {
     const gap = column ? m.box.top - (prev.top + prev.height) : m.box.left - (prev.left + prev.width)
     return Math.round(gap * 10) / 10
   })
-  return { axis: column ? 'y' : 'x', values, even: values.every(v => v === values[0]) }
+  const even = Math.max(...values) - Math.min(...values) <= GAP_EVEN_SPREAD_PX
+  return { axis: column ? 'y' : 'x', values, even }
 }
 
 function inspectPx(n: number): string {

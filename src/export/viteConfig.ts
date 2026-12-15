@@ -26,26 +26,44 @@ export type ExportViteBuildInput = {
   /** Wraps `cursor/canvas` charts so they record their data props (outline only). */
   chartProbe?: boolean;
   /** Receives the bundled size of each data file the canvas imports (outline only). */
-  onDataImports?: (sizes: DataImportSize[]) => void
+  onDataImports?: (sizes: DataImportSize[]) => void;
+  /** Isolates this run under `out/_build/<stem>/<buildId>` so a parallel command cannot delete its html. */
+  buildId?: string
 }
 
 export type DataImportSize = { file: string; bytes: number }
 
 /** Per-canvas staging dir, so canvases sharing an `out/` can build at the same time. */
-export function viteBuildDir(outDir: string, canvasPath: string): string {
-  return path.join(outDir, '_build', canvasStem(canvasPath))
+export function viteBuildDir(outDir: string, canvasPath: string, buildId?: string): string {
+  const stem = path.join(outDir, '_build', canvasStem(canvasPath))
+  return buildId ? path.join(stem, buildId) : stem
 }
 
-/** Remove the per-canvas staging tree after check or generate; drop `out/_build` when empty. */
+/** A private staging dir for this run. Parallel commands on one canvas must not share `index.html`. */
+export function allocateViteBuild(outDir: string, canvasPath: string): { buildDir: string; buildId: string } {
+  const buildId = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+  return { buildId, buildDir: viteBuildDir(outDir, canvasPath, buildId) }
+}
+
+/** Remove this run's staging tree; drop empty `out/_build/<stem>` and `out/_build`. */
 export function cleanupViteBuildDir(buildDir: string): void {
   fs.rmSync(buildDir, { recursive: true, force: true })
-  const parent = path.dirname(buildDir)
-  if (path.basename(parent) === '_build') {
-    try {
-      fs.rmdirSync(parent)
-    } catch {
-      // Other canvases may still be building under `out/_build/<stem>`.
+  let dir = path.dirname(buildDir)
+  for (let i = 0; i < 2; i++) {
+    const base = path.basename(dir)
+    const inBuild = base === '_build' || path.basename(path.dirname(dir)) === '_build'
+    if (!inBuild) {
+      return
     }
+    try {
+      fs.rmdirSync(dir)
+    } catch {
+      return
+    }
+    if (base === '_build') {
+      return
+    }
+    dir = path.dirname(dir)
   }
 }
 
@@ -53,7 +71,7 @@ export function cleanupViteBuildDir(buildDir: string): void {
 export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
   const shellDir = pathInPkg('src', 'shell')
   const absCanvas = path.resolve(input.canvasPath)
-  const buildDir = viteBuildDir(input.outDir, absCanvas)
+  const buildDir = viteBuildDir(input.outDir, absCanvas, input.buildId)
   const canvasResolve = viteResolveForCanvas(absCanvas)
   const stagedHtml = path.join(buildDir, 'index.html')
   const canvasAlias = canvasResolve.alias as Record<string, string>
