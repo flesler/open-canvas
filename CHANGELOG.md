@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.16.0]
+#### 2026-12-16
+
+##### Added
+- `generate -f ascii` writes a `.ascii` picture of the page: copied words plus a luminance ramp for everything else, sized with `--width` (8px per column). For agents without vision; color and font size are not reliable in the ramp.
+- Example `ascii.canvas.tsx` and agent skill reference for ASCII export.
+
 ## [3.15.2]
 #### 2026-12-15
 
