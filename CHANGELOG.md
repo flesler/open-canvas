@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+## [3.16.1]
+#### 2026-12-16
+
+##### Fixed
+- ASCII export places each label glyph in its own column band so distant words are not merged or dropped.
+
+##### Changed
+- Agent skill documents ASCII glyph placement limits.
+
 ## [3.16.0]
 #### 2026-12-16
 
