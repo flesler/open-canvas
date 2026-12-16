@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
 import { forTests } from './ascii.js'
 
-const { imageBufferToWovenAscii } = forTests
+const { imageBufferToWovenAscii, placeGlyphs } = forTests
 
 async function solid(w: number, h: number, r: number, g: number, b: number): Promise<Buffer> {
   return sharp({
@@ -17,10 +17,47 @@ describe('imageBufferToWovenAscii', () => {
     const black = await imageBufferToWovenAscii(await solid(20, 20, 0, 0, 0), [], 20, 20, { width: 10 })
     const white = await imageBufferToWovenAscii(await solid(20, 20, 255, 255, 255), [], 20, 20, { width: 10 })
     const paper = await imageBufferToWovenAscii(await solid(20, 20, 250, 250, 250), [], 20, 20, { width: 10 })
-    expect(black).toMatch(/@/)
-    expect(white).toMatch(/\n +\n/)
-    expect(paper).toMatch(/\n +\n/)
+    const bodyLines = (s: string) => s.split('\n').slice(1).filter(l => l.length > 0)
+    expect(bodyLines(black).some(l => l.includes('@'))).toBe(true)
+    expect(bodyLines(white).every(l => /^ *$/.test(l))).toBe(true)
+    expect(bodyLines(paper).every(l => /^ *$/.test(l))).toBe(true)
     expect(black).not.toEqual(white)
+  })
+
+  it('keeps distant labels on the same row separate by x position', () => {
+    const cols = 80
+    const rows = 4
+    const viewW = 800
+    const viewH = 100
+    const glyphs = [
+      { ch: 'A', x: 40, y: 10, w: 10, h: 16 },
+      { ch: 'B', x: 52, y: 10, w: 8, h: 16 },
+      { ch: 'C', x: 420, y: 10, w: 10, h: 16 },
+      { ch: 'D', x: 432, y: 10, w: 10, h: 16 },
+    ]
+    const grid = placeGlyphs(glyphs, cols, rows, viewW, viewH)
+    const line = grid[0]!.map(c => (c === null ? '.' : c)).join('')
+    expect(line.indexOf('B')).toBeLessThan(line.indexOf('C'))
+    expect(line.indexOf('C')).toBeGreaterThan(line.indexOf('A') + 2)
+    expect(line.slice(line.indexOf('B') + 1, line.indexOf('C'))).not.toMatch(/[A-Za-z]/)
+  })
+
+  it('does not stop placing glyphs after the row fills from the left', () => {
+    const cols = 40
+    const rows = 2
+    const grid = placeGlyphs(
+      [
+        { ch: 'X', x: 0, y: 0, w: 6, h: 12 },
+        ...'left'.split('').map((ch, i) => ({ ch, x: 10 + i * 6, y: 0, w: 6, h: 12 })),
+        { ch: 'Z', x: 300, y: 0, w: 6, h: 12 },
+      ],
+      cols,
+      rows,
+      320,
+      40,
+    )
+    const line = grid[0]!.join('') ?? ''
+    expect(line.includes('Z')).toBe(true)
   })
 
   it('places glyphs into the grid', async () => {

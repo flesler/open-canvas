@@ -19,7 +19,7 @@ Types: [typing](references/typing.md) when authoring props. Beyond the SDK, impo
 4. For where a problem sits, `outline` (not a measurement script). `--inspect <css>` for alignment.
 5. `check` and exports use the default state only. Rerun step 2 per tab or select: `--state key=value`.
 6. Multi-page: [pdf](references/pdf.md). Follow the `PAGES` hint, then `generate` with the same flags. Pass only the formats you need.
-7. Open a PNG once `fix` prints `OK` and again only after a layout change. `generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes one file per page; a full-height PNG is downscaled when read. `--selector '<css>' -n slice` crops one region. Without vision, `check` and `outline` for content; `-f ascii` for layout and darkness, not for color or type size. [ascii](references/ascii.md)
+7. Open a PNG once `fix` prints `OK` and again only after a layout change. `generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes one file per page; a full-height PNG is downscaled when read. `--selector '<css>' -n slice` crops one region. Without vision: `outline --text` or `-f md` for exact words and data; `-f ascii` for layout and darkness (pair both — ASCII is not a transcript). With vision, ASCII is still useful for quick structure diffs; use PNG for color, contrast, and final polish. [ascii](references/ascii.md)
 
 Rebuild scripted `./data/*`, then rerun from step 2. What outline leaves out: [outline](references/outline.md).
 

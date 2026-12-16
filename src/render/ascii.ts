@@ -20,7 +20,7 @@ export async function writeWovenAscii(
   fs.writeFileSync(outPath, text, 'utf8')
 }
 
-export const forTests = { imageBufferToWovenAscii }
+export const forTests = { imageBufferToWovenAscii, placeGlyphs }
 
 type AsciiGlyph = {
   ch: string;
@@ -133,7 +133,7 @@ async function imageBufferToWovenAscii(
         + luminance(data[bot]!, data[bot + 1]!, data[bot + 2]!)) / 2
       line += rampChar(luma)
     }
-    lines.push(line)
+    lines.push(line.replace(/ +$/, ''))
   }
   return `# "${GRAY_RAMP}" dark → light\n${lines.join('\n')}\n`
 }
@@ -163,27 +163,16 @@ function placeGlyphs(
   }
   for (const [row, list] of byRow) {
     list.sort((a, b) => a.x - b.x)
-    let col = Math.min(
-      cols - 1,
-      Math.max(0, Math.floor((list[0]!.x / viewW) * cols)),
-    )
-    let prev: AsciiGlyph | null = null
     for (const g of list) {
-      // Abutting glyphs are one DOM run. A wider-than-column letter must not
-      // open a hole before the next character; only a real gap jumps ahead.
-      const split = prev !== null && g.x > prev.x + prev.w + 1
-      if (split) {
-        col = Math.max(col, Math.floor((g.x / viewW) * cols))
-      }
-      while (col < cols && grid[row]![col] !== null) {
+      const col0 = Math.min(cols - 1, Math.max(0, Math.floor((g.x / viewW) * cols)))
+      const col1 = Math.min(cols - 1, Math.max(col0, Math.ceil(((g.x + g.w) / viewW) * cols) - 1))
+      let col = col0
+      while (col <= col1 && grid[row]![col] !== null) {
         col++
       }
-      if (col >= cols) {
-        break
+      if (col < cols && col <= col1) {
+        grid[row]![col] = g.ch
       }
-      grid[row]![col] = g.ch
-      col++
-      prev = g
     }
     // Only the row that holds the characters is cleared. A tall glyph keeps its
     // other rows as ramp, so a huge word is a tall dark block, not a bigger font.
