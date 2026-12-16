@@ -6,6 +6,7 @@ import { pathInPkg } from '../util/paths.js'
 import { withChromiumPage } from './chromiumSession.js'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
+import { writeWovenAscii } from './ascii.js'
 import { markdownEval, renderMarkdown } from './markdown.js'
 import { CHART_PROBE, contrastEval, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
@@ -40,7 +41,8 @@ export type RenderFormats = {
   jpg?: boolean;
   html?: boolean;
   /** Agent markdown from the rendered DOM plus chart probe data. */
-  md?: boolean
+  md?: boolean;
+  ascii?: boolean
 }
 
 export type { CanvasOutline, ChartData, ContrastHit, MinFont, OutlineNode, SeriesStats, TextChecks, TextLine, LinkInfo } from './outlineEval.js'
@@ -161,7 +163,7 @@ export async function render(
   ctx: RenderContext,
   formats: RenderFormats,
 ): Promise<ConsoleEntry[]> {
-  if (!formats.png && !formats.pdf && !formats.jpg && !formats.html && !formats.md) {
+  if (!formats.png && !formats.pdf && !formats.jpg && !formats.html && !formats.md && !formats.ascii) {
     return []
   }
   const html = htmlPath(ctx)
@@ -174,7 +176,7 @@ export async function render(
     const watch = watchPage(page)
     await loadCanvas(page, html, watch)
     await narrow(page, ctx, watch)
-    if (formats.png || formats.jpg) {
+    if (formats.png || formats.jpg || formats.ascii) {
       await fitViewportToContent(
         page,
         ctx.options.page.viewport.width,
@@ -189,11 +191,12 @@ export async function render(
       const out = path.join(ctx.outDir, `${ctx.stem}.html`)
       fs.writeFileSync(out, await page.content(), 'utf8')
     }
-    if (formats.png) {
-      await page.screenshot({
-        ...shot,
-        path: path.join(ctx.outDir, `${ctx.stem}.png`),
-      })
+    let raster: Buffer | undefined
+    if (formats.png || formats.ascii) {
+      raster = await page.screenshot({ ...shot, type: 'png' })
+      if (formats.png) {
+        fs.writeFileSync(path.join(ctx.outDir, `${ctx.stem}.png`), raster)
+      }
     }
     if (formats.jpg) {
       await page.screenshot({
@@ -202,6 +205,17 @@ export async function render(
         type: 'jpeg',
         quality: ctx.options.screenshot.quality ?? 90,
       })
+    }
+    if (formats.ascii) {
+      if (raster === undefined) {
+        raster = await page.screenshot({ ...shot, type: 'png' })
+      }
+      await writeWovenAscii(
+        page,
+        raster,
+        path.join(ctx.outDir, `${ctx.stem}.ascii`),
+        ctx.options.page.viewport.width,
+      )
     }
     if (formats.pdf) {
       await writePdf(page, ctx, path.join(ctx.outDir, `${ctx.stem}.pdf`))

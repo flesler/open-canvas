@@ -78,6 +78,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "recharts": "^3.10.1",
+    "sharp": "^0.33.5",
     "trpc-cli": "^0.17.1",
     "ts-morph": "^28.0.0",
     "typescript": "^5.9.3",

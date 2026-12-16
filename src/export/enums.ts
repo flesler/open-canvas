@@ -18,6 +18,8 @@ export enum OutputFormat {
   Cursor = 'cursor',
   /** Markdown of the page. */
   Md = 'md',
+  /** Raster snapshot as colored ASCII (ANSI half-blocks). */
+  Ascii = 'ascii',
 }
 
 const exportThemeValues = [ExportTheme.Light, ExportTheme.Dark] as const
@@ -29,6 +31,7 @@ const outputFormatValues = [
   OutputFormat.Jpg,
   OutputFormat.Cursor,
   OutputFormat.Md,
+  OutputFormat.Ascii,
 ] as const
 
 export const exportThemeSchema = z.enum(exportThemeValues).default(ExportTheme.Light)

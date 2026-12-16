@@ -19,7 +19,7 @@ Types: [typing](references/typing.md) when authoring props. Beyond the SDK, impo
 4. For where a problem sits, `outline` (not a measurement script). `--inspect <css>` for alignment.
 5. `check` and exports use the default state only. Rerun step 2 per tab or select: `--state key=value`.
 6. Multi-page: [pdf](references/pdf.md). Follow the `PAGES` hint, then `generate` with the same flags. Pass only the formats you need.
-7. Open a PNG once `fix` prints `OK` and again only after a layout change. `generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes one file per page; a full-height PNG is downscaled when read. `--selector '<css>' -n slice` crops one region. Without vision, stop at `check` and `outline`.
+7. Open a PNG once `fix` prints `OK` and again only after a layout change. `generate x.canvas.tsx -f png --page all -o /tmp/oc -n p` writes one file per page; a full-height PNG is downscaled when read. `--selector '<css>' -n slice` crops one region. Without vision, `check` and `outline` for content; `-f ascii` for layout and darkness, not for color or type size. [ascii](references/ascii.md)
 
 Rebuild scripted `./data/*`, then rerun from step 2. What outline leaves out: [outline](references/outline.md).
 
@@ -50,4 +50,4 @@ This skill replaces `$VENDOR/canvas/SKILL.md`; its file-path, import and single-
 
 Flags, defaults, and formats: `open-canvas <command> --help`.
 
-PDF breaks and print-only UI: [pdf](references/pdf.md). Markdown of the page: [md](references/md.md). `--formats cursor` inlines `./data/*` and stubs type-only imports as `any`; `--inline-state` embeds `.canvas.data.json`. `jpg` and `pdf` do not need `html` in `--formats`. A 2× PNG is `--render-options '{"page":{"deviceScaleFactor":2}}'`.
+PDF breaks and print-only UI: [pdf](references/pdf.md). Markdown of the page: [md](references/md.md). Picture of the page as text: [ascii](references/ascii.md). `--formats cursor` inlines `./data/*` and stubs type-only imports as `any`; `--inline-state` embeds `.canvas.data.json`. `jpg` and `pdf` do not need `html` in `--formats`. A 2× PNG is `--render-options '{"page":{"deviceScaleFactor":2}}'`.

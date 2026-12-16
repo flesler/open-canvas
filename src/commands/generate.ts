@@ -47,7 +47,7 @@ const generateInput = sharedCliExportOptionsSchema.extend({
     .optional()
     .describe('only PDF page n (1-based, same breaks as the PDF), or all for one <name>-p<n> file per page; --selector then applies within it'),
   name: z.string().optional().describe('output basename without extension').meta({ alias: 'n' }),
-  formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor,md (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
+  formats: z.preprocess(normalizeFormatInput, outputFormatListSchema.optional()).describe(`comma-separated: html,png,pdf,jpg,cursor,md,ascii (default ${DEFAULT_FORMATS})`).meta({ alias: 'f' }),
   inlineState: z.boolean().default(false).describe('with --formats cursor: inline .canvas.data.json and seed localStorage'),
   quiet: z.boolean().default(false).describe('no stdout on success').meta({ alias: 'q' }),
   check: z.boolean().default(false).describe('run check --fast (typecheck + LINT) before export; type errors stop it, LINT goes to stderr'),
@@ -94,11 +94,11 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   const { theme, brand } = opts
   const formats = opts.formats ?? [...DEFAULT_OUTPUT_FORMATS]
   const needsHtml = formats.some(
-    f => f === OutputFormat.Html || f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg || f === OutputFormat.Md,
+    f => f === OutputFormat.Html || f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg || f === OutputFormat.Md || f === OutputFormat.Ascii,
   )
   const wantsMd = formats.includes(OutputFormat.Md)
   const needsRender = formats.some(
-    f => f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg,
+    f => f === OutputFormat.Png || f === OutputFormat.Pdf || f === OutputFormat.Jpg || f === OutputFormat.Ascii,
   )
   const allPages = opts.page === 'all'
   const narrowing = {
@@ -129,7 +129,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
   }
 
   if (formats.includes(OutputFormat.Cursor)) {
-    const cursorPath = path.join(outDir, `${stem}.canvas.tsx`)
+    const cursorPath = path.join(outDir, `${stem}.${FORMAT_EXTENSION[OutputFormat.Cursor]}`)
     emitCursorCanvas(canvasPath, cursorPath, {
       inlineState: opts.inlineState,
     })
@@ -184,6 +184,7 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
             jpg: formats.includes(OutputFormat.Jpg),
             html: narrowed && formats.includes(OutputFormat.Html),
             md: wantsMd,
+            ascii: formats.includes(OutputFormat.Ascii),
           }))
         }
       }
@@ -201,21 +202,10 @@ async function executeGenerate(opts: z.infer<typeof generateInput>): Promise<str
 
   for (const s of stems) {
     for (const f of formats) {
-      if (f === OutputFormat.Html) {
-        noteArtifact(path.join(outDir, `${s}.html`))
+      if (f === OutputFormat.Cursor) {
+        continue
       }
-      if (f === OutputFormat.Png) {
-        noteArtifact(path.join(outDir, `${s}.png`))
-      }
-      if (f === OutputFormat.Pdf) {
-        noteArtifact(path.join(outDir, `${s}.pdf`))
-      }
-      if (f === OutputFormat.Jpg) {
-        noteArtifact(path.join(outDir, `${s}.jpg`))
-      }
-      if (f === OutputFormat.Md) {
-        noteArtifact(path.join(outDir, `${s}.md`))
-      }
+      noteArtifact(path.join(outDir, `${s}.${FORMAT_EXTENSION[f]}`))
     }
   }
 
@@ -233,6 +223,16 @@ function reportConsole(entries: ConsoleEntry[]): void {
     ...entries.map(e => `  ${e.type}${e.count > 1 ? ` ×${e.count}` : ''}: ${e.text}`),
   ]
   process.stderr.write(`${lines.join('\n')}\n`)
+}
+
+const FORMAT_EXTENSION: Record<OutputFormat, string> = {
+  [OutputFormat.Html]: 'html',
+  [OutputFormat.Png]: 'png',
+  [OutputFormat.Pdf]: 'pdf',
+  [OutputFormat.Jpg]: 'jpg',
+  [OutputFormat.Cursor]: 'canvas.tsx',
+  [OutputFormat.Md]: 'md',
+  [OutputFormat.Ascii]: 'ascii',
 }
 
 function generateDebug(): boolean {

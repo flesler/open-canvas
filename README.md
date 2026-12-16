@@ -39,13 +39,13 @@ open-canvas generate example/showcase.canvas.tsx
 |---|---|
 |`-o`, `--out`|`./out` beside the canvas|
 |`-t`, `--theme`|`light` or `dark`|
-|`-f`, `--formats`|`html,png,pdf` — also `jpg`, `cursor`, `md`|
+|`-f`, `--formats`|`html,png,pdf` — also `jpg`, `cursor`, `md`, `ascii`|
 |`-n`, `--name`|Output basename|
 |`-w`, `--width`|Viewport width (`1280`)|
 |`--page`|Single PDF page `n` (→ `name-p<n>` unless `--name`) or `all` → one `name-p<n>` file per page|
 |`--check`|`generate` only: run `check --fast` first|
 
-Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series, links).
+Exports read `.canvas.data.json` when present. Run `open-canvas generate … --formats cursor` for an IDE-ready file (`--inline-state` embeds saved UI state). `--formats md` writes Markdown of the page (headings, tables, callouts, chart series, links). `--formats ascii` writes a text picture of the page (DOM text in place, luminance ramp for the rest).
 
 ## Library
 
