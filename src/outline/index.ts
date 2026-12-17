@@ -3,7 +3,7 @@ import path from 'node:path'
 import { build } from 'vite'
 import { resolveCanvasState } from '../canvas/stateSidecar.js'
 import type { OutlineInput, OutlineViewKey } from '../commands/outline.js'
-import { allocateViteBuild, buildExportViteConfig, cleanupViteBuildDir, viteBuildDir } from '../export/viteConfig.js'
+import { allocateViteBuild, buildExportViteConfig, cleanupViteBuildDir } from '../export/viteConfig.js'
 import type { DataImportSize } from '../export/viteConfig.js'
 import { resolveRenderOptions } from '../render/options.js'
 import type { CanvasOutline, ChartData, Narrowing, OutlineNode, StagedOutline } from '../render/index.js'
@@ -120,7 +120,6 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
   })
   const minHeight = options.page.minHeight
   fs.mkdirSync(outDir, { recursive: true })
-  const cacheDir = viteBuildDir(outDir, canvasPath)
   const { buildDir, buildId } = allocateViteBuild(outDir, canvasPath)
   const stagedHtml = path.join(buildDir, 'index.html')
   const narrowing = { selectors: parseSelectors(opts.selector), page: opts.page }
@@ -137,7 +136,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
     canvasState,
     process.env.BASE_PATH,
   )
-  const hit = cachedOutlineRun(cacheDir, fp)
+  const hit = cachedOutlineRun(fp, canvasPath)
   if (hit) {
     return {
       measure: hit.measure,
@@ -185,7 +184,7 @@ export async function runOutline(opts: RunOutlineInput): Promise<OutlineRun> {
       withText: opts.text,
     })
     const htmlBytes = fs.statSync(stagedHtml).size
-    rememberOutlineRun(cacheDir, { fp, measure, dataImports, htmlBytes })
+    rememberOutlineRun(fp, canvasPath, { measure, dataImports, htmlBytes })
     return {
       measure,
       format: formatOpts,

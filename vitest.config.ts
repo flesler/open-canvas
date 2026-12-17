@@ -32,7 +32,7 @@ export default defineConfig({
     // Typecheck-heavy unit tests (fix/plan, lint) can exceed 5s when vitest threads contend (CI).
     testTimeout: process.env.E2E === '1' ? 120_000 : 15_000,
     maxConcurrency: process.env.E2E === '1' ? 8 : undefined,
-    globalSetup: process.env.E2E === '1' ? ['src/test/e2eGlobalSetup.ts'] : undefined,
+    maxWorkers: process.env.E2E === '1' ? 1 : undefined,
     exclude: ['node_modules', 'dist', 'src/test/**'],
     setupFiles: ['src/test/setup.test.ts'],
     reporters: [pickReporter()],
