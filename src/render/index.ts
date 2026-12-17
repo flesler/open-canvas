@@ -6,7 +6,7 @@ import { pathInPkg } from '../util/paths.js'
 import { withChromiumPage } from './chromiumSession.js'
 import { ensureChromium } from './ensureChromium.js'
 import type { RenderOptions } from './options.js'
-import { writeWovenAscii } from './ascii.js'
+import { exportAscii } from './ascii.js'
 import { markdownEval, renderMarkdown } from './markdown.js'
 import { CHART_PROBE, contrastEval, outlineEval, SMALL_TEXT_PX } from './outlineEval.js'
 import type { CanvasOutline } from './outlineEval.js'
@@ -176,7 +176,7 @@ export async function render(
     const watch = watchPage(page)
     await loadCanvas(page, html, watch)
     await narrow(page, ctx, watch)
-    if (formats.png || formats.jpg || formats.ascii) {
+    if (formats.png || formats.jpg) {
       await fitViewportToContent(
         page,
         ctx.options.page.viewport.width,
@@ -192,11 +192,9 @@ export async function render(
       fs.writeFileSync(out, await page.content(), 'utf8')
     }
     let raster: Buffer | undefined
-    if (formats.png || formats.ascii) {
+    if (formats.png) {
       raster = await page.screenshot({ ...shot, type: 'png' })
-      if (formats.png) {
-        fs.writeFileSync(path.join(ctx.outDir, `${ctx.stem}.png`), raster)
-      }
+      fs.writeFileSync(path.join(ctx.outDir, `${ctx.stem}.png`), raster)
     }
     if (formats.jpg) {
       await page.screenshot({
@@ -207,15 +205,12 @@ export async function render(
       })
     }
     if (formats.ascii) {
-      if (raster === undefined) {
-        raster = await page.screenshot({ ...shot, type: 'png' })
-      }
-      await writeWovenAscii(
-        page,
-        raster,
-        path.join(ctx.outDir, `${ctx.stem}.ascii`),
-        ctx.options.page.viewport.width,
-      )
+      await exportAscii(page, {
+        outPath: path.join(ctx.outDir, `${ctx.stem}.ascii`),
+        viewportWidth: ctx.options.page.viewport.width,
+        minHeight: minHeightPx(ctx),
+        screenshot: shot,
+      })
     }
     if (formats.pdf) {
       await writePdf(page, ctx, path.join(ctx.outDir, `${ctx.stem}.pdf`))

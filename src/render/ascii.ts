@@ -1,9 +1,69 @@
 import fs from 'node:fs'
-import type { Page } from 'playwright'
+import type { Page, PageScreenshotOptions } from 'playwright'
 import sharp from 'sharp'
 
-/** DOM text woven into a Bourke ramp, written beside the other artifacts. */
-export async function writeWovenAscii(
+export type ExportAsciiOptions = {
+  outPath: string;
+  viewportWidth: number;
+  minHeight?: number;
+  screenshot?: Omit<PageScreenshotOptions, 'path' | 'type'>
+}
+
+/** Padding-free capture, screenshot, Bourke weave. PNG/PDF keep shell gutter separately. */
+export async function exportAscii(page: Page, opts: ExportAsciiOptions): Promise<void> {
+  await clearExportPadding(page)
+  await fitViewportForAscii(page, opts.viewportWidth, opts.minHeight)
+  const png = await page.screenshot({ ...opts.screenshot, type: 'png' })
+  await writeWovenAscii(page, png, opts.outPath, opts.viewportWidth)
+}
+
+async function clearExportPadding(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.body.style.setProperty('padding', '0', 'important')
+    document.body.style.setProperty('padding-inline', '0', 'important')
+  })
+}
+
+async function fitViewportForAscii(
+  page: Page,
+  width: number,
+  minHeight?: number,
+): Promise<void> {
+  const contentBottom = await page.evaluate(() => {
+    for (const sel of ['html', 'body', '#root']) {
+      const el = document.querySelector(sel)
+      if (el instanceof HTMLElement) {
+        el.style.setProperty('min-height', '0', 'important')
+      }
+    }
+    const root = document.getElementById('root')
+    if (!root) {
+      return 1
+    }
+    let bottom = 0
+    const walk = (parent: Element) => {
+      for (const child of parent.children) {
+        if (!(child instanceof HTMLElement)) {
+          continue
+        }
+        if (child.getAttribute('data-oc-off-page') !== null) {
+          continue
+        }
+        const r = child.getBoundingClientRect()
+        if (r.width > 0 && r.height > 0) {
+          bottom = Math.max(bottom, r.bottom + window.scrollY)
+        }
+        walk(child)
+      }
+    }
+    walk(root)
+    return Math.ceil(bottom) || 1
+  })
+  const height = minHeight !== undefined ? Math.max(contentBottom, minHeight) : contentBottom
+  await page.setViewportSize({ width, height })
+}
+
+async function writeWovenAscii(
   page: Page,
   png: Buffer,
   outPath: string,
@@ -20,7 +80,12 @@ export async function writeWovenAscii(
   fs.writeFileSync(outPath, text, 'utf8')
 }
 
-export const forTests = { imageBufferToWovenAscii, placeGlyphs }
+export const forTests = {
+  imageBufferToWovenAscii,
+  placeGlyphs,
+  clearExportPadding,
+  fitViewportForAscii,
+}
 
 type AsciiGlyph = {
   ch: string;
@@ -70,16 +135,10 @@ async function collectAsciiGlyphs(page: Page): Promise<AsciiGlyph[]> {
 }
 
 async function viewportScreenshotPx(page: Page): Promise<{ w: number; h: number }> {
-  return page.evaluate(() => {
-    const root = document.getElementById('root')
-    const rootH = root?.scrollHeight ?? 0
-    const doc = document.documentElement.scrollHeight
-    const body = document.body?.scrollHeight ?? 0
-    return {
-      w: document.documentElement.clientWidth,
-      h: Math.ceil(Math.max(doc, body, rootH)),
-    }
-  })
+  return page.evaluate(() => ({
+    w: document.documentElement.clientWidth,
+    h: document.documentElement.clientHeight,
+  }))
 }
 
 /** CSS px of viewport width per column. Cell height is 2× this (glyphs are taller than wide). */
@@ -133,7 +192,7 @@ async function imageBufferToWovenAscii(
         + luminance(data[bot]!, data[bot + 1]!, data[bot + 2]!)) / 2
       line += rampChar(luma)
     }
-    lines.push(line.replace(/ +$/, ''))
+    lines.push(line)
   }
   return `# "${GRAY_RAMP}" dark → light\n${lines.join('\n')}\n`
 }

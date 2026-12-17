@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import type { Browser } from 'playwright'
 import sharp from 'sharp'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { forTests } from './ascii.js'
+import { sharedBrowser } from './chromiumSession.js'
 
-const { imageBufferToWovenAscii, placeGlyphs } = forTests
+const { imageBufferToWovenAscii, placeGlyphs, clearExportPadding, fitViewportForAscii } = forTests
+
+let browser: Browser
+
+beforeAll(async () => {
+  browser = await sharedBrowser()
+})
 
 async function solid(w: number, h: number, r: number, g: number, b: number): Promise<Buffer> {
   return sharp({
@@ -19,8 +27,8 @@ describe('imageBufferToWovenAscii', () => {
     const paper = await imageBufferToWovenAscii(await solid(20, 20, 250, 250, 250), [], 20, 20, { width: 10 })
     const bodyLines = (s: string) => s.split('\n').slice(1).filter(l => l.length > 0)
     expect(bodyLines(black).some(l => l.includes('@'))).toBe(true)
-    expect(bodyLines(white).every(l => /^ *$/.test(l))).toBe(true)
-    expect(bodyLines(paper).every(l => /^ *$/.test(l))).toBe(true)
+    expect(bodyLines(white).every(l => l.length === 10 && /^ *$/.test(l))).toBe(true)
+    expect(bodyLines(paper).every(l => l.length === 10 && /^ *$/.test(l))).toBe(true)
     expect(black).not.toEqual(white)
   })
 
@@ -67,5 +75,23 @@ describe('imageBufferToWovenAscii', () => {
       { ch: 'i', x: 20, y: 5, w: 4, h: 14 },
     ], 200, 40, { width: 40 })
     expect(out).toMatch(/H i/)
+  })
+})
+
+describe('fitViewportForAscii', () => {
+  it('drops slack left from a padded fit after padding is cleared', async () => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
+    await page.setContent(`
+      <style>html,body,#root{min-height:100vh;margin:0}</style>
+      <body style="padding:24px 32px"><div id="root"><p style="margin:0">tail</p></div></body>
+    `)
+    const paddedHeight = await page.evaluate(() =>
+      Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)))
+    await page.setViewportSize({ width: 800, height: paddedHeight })
+    await clearExportPadding(page)
+    await fitViewportForAscii(page, 800)
+    const tight = await page.evaluate(() => document.documentElement.clientHeight)
+    expect(tight).toBeLessThan(paddedHeight)
+    await page.close()
   })
 })

@@ -24,7 +24,7 @@ import { BarChart, Callout, Card, H1, Row, Stack, Stat, Text, useHostTheme } fro
 export default function Ascii() {
   const theme = useHostTheme()
   return (
-    <div style={{ padding: 32 }}>
+    <>
       <H1>Night desk</H1>
       <Text>Marks on the desk.</Text>
       <Row gap={28} align="end">
@@ -72,6 +72,6 @@ export default function Ascii() {
       <Callout tone="warning" title="Filed note">
         South cleared its Target (70); North did not.
       </Callout>
-    </div>
+    </>
   )
 }
