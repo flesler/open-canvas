@@ -1,6 +1,7 @@
 import type { Browser } from 'playwright'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { runTestCases } from '../test/utils.test.js'
 import { forTests } from './ascii.js'
 import { sharedBrowser } from './chromiumSession.js'
 
@@ -27,8 +28,8 @@ describe('imageBufferToWovenAscii', () => {
     const paper = await imageBufferToWovenAscii(await solid(20, 20, 250, 250, 250), [], 20, 20, { width: 10 })
     const bodyLines = (s: string) => s.split('\n').slice(1).filter(l => l.length > 0)
     expect(bodyLines(black).some(l => l.includes('@'))).toBe(true)
-    expect(bodyLines(white).every(l => l.length === 10 && /^ *$/.test(l))).toBe(true)
-    expect(bodyLines(paper).every(l => l.length === 10 && /^ *$/.test(l))).toBe(true)
+    expect(bodyLines(white)).toEqual([])
+    expect(bodyLines(paper)).toEqual([])
     expect(black).not.toEqual(white)
   })
 
@@ -68,13 +69,109 @@ describe('imageBufferToWovenAscii', () => {
     expect(line.includes('Z')).toBe(true)
   })
 
+  it('queues overlapped letters into the next cell and keeps a space', () => {
+    const cols = 80
+    const viewW = 640
+    const rowOf = (text: string, step: number, w: number) => {
+      const glyphs = [...text].map((ch, i) => ({ ch, x: i * step, y: 0, w, h: 12 }))
+      return placeGlyphs(glyphs, cols, 2, viewW, 40)[0]!
+        .map(cell => cell ?? ' ')
+        .join('')
+        .trimEnd()
+    }
+    expect(rowOf('Deployed', 3, 6)).toBe('Deployed')
+    expect(rowOf('Build published to Pages.', 3, 6)).toBe('Build published to Pages.')
+    expect(rowOf('Contract tests track the IDE SDK snapshot.', 3, 6)).toBe(
+      'Contract tests track the IDE SDK snapshot.',
+    )
+  })
+
+  runTestCases(
+    (input: { text: string; step: number; w: number; x0?: number }) => {
+      const glyphs = [...input.text].map((ch, i) => ({
+        ch,
+        x: (input.x0 ?? 0) + i * input.step,
+        y: 0,
+        w: input.w,
+        h: 12,
+      }))
+      return placeGlyphs(glyphs, 10, 2, 80, 40)[0]!
+        .map(cell => cell ?? ' ')
+        .join('')
+        .trimEnd()
+    },
+    [
+      {
+        desc: 'a letter that shares a column',
+        input: { text: 'AB', step: 2, w: 6 },
+        expected: 'AB',
+      },
+      {
+        desc: 'a space that shares a column',
+        input: { text: 'A B', step: 2, w: 6 },
+        expected: 'A B',
+      },
+      {
+        desc: 'two spaces that share columns',
+        input: { text: 'A  B', step: 2, w: 6 },
+        expected: 'A  B',
+      },
+    ],
+  )
+
+  it('ends a run that still has queued characters with an ellipsis and the last one', () => {
+    const glyphs = [...'Hello world'].map((ch, i) => ({ ch, x: i * 2, y: 0, w: 5, h: 12 }))
+    const line = placeGlyphs(glyphs, 10, 2, 80, 40)[0]!
+      .map(cell => cell ?? ' ')
+      .join('')
+      .trimEnd()
+    expect(line).toBe('Hello ...d')
+  })
+
+  it('does not carry a truncated word onto the next row', () => {
+    const glyphs = [
+      ...[...'AB CD'].map((ch, i) => ({ ch, x: i * 2, y: 0, w: 5, h: 12 })),
+      { ch: 'Z', x: 32, y: 0, w: 6, h: 12 },
+    ]
+    const grid = placeGlyphs(glyphs, 10, 3, 80, 40)
+    const text = (row: (string | null)[]) => row.map(cell => cell ?? ' ').join('')
+    expect(text(grid[0]!)).toMatch(/^\.\.\.DZ/)
+    expect(text(grid[1]!).trim()).toBe('')
+  })
+
+  it('does not pull a distant label into an overlapped word', () => {
+    const grid = placeGlyphs(
+      [
+        ...[...'AB'].map((ch, i) => ({ ch, x: i * 3, y: 0, w: 6, h: 12 })),
+        { ch: 'Z', x: 64, y: 0, w: 6, h: 12 },
+      ],
+      10,
+      2,
+      80,
+      40,
+    )
+    const line = grid[0]!.map(cell => cell ?? ' ').join('')
+    expect(line).toMatch(/^AB +Z/)
+  })
+
+  it('drops trailing blank lines and keeps the last line that has something else', async () => {
+    const png = await solid(40, 80, 255, 255, 255)
+    const out = await imageBufferToWovenAscii(png, [
+      { ch: 'Q', x: 2, y: 2, w: 6, h: 10 },
+    ], 40, 80, { width: 8 })
+    const body = out.trimEnd().split('\n').slice(1)
+    expect(body.length).toBeGreaterThan(0)
+    expect(body.at(-1)).toContain('Q')
+    expect(body.some(l => /^ +$/.test(l))).toBe(false)
+  })
+
   it('places glyphs into the grid', async () => {
     const png = await solid(200, 40, 255, 255, 255)
     const out = await imageBufferToWovenAscii(png, [
       { ch: 'H', x: 10, y: 5, w: 8, h: 14 },
       { ch: 'i', x: 20, y: 5, w: 4, h: 14 },
     ], 200, 40, { width: 40 })
-    expect(out).toMatch(/H i/)
+    expect(out).toMatch(/Hi/)
   })
 })
 

@@ -194,6 +194,9 @@ async function imageBufferToWovenAscii(
     }
     lines.push(line)
   }
+  while (lines.length > 0 && /^ +$/.test(lines[lines.length - 1]!)) {
+    lines.pop()
+  }
   return `# "${GRAY_RAMP}" dark → light\n${lines.join('\n')}\n`
 }
 
@@ -222,30 +225,97 @@ function placeGlyphs(
   }
   for (const [row, list] of byRow) {
     list.sort((a, b) => a.x - b.x)
-    for (const g of list) {
-      const col0 = Math.min(cols - 1, Math.max(0, Math.floor((g.x / viewW) * cols)))
-      const col1 = Math.min(cols - 1, Math.max(col0, Math.ceil(((g.x + g.w) / viewW) * cols) - 1))
-      let col = col0
-      while (col <= col1 && grid[row]![col] !== null) {
-        col++
-      }
-      if (col < cols && col <= col1) {
-        grid[row]![col] = g.ch
-      }
+    writeGlyphRun(grid[row]!, list, cols, viewW)
+    // Only this row is cleared. A tall glyph keeps its other rows as ramp, so a
+    // huge word is a tall dark block, not a bigger font.
+    clearGlyphSpans(grid[row]!, list, cols, viewW)
+  }
+  return grid
+}
+
+function writeGlyphRun(
+  line: (string | null)[],
+  list: AsciiGlyph[],
+  cols: number,
+  viewW: number,
+): void {
+  if (!list.length || cols <= 0) {
+    return
+  }
+  const colPx = viewW / cols
+  const clusters: AsciiGlyph[][] = []
+  let lastRight = Number.NEGATIVE_INFINITY
+  for (const g of list) {
+    if (!clusters.length || g.x - lastRight > colPx) {
+      clusters.push([g])
+    } else {
+      clusters[clusters.length - 1]!.push(g)
     }
-    // Only the row that holds the characters is cleared. A tall glyph keeps its
-    // other rows as ramp, so a huge word is a tall dark block, not a bigger font.
-    for (const g of list) {
-      const c0 = Math.max(0, Math.floor((g.x / viewW) * cols))
-      const c1 = Math.min(cols, Math.ceil(((g.x + g.w) / viewW) * cols))
-      for (let c = c0; c < c1; c++) {
-        if (grid[row]![c] === null) {
-          grid[row]![c] = ' '
-        }
+    lastRight = Math.max(lastRight, g.x + g.w)
+  }
+  for (let i = 0; i < clusters.length; i++) {
+    const cluster = clusters[i]!
+    const limit = i + 1 < clusters.length ? columnOf(clusters[i + 1]![0]!, cols, viewW) : cols
+    const start = columnOf(cluster[0]!, cols, viewW)
+    if (line[start] !== null) {
+      continue
+    }
+    let cursor = start
+    for (let k = 0; k < cluster.length; k++) {
+      const g = cluster[k]!
+      if (cursor >= limit || cursor >= cols) {
+        stampTruncation(line, start, Math.min(limit, cols), cluster.slice(k))
+        break
+      }
+      line[cursor] = g.ch
+      cursor += 1
+    }
+  }
+}
+
+function stampTruncation(
+  line: (string | null)[],
+  start: number,
+  end: number,
+  leftover: AsciiGlyph[],
+): void {
+  let last: AsciiGlyph | undefined
+  for (let i = leftover.length - 1; i >= 0; i--) {
+    if (leftover[i]!.ch !== ' ') {
+      last = leftover[i]
+      break
+    }
+  }
+  const room = end - start
+  if (!last || room < 1) {
+    return
+  }
+  const text = `...${last.ch}`.slice(-Math.min(room, 4))
+  const from = end - text.length
+  for (let i = 0; i < text.length; i++) {
+    line[from + i] = text[i]!
+  }
+}
+
+function columnOf(g: AsciiGlyph, cols: number, viewW: number): number {
+  return Math.min(cols - 1, Math.max(0, Math.floor((g.x / viewW) * cols)))
+}
+
+function clearGlyphSpans(
+  line: (string | null)[],
+  glyphs: AsciiGlyph[],
+  cols: number,
+  viewW: number,
+): void {
+  for (const g of glyphs) {
+    const c0 = Math.max(0, Math.floor((g.x / viewW) * cols))
+    const c1 = Math.min(cols, Math.ceil(((g.x + g.w) / viewW) * cols))
+    for (let c = c0; c < c1; c++) {
+      if (line[c] === null) {
+        line[c] = ' '
       }
     }
   }
-  return grid
 }
 
 function luminance(r: number, g: number, b: number): number {

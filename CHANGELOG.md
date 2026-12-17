@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Fixed
+- ASCII export keeps letters that share a column, in order in the next cells, and keeps the space between those words. A run that runs out of room ends `...` plus its last character, on the same row.
+- ASCII export drops trailing blank lines.
+
 ## [3.16.1]
 #### 2026-12-16
 

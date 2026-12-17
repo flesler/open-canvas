@@ -6,6 +6,6 @@ It is a picture of the page in characters, for a reader who cannot see the PNG. 
 
 Use it for layout you would otherwise look at: which block is taller, which region is darker, where a chart sits, rough bar ordering. Darkness is not color. Two hues of the same lightness look the same.
 
-Pair it with `outline --text` (or `generate --formats md`) for exact wording, tables, and chart series. ASCII is spatial; outline is semantic. Do not treat a glued-together word in ASCII as proof the canvas omits a space — check outline or source when you need to quote.
+Pair it with `outline --text` (or `generate --formats md`) for exact wording, tables, and chart series. ASCII is spatial; outline is semantic. Letters that would share a column are kept in order in the following cells, and a space in the text stays a space. A run that runs out of room before the next label or the right edge ends with `...` and its last character (`Hello...d`), on that same row.
 
-It does not show components, HTML, contrast, or font size. A huge headline is a taller dark block in the ramp, not a bigger typeface. Very light chart lines and pale UI chrome may disappear into the paper. Characters past the right edge of the grid are skipped, not wrapped. Do not read the ramp as numbers.
+It does not show components, HTML, contrast, or font size. A huge headline is a taller dark block in the ramp, not a bigger typeface. Very light chart lines and pale UI chrome may disappear into the paper.
