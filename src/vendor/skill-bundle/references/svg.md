@@ -14,3 +14,5 @@ import Logo from '../assets/logo.svg?react'
 Root attributes in the file are the defaults (`fill="currentColor"` follows `color`). The component renders `<svg …defaults… {...props}>`, so a prop replaces the same attribute on the root (`fill`, `style`, `width`). Attributes on child elements stay as in the file.
 
 `?url` and `?raw` stay Vite's own loaders.
+
+Photos and png/jpg logos: [image](image.md) (`import Logo from './logo.png'` → `<Logo />`).

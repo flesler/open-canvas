@@ -6,6 +6,7 @@ import { type ImportDeclaration, Project } from 'ts-morph'
 import { parse as parseYaml } from 'yaml'
 import { canvasStateSeedPreamble, readCanvasStateSidecar } from '../canvas/stateSidecar.js'
 import { findIcon, iconInlineTsx, LUCIDE_SPEC } from '../icons/lucide.js'
+import { IMAGE_FILE_EXT, imageDataUrl, imageReactInline } from './imageImport.js'
 export { canvasStem } from './canvasStem.js'
 
 /** Relative data imports beside a canvas (json handled by Vite natively). */
@@ -192,6 +193,16 @@ export function emitCursorCanvas(
         inlines.push(`// open-canvas-ignore: colors from ${path.basename(svgPath)}`)
       }
       inlines.push(svgReactInline(binding.getText(), svg))
+      imp.remove()
+      continue
+    }
+    if (IMAGE_FILE_EXT.test(spec)) {
+      const binding = imp.getDefaultImport()
+      if (!binding) {
+        throw new Error(`cursor emit: use default import for data: ${spec}`)
+      }
+      const imagePath = path.resolve(canvasDir, spec)
+      inlines.push(imageReactInline(binding.getText(), imageDataUrl(imagePath)))
       imp.remove()
       continue
     }

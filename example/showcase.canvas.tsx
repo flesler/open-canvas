@@ -12,7 +12,7 @@ import daily from './data/daily.tsv'
 import deployEvents from './data/deploy-events.jsonl'
 import outlierRows from './data/outliers.csv'
 import phaseRssMb from './data/phase-rss.yaml'
-import GithubLogo from './data/github-mark.svg?react'
+import GithubLogo from './data/github-mark.png'
 import report from './data/report.json'
 
 type PhaseRssMb = {
@@ -581,12 +581,7 @@ export default function ShowcaseCanvas() {
             <Row gap={12} align="center">
               <ExportThemeToggleLink />
               <Row gap={6} align="center">
-                <GithubLogo
-                  width={16}
-                  height={16}
-                  style={{ color: theme.text.link, flexShrink: 0 }}
-                  aria-hidden
-                />
+                <GithubLogo width={16} height={16} style={{ flexShrink: 0 }} aria-hidden />
                 <Link href={repoUrl}>open-canvas</Link>
               </Row>
             </Row>

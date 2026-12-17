@@ -57,6 +57,36 @@ declare module '*.svg?react' {
   export default ReactComponent
 }
 
+declare module '*.png' {
+  import type { FC, ImgHTMLAttributes } from 'react'
+  const ImageImport: FC<ImgHTMLAttributes<HTMLImageElement>>
+  export default ImageImport
+}
+
+declare module '*.jpg' {
+  import type { FC, ImgHTMLAttributes } from 'react'
+  const ImageImport: FC<ImgHTMLAttributes<HTMLImageElement>>
+  export default ImageImport
+}
+
+declare module '*.jpeg' {
+  import type { FC, ImgHTMLAttributes } from 'react'
+  const ImageImport: FC<ImgHTMLAttributes<HTMLImageElement>>
+  export default ImageImport
+}
+
+declare module '*.webp' {
+  import type { FC, ImgHTMLAttributes } from 'react'
+  const ImageImport: FC<ImgHTMLAttributes<HTMLImageElement>>
+  export default ImageImport
+}
+
+declare module '*.gif' {
+  import type { FC, ImgHTMLAttributes } from 'react'
+  const ImageImport: FC<ImgHTMLAttributes<HTMLImageElement>>
+  export default ImageImport
+}
+
 declare module '*.css' {
   const href: string
   export default href

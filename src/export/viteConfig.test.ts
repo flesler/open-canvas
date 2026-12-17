@@ -11,6 +11,7 @@ const {
   canvasStateSeedPlugin,
   chartSourcePlugin,
   dataImportsPlugin,
+  imageImportsPlugin,
   escapeHtmlForExportTitle,
   htmlTitlePlugin,
 } = forTests
@@ -223,6 +224,23 @@ describe('dataImportsPlugin', () => {
     expect(runLoad(plugin, '/foo/pipe.svg?react')).toBeUndefined()
   })
 
+  it('loads png as a base64 img component', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-image-plugin-'))
+    const pngPath = path.join(dir, 'mark.png')
+    fs.writeFileSync(
+      pngPath,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    )
+    const plugin = imageImportsPlugin()
+    const out = runLoad(plugin, pngPath)
+    expect(out).toContain('export default ImageImport')
+    expect(out).toContain('data:image/png;base64,')
+    expect(runLoad(plugin, `${pngPath}?url`)).toBeUndefined()
+  })
+
   it('leaves node_modules svg to Vite', () => {
     const plugin = dataImportsPlugin()
     const id = `/pkg${path.sep}node_modules${path.sep}ui${path.sep}icon.svg`
@@ -383,6 +401,7 @@ describe('buildExportViteConfig', () => {
     expect(names).toContain('canvas-state-seed')
     expect(names).toContain('vite-plugin-svgr')
     expect(names).toContain('canvas-data-imports')
+    expect(names).toContain('canvas-image-imports')
     expect(names).toContain('html-title')
     expect(names).toContain('vite:singlefile')
   })

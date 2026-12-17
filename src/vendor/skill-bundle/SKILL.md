@@ -44,7 +44,7 @@ This skill replaces `$VENDOR/canvas/SKILL.md`; its file-path, import and single-
 |Topic|open-canvas|
 |---|---|
 |Canvas file path|Any `*.canvas.tsx` — not only IDE `…/canvases/`|
-|Data|Any relative path (json, jsonl as an array of rows, yaml, tsv, csv, txt, md, svg — [svg](references/svg.md)), e.g. a shared `../assets/logo.svg?react` several canvases reuse; optional `<stem>.canvas.data.json`|
+|Data|Any relative path (json, jsonl as an array of rows, yaml, tsv, csv, txt, md, svg — [svg](references/svg.md), png/jpg — [image](references/image.md)), e.g. a shared `../assets/logo.svg?react` or `logo.png`; optional `<stem>.canvas.data.json`|
 |Check|`open-canvas check <file>` — also a directory of canvases. `--fast` while editing. Bundled libraries: [libraries](references/libraries.md)|
 |Export|`open-canvas generate <file>` → `./out`|
 

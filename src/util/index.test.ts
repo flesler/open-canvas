@@ -111,6 +111,22 @@ describe('emitCursorCanvas', () => {
     )
   })
 
+  it('inlines png as a base64 img component', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-png-'))
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    fs.writeFileSync(path.join(dir, 'logo.png'), png)
+    const canvas = path.join(dir, 'mini.canvas.tsx')
+    fs.writeFileSync(canvas, 'import Logo from \'./logo.png\'\nexport default function Mini() { return <Logo width={8} /> }\n')
+    const out = path.join(dir, 'out.canvas.tsx')
+    emitCursorCanvas(canvas, out)
+    const text = fs.readFileSync(out, 'utf8')
+    expect(text).toMatch(/^const Logo = \(props: any\) => <img src="data:image\/png;base64,/)
+    expect(text).toContain('export default function Mini() { return <Logo width={8} /> }')
+  })
+
   it('marks an inlined svg?react with hard-coded colors as ignored by LINT', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-canvas-emit-svg-react-'))
     fs.writeFileSync(path.join(dir, 'brand.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><path fill="#2B6CB0" d="M0 0h1v1H0z" /></svg>')

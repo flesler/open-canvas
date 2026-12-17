@@ -12,6 +12,7 @@ import { CHART_PROBE } from '../render/outlineEval.js'
 import { pathInPkg, viteResolveForCanvas } from '../util/paths.js'
 import { escapeInlinedScriptClosers } from './singleFileScriptEscape.js'
 import { canvasStem, DATA_FILE_EXT, viteDataModule } from '../util/index.js'
+import { IMAGE_EXT, IMAGE_FILE_EXT, viteImageModule } from '../util/imageImport.js'
 
 export type ExportViteBuildInput = {
   canvasPath: string;
@@ -86,6 +87,7 @@ export function buildExportViteConfig(input: ExportViteBuildInput): UserConfig {
       react(),
       svgr(),
       dataImportsPlugin(),
+      imageImportsPlugin(),
       ...(input.chartProbe ? [chartProbePlugin(shimEntry, canvasAlias)] : []),
       htmlTitlePlugin(input.title),
       exportShellThemePlugin(input.theme),
@@ -176,6 +178,7 @@ export const forTests = {
   escapeHtmlForExportTitle,
   htmlTitlePlugin,
   dataImportsPlugin,
+  imageImportsPlugin,
   canvasStateSeedPlugin,
   chartProbePlugin,
   chartSourcePlugin,
@@ -237,6 +240,20 @@ function dataImportsPlugin(): Plugin {
   }
 }
 
+function imageImportsPlugin(): Plugin {
+  return {
+    name: 'canvas-image-imports',
+    enforce: 'pre',
+    load(id) {
+      const file = id.split('?')[0] ?? id
+      if (!IMAGE_FILE_EXT.test(file) || file.includes(`${path.sep}node_modules${path.sep}`) || !fs.existsSync(file)) {
+        return
+      }
+      return viteImageModule(id, fs.readFileSync(file))?.code
+    },
+  }
+}
+
 /** Reports bundled bytes per data import (before minify), excluding dependency and shell JSON. */
 function dataImportSizesPlugin(report: (sizes: DataImportSize[]) => void): Plugin {
   const shellDir = pathInPkg('src') + path.sep
@@ -250,7 +267,7 @@ function dataImportSizesPlugin(report: (sizes: DataImportSize[]) => void): Plugi
         }
         for (const [id, mod] of Object.entries(chunk.modules)) {
           const file = id.replace(/^\0/, '').split('?')[0] ?? id
-          if (DATA_FILE_EXT.test(file) && !file.includes(`${path.sep}node_modules${path.sep}`) && !file.startsWith(shellDir)) {
+          if ((DATA_FILE_EXT.test(file) || IMAGE_FILE_EXT.test(file)) && !file.includes(`${path.sep}node_modules${path.sep}`) && !file.startsWith(shellDir)) {
             sizes.set(file, (sizes.get(file) ?? 0) + mod.renderedLength)
           }
         }
@@ -360,8 +377,9 @@ function chartSourcePlugin(): Plugin {
       // `import { LineChart as Trend }` tags `<Trend`; `import Logo from '…svg?react'` tags `<Logo`.
       const aliases = [...src.matchAll(new RegExp(`\\b(?:${SOURCE_TAGS.join('|')})\\s+as\\s+(\\w+)`, 'g'))].map(m => m[1])
       const svgReact = [...src.matchAll(/import\s+(?:type\s+)?(\w+)\s+from\s+['"][^'"]+\.svg\?react['"]/g)].map(m => m[1])
+      const imageImports = [...src.matchAll(new RegExp(`import\\s+(?:type\\s+)?(\\w+)\\s+from\\s+['"][^'"]+\\.(?:${IMAGE_EXT})['"]`, 'gi'))].map(m => m[1])
       // Lowercase HTML/SVG elements with an inline `style` too, where hard-coded text colors live (CONTRAST points at them).
-      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases, ...svgReact].join('|')})(?=[\\s/>])|<(?!svg\\b)([a-z][a-z0-9]*)(?=\\s[^<>]*?\\bstyle=)`, 'g')
+      const tags = new RegExp(`<(${[...SOURCE_TAGS, ...aliases, ...svgReact, ...imageImports].join('|')})(?=[\\s/>])|<(?!svg\\b)([a-z][a-z0-9]*)(?=\\s[^<>]*?\\bstyle=)`, 'g')
       if (!tags.test(src)) {
         return
       }

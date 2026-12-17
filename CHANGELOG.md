@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Dates are d
 
 ## [Unreleased]
 
+##### Added
+- Default import of `./**/*.{png,jpg,jpeg,webp,gif}` yields a base64 `<img>` React component on web export; `--formats cursor` inlines it like `svg?react`. Skill [image.md](src/vendor/skill-bundle/references/image.md). Showcase repo link uses `github-mark.png`.
+
 ## [3.16.2]
 #### 2026-12-17
 
