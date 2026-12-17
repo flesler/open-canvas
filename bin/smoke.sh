@@ -80,11 +80,11 @@ run_with_open_canvas() {
   local -a OC=("$@")
 
   run_agent_skill_smoke "$label" "${OC[@]}"
-  echo "== smoke ($label): check --fast + generate (canvas in /tmp) =="
+  echo "== smoke ($label): check + generate (canvas in /tmp) =="
   local external
   external="$(mktemp -d /tmp/open-canvas-smoke-external-XXXXXX)"
   stage_external "$external"
-  "${OC[@]}" check --fast "$external/run/$SHOWCASE"
+  "${OC[@]}" check "$external/run/$SHOWCASE" --max-warnings 0
   "${OC[@]}" generate "$external/run/$SHOWCASE" --formats html,pdf --theme light
   test -f "$external/run/out/showcase.html"
   test -f "$external/run/out/showcase.pdf"
@@ -181,8 +181,9 @@ run_examples_check() {
     mkdir -p "$out/$stem"
   done
   for canvas in "$ROOT"/example/*.canvas.tsx; do
-    # recipes.canvas.tsx keeps one intentional DATA warning (two units on one axis).
-    if [[ "$(basename "$canvas")" == "recipes.canvas.tsx" ]]; then
+    base="$(basename "$canvas")"
+    # recipes: intentional DATA warning. showcase: full check on external copy in run_with_open_canvas.
+    if [[ "$base" == "recipes.canvas.tsx" || "$base" == "$SHOWCASE" ]]; then
       continue
     fi
     stem="$(basename "$canvas" .canvas.tsx)"
@@ -203,9 +204,19 @@ run_local_dist() {
     echo "smoke: missing dist/cli.js — run npm run build:cli first" >&2
     exit 1
   fi
-  run_examples_check "local dist" node "$ROOT/dist/cli.js"
-  run_recipes_smoke "local dist" node "$ROOT/dist/cli.js"
-  run_with_open_canvas "local dist" node "$ROOT/dist/cli.js"
+  local oc=(node "$ROOT/dist/cli.js")
+  local failed=0 pid pids=()
+  run_examples_check "local dist" "${oc[@]}" &
+  pids+=($!)
+  run_recipes_smoke "local dist" "${oc[@]}" &
+  pids+=($!)
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+  done
+  if [[ "$failed" != 0 ]]; then
+    exit 1
+  fi
+  run_with_open_canvas "local dist" "${oc[@]}"
 }
 
 # vite → rollup needs a platform `@rollup/rollup-*` optional dep; npm/cli#4828 can skip it on `npm install *.tgz --omit=dev`.
@@ -221,11 +232,17 @@ ensure_rollup_native() {
 }
 
 run_pack_install() {
-  echo "== smoke: npm pack + install (--omit=dev) =="
-  local tarball_dir tarball pack_dir
+  local tarball tarball_dir pack_dir
+  local CI_PACK="$ROOT/.cache/open-canvas-ci-pack.tgz"
   tarball_dir="$(mktemp -d /tmp/open-canvas-smoke-pack-XXXXXX)"
-  npm pack --pack-destination "$tarball_dir" --silent
-  tarball="$(ls "$tarball_dir"/flesler-open-canvas-*.tgz | head -1)"
+  if [[ -f "$CI_PACK" ]]; then
+    echo "== smoke: install ci pack (--omit=dev) =="
+    tarball="$CI_PACK"
+  else
+    echo "== smoke: npm pack + install (--omit=dev) =="
+    npm pack --pack-destination "$tarball_dir" --silent
+    tarball="$(ls "$tarball_dir"/flesler-open-canvas-*.tgz | head -1)"
+  fi
 
   pack_dir="$(mktemp -d /tmp/open-canvas-smoke-install-XXXXXX)"
   (
@@ -260,7 +277,6 @@ run_pack_install() {
     local ext
     ext="$(mktemp -d /tmp/open-canvas-smoke-pack-ext-XXXXXX)"
     stage_external "$ext"
-    npx --yes open-canvas check --fast "$ext/run/$SHOWCASE"
     npx --yes open-canvas generate "$ext/run/$SHOWCASE" --formats html --theme light
     test -f "$ext/run/out/showcase.html"
     rm -rf "$ext"

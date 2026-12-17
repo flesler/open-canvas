@@ -12,10 +12,13 @@ if [[ ! -f dist/cli.js ]]; then
   exit 1
 fi
 
+mkdir -p "$ROOT/.cache"
+CI_PACK="$ROOT/.cache/open-canvas-ci-pack.tgz"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 tgz_name="$(npm pack --pack-destination "$tmpdir" --silent)"
 tgz="$tmpdir/$tgz_name"
+cp "$tgz" "$CI_PACK"
 list="$(tar -tzf "$tgz" | sed 's|^package/||')"
 
 fail=0
